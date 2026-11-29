@@ -214,6 +214,7 @@ code-switching-avoid-intro = Aşağıdakileri içerebilecek sorular:
 code-switching-avoid-1 = Kişisel bilgi isteme
 code-switching-avoid-2 = Nefret söylemi, önyargılı veya saldırgan ifadeler kullanma
 code-switching-dont-header = Bunları yapmayın
+code-switching-dont-1 = Aşırı resmi bir üslup kullanmayın
 # Reviewing a Question
 code-switching-review-subheader = Soru inceleme
 code-switching-review-intro = Sorunun ölçütlere uygun olduğundan emin olun:
