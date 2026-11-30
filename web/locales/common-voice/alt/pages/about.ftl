@@ -119,3 +119,5 @@ about-playbook-how-record-content-5 = <accuracyLink>Чындык керегин�
 about-playbook-how-grow-language = Common Voiceто тилди канайып јазап ӧскӱрип болорыс?
 about-playbook-how-grow-language-content-1 = Јӱзӱн-башка кижилер учун Common Voiceко туружардыҥ аргазын болдыртары данныйлардыҥ тизӱзи кӧп кижилерге болужарына гарантия берет. Тузаланатан ресурстар ла ӱлекерлер тӧзӧгӧнис!
 about-playbook-how-grow-language-content-2 = Мероприятиелер
+about-playbook-how-grow-language-content-3 = Кижилер турушсын деп болужатан мероприятиелер ӧткӱрип болорор. Бу мындый мероприятиелер видеоконферанция јепселдер ажыра эмезе јеткери јок болзо бойыгардыҥ јадып турган јерде ӧткӱрилип болор. <eventTemplate>Мероприятиелерди ӧткӱрерге болужатан ресурстарды ла ӱлекерлерди кӧригер</eventTemplate>.
+about-playbook-how-grow-language-content-4 = Соц. медиа
