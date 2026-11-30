@@ -87,3 +87,78 @@ sc-bulk-submit-confirm = Бу эрмектер <wikipediaLink>ӱзеге ачы�
 bulk-upload-success-toast = Ал-камык эрмектер аткарылды
 bulk-upload-failed-toast = Аткарала јастыра болды, такып эдип кӧригер.
 bulk-submission-success-header = Ал-камык эрмектеригерди аткарганарга јаан быйан!
+bulk-submission-success-subheader = Common Voiceтыҥ кӱн сайынгы эрмек амадуга једерге болужып јадыгар!
+upload-more-btn-text = Оноҥ до кӧп эрмектерди аткарар ба?
+file-invalid-type = Келишпей турган файл
+file-too-large = Файл ӧткӱре јаан
+file-too-small = Файл ӧткӱре кичинек
+too-many-files = Ӧткӱре кӧп файлдар
+
+## SMALL BATCH SUBMISSION
+
+# <icon></icon> will be replaced with an icon that represents writing a sentence
+small-batch-instruction = <icon></icon> Ӱзеге ачык бирдеҥ кӧп эрмектерди кожугар
+multiple-sentences-error = Сок јаҥыс аткарарына бирдеҥ кӧп эрмекти кожуп болбозор
+exceeds-small-batch-limit-error = 1000наҥ кӧп эрмекти аткарып болбозор
+# $retryLimit represents the amount of time in minutes a user has to wait to retry an upload
+rate-limit-toast-message-minutes =
+    { $retryLimit ->
+        [one] Тӱргени кемин ашты. 1 минутта такып эдип кӧригер
+       *[other] Тӱргени кемин ашты. { $retryLimit } минутта такып эдип кӧригер
+    }
+# $retryLimit represents the amount of time in seconds a user has to wait to retry an upload
+rate-limit-toast-message-seconds =
+    { $retryLimit ->
+        [one] Тӱргени кемин ашты. 1 секундта такып эдип кӧригер
+       *[other] Тӱргени кемин ашты. { $retryLimit } секундта такып эдип кӧригер
+    }
+# $retryLimit represents the amount of time in minutes a user has to wait to retry an upload
+rate-limit-message-minutes =
+    { $retryLimit ->
+        [one] Бу бӱк учун аткарары кемин ашты. Сурап турус, ӧскӧ эрмек аткарардаҥ озо 1 минут сакып алыгар. Турумкайыгар учун јаан быйан!
+       *[other] Бу бӱк учун аткарары кемин ашты. Сурап турус, ӧскӧ эрмек аткарардаҥ озо { $retryLimit } минут сакып алыгар. Турумкайыгар учун јаан быйан!
+    }
+# $retryLimit represents the amount of time in seconds a user has to wait to retry an upload
+rate-limit-message-seconds =
+    { $retryLimit ->
+        [one] Бу бӱк учун аткарары кемин ашты. Сурап турус, ӧскӧ эрмек аткарардаҥ озо 1 секунд сакып алыгар. Турумкайыгар учун јаан быйан!
+       *[other] Бу бӱк учун аткарары кемин ашты. Сурап турус, ӧскӧ эрмек аткарардаҥ озо { $retryLimit } секунд сакып алыгар. Турумкайыгар учун јаан быйан!
+    }
+# $uploadedSentences represents the number of sentences accepted from the small batch submission, $totalSentences represents the total number of sentences in the small batch submission
+add-small-batch-success =
+    { $totalSentences ->
+        [one] 1 эрмектеҥ { $uploadedSentences } эрмек алынды
+       *[other] { $totalSentences } эрмектеҥ { $uploadedSentences } эрмек алынды
+    }
+# $uploadedSentences represents the number of sentences accepted from the small batch submission, $totalSentences represents the total number of sentences in the small batch submission
+small-batch-response-message =
+    { $totalSentences ->
+        [one] 1 эрмектеҥ { $uploadedSentences } эрмек алынды. Јаратпай салынган файлдарды јӱктеп алар учун <downloadLink>бери</downloadLink> базыгар.
+       *[other] { $totalSentences } эрмектеҥ { $uploadedSentences } эрмек алынды. Јаратпай салынган файлдарды јӱктеп алар учун <downloadLink>бери</downloadLink> базыгар.
+    }
+small-batch-sentences-rule-1 = "Кандый эрмектерди кожуп болорым?" ээжилерде кӧригер
+small-batch-sentences-rule-2 = Кажы ла јолдыкта бир ле эрмек бичигер
+small-batch-sentences-rule-3 = Бирдеҥ кӧп эрмектерди бир јолдыкка бӧлиир учун бир ле катап «Enter» эмезе «Return» базыгар
+small-batch-sentences-rule-4 = 1000 јетире эрмек кожугар
+small-batch-sentences-rule-5 = Кажы ла эрмектиҥ бир ле тӱҥей домени болор учурлу
+small-batch-sentences-rule-6 = Кажы ла эрмектиҥ бир ле тӱҥей цитатазы болор учурлу
+# menu item
+add-sentences = Эрмектер кожор
+
+## MENU ITEM TOOLTIPS
+
+write-contribute-menu-tooltip = Эрмектерди кожор ло ширтеер, сурактарды кожор, аудионы транскрипциялаар
+add-sentences-menu-item-tooltip = Эрмектер кожор
+review-sentences-menu-item-tooltip = Эрмектер ширтеер
+add-questions-menu-item-tooltip = Сурактар кожор
+review-questions-menu-item-tooltip = Сурактар ширтеер
+transcribe-audio-menu-item-tooltip = Аудио-бичиштерди транскрипциялаар
+
+## MENU ITEM ARIA LABELS
+
+write-contribute-menu-aria-label = Бичиир эптештирӱлериниҥ менюзы
+add-sentences-menu-item-aria-label = Ӧмӧлик кычыратан јаҥы эрмектерди кожор
+review-sentences-menu-item-aria-label = Ӧмӧлик бичигилеген эрмектерди ширтегер
+add-questions-menu-item-aria-label = Ӧмӧлик кычырып каруу беретен јаҥы сурактарды кожугар
+review-questions-menu-item-aria-label = Ӧмӧликтиҥ јаҥы сурактарын ширтеп ӱн беригер
+transcribe-audio-menu-item-aria-label = Ӱн-бичиштерди текстке транскрипциялагар

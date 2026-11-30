@@ -1,5 +1,8 @@
 ## Dashboard
 
+your-languages = Слердиҥ тилдеригер
+toward-next-goal = Ээчий амаду
+goal-reached = Амадуга јеттигер
 clips-you-recorded = Слер бичиген клиптер
 clips-you-validated = Слер ширтеген клиптер
 todays-recorded-progress = Бӱгӱнги Common Voiceтогы бичиген клиптер
