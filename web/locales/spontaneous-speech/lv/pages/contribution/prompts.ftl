@@ -28,10 +28,10 @@ submit-all-button = Saglabāt visu
 
 ## Explainer text (Respond to Prompt)
 
-learn-how-to-use-prompts = Uzziniet, kā izmantot šo lapu
+learn-how-to-use-prompts = Uzzini, kā izmantot šo lapu
 learn-how-to-use-prompts-explanation = Vienkārši jāatbild uz vaicājumu pāris teikumos tik dabiski, cik vien iespējams. Jāpārliecinās, ka izmantotā valoda ir cieņpilna un neaizskaroša.
 learn-how-to-use-prompts-guidance = Noklikšķiniet <guidanceLink>šeit</guidanceLink>, lai uzzinātu, kā izmantot šo lapu
-learn-how-to-use-transcribe = Uzziniet, kā veikt pārrakstīšanu
+learn-how-to-use-transcribe = Uzzini, kā veikt pierakstīšanu
 learn-how-to-use-transcribe-explanation = Pierakstiet tieši to, kas dzirdams ierakstā, tostarp vietturus, piemēram, “um”, “āāā”, vai “ēēē”.
 learn-how-to-use-transcribe-guidance = Noklikšķiniet <guidanceLink>šeit</guidanceLink>, lai uzzinātu, kā izmantot šo lapu
 learn-how-to-use-check-transcript = Uzzini, kā pārbaudīt pierakstīto

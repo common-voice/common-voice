@@ -72,6 +72,7 @@ sentence-variant-select-multiple-variants = Текши тил / бирдеҥ к�
 sc-bulk-upload-header = Ӱзеге ачык эрмектерди аткарыгар <icon></icon>
 sc-bulk-upload-instruction = Файлды бери сӱӱртегер эмезе <uploadButton>аткарар учун базыгар</uploadButton>
 sc-bulk-upload-instruction-drop = Аткарар учун файлды бери сӱӱртегер
+bulk-upload-additional-information = Бу файл керегинде ӱзеери информация кожорго турган болзор, бисле колбу тудыгар: <emailFragment>commonvoice@mozilla.com</emailFragment>
 template-file-additional-information = Бу файл керегинде ӱзеери информация кожорго турган болзор, бисле колбу тудыгар: <emailFragment>commonvoice@mozilla.com</emailFragment>
 try-upload-again = Такып эдип кӧригер, файлды бери сӱӱртегер
 try-upload-again-md = Такып аткарып кӧригер
