@@ -70,3 +70,27 @@ about-playbook-what-is-language-content-3 = Кезик тилдердиҥ гра
 ## How do I add a language
 
 about-playbook-how-add-language = Тилди канайып кожор аргалу?
+about-playbook-how-add-language-content-1 =
+    Озо баштап, тилдеригер <languageLink>бар болорын ширтегер</languageLink>.
+    Јок болзо, <languageRequestLink>кожор кӱӱндӱ тилди сурап ийигер</languageRequestLink>.
+    Эки алтам бар. Веб-сайтты кӧчӱрери ле эрмек јууры
+about-playbook-how-add-language-translating-heading = Веб-сайтты кӧчӱрери
+about-playbook-how-add-language-translating-content-1 = <translateVideoLink>Pontoon јепселди канайып эдинер керегинде болушчы видеоны кӧригер.</translateVideoLink>
+about-playbook-how-add-language-translating-content-2 =
+    Кӧчӱрер учун <pontoonLink>Pontoon</pontoonLink> атту Mozilla јепселди эдинип турус. Pontoon јепселинде бир канча тилдер бар,
+    је слердиҥ тилигер ондо јок болзо <pontoonRequestLink>тилигерди сурап ийер аргалу</pontoonRequestLink>.
+    Оноҥ, Common Voice проектинде тилигер кӧрӱнзин деп,
+    <githubRepoLink>GitHub ажыра јаҥы тилди сурап ийигер</githubRepoLink>. <localizationFragment>Кӧчӱрер керегинде кӧптӧдӧ кӧрӧр</localizationFragment>.
+about-playbook-how-add-language-collecting-sentences-heading = Эрмек јууры
+about-playbook-how-add-language-collecting-sentences-content-1 = <sentenceCollectorVideo>Эрмек јуучыны канайып эдинер керегинде болушчы видеоны кӧригер</sentenceCollectorVideo>.
+about-playbook-how-add-language-collecting-sentences-content-2 =
+    <sentenceCollectorLinkAdd>Ас тоолу эрмекти кожуп болорор</sentenceCollectorLinkAdd>,
+    ол эмезе <bulkImportDocsLink>GitHub ажыра арбынду эрмекти кожуп болорор</bulkImportDocsLink>.
+    Сурап турус, ончо эрмектер <licenseLink>ӱзеге ачык (эмезе СС0 лицензиялу)</licenseLink> болор учурлу, ол эмезе бойыгардыҥ эрмектеригерди бичип болорор.
+about-playbook-how-add-language-collecting-sentences-content-3 = <sentenceCollectorFragment>Эрмек јууры керегинде кӧптӧдӧ кӧрӧр</sentenceCollectorFragment>.
+
+## How does localization work
+
+about-playbook-how-localize = Веб-сайт локализациязы канайып иштеп јат?
+about-playbook-how-localize-content-1 = Common Voice сайттыҥ локализациязы <strong>Pontoon</strong> јепсели ажыра кӧчӱрилет.
+about-playbook-how-localize-content-2 = Аккаунт јок болзо, <pontoonAccountLink>аккаунтты тӧзӧгӧр</pontoonAccountLink>. Оноҥ, тилигерди талдап <strong>('Team')</strong> <pontoonCvLink>Common Voice</pontoonCvLink> проектти талдагар. Кӧчӱретен файлдар кӧрӧрӧр. Бирӱзине базып, Английский тилиндеги сӧстӧр лӧ кӧчӱретен јер кӧрӱнер.
