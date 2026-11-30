@@ -11,6 +11,8 @@
  * which is served on the same domain and shares the consent cookie.
  */
 
+import { ANALYTICS_CATEGORY } from '../../services/analytics-consent'
+
 export const COOKIE_CONTROL_SCRIPT_URL =
   'https://cc.cdn.civiccomputing.com/9/cookieControl-9.x.min.js'
 
@@ -194,7 +196,7 @@ export function buildOptionalCookies(
 ): OptionalCookieCategory[] {
   return [
     {
-      name: 'analytics',
+      name: ANALYTICS_CATEGORY,
       ...strings.analytics,
       cookies: ANALYTICS_COOKIES,
       onAccept: () => updateGoogleConsent({ analytics_storage: 'granted' }),
