@@ -94,3 +94,11 @@ about-playbook-how-add-language-collecting-sentences-content-3 = <sentenceCollec
 about-playbook-how-localize = Веб-сайт локализациязы канайып иштеп јат?
 about-playbook-how-localize-content-1 = Common Voice сайттыҥ локализациязы <strong>Pontoon</strong> јепсели ажыра кӧчӱрилет.
 about-playbook-how-localize-content-2 = Аккаунт јок болзо, <pontoonAccountLink>аккаунтты тӧзӧгӧр</pontoonAccountLink>. Оноҥ, тилигерди талдап <strong>('Team')</strong> <pontoonCvLink>Common Voice</pontoonCvLink> проектти талдагар. Кӧчӱретен файлдар кӧрӧрӧр. Бирӱзине базып, Английский тилиндеги сӧстӧр лӧ кӧчӱретен јер кӧрӱнер.
+about-playbook-how-localize-content-3 = Кӧчӱриш Английский тилинеҥ эдилет, је ӧскӧ тилдерде <strong>шӱӱлтелер</strong> кӧрӱп болорор. <strong>Профиль</strong> темдегине базыгар, онон <strong>Эптештирӱлер</strong> тайынтызына базыгар ла куучындап турган тилдеригерди кожогор. Тӧмӧндӧ оҥ јанында <strong>Locales</strong> деп кӧчӱриштердиҥ тизими кӧрӱнер. Бир кӱнниҥ кийнинде веб-сайтта кӧчӱриштер кӧрӱнер.
+about-playbook-how-localize-content-4 = Кӧчӱриштер 75% једерде веб-сайттыҥ чыгарары белен болор.
+about-playbook-how-localize-content-5 = Болушчы видеобысты кӧригер
+
+## How to add sentences
+
+about-playbook-how-add-sentences = Эрмектерди канайып кожор аргалу?
+about-playbook-how-add-sentences-content-1 = <writePageLink>Бичиир бӱгинде</writePageLink> јаҥы эрмектерди кожуп болорор, ол эмезе <reviewPageLink>Ширтеер бӱгинде</reviewPageLink> эрмектерди ширтегер.
