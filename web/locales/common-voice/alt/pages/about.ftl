@@ -58,3 +58,9 @@ about-nav-partners = Партнёрлор
 about-nav-get-involved = Туружар
 about-nav-how-it-works-2 = Common Voice канайып иштеп јат?
 about-nav-playbook = Канайып туружып болорорды билип алыгар
+
+## Community Playbook Content
+## What is a language
+
+about-playbook-what-is-language = Common Voiceтогы тил нени темдектейт?
+about-playbook-what-is-language-content-1 = Тил керегинде башка-башка сананарга аайлары бар. Куучын-эрмек танып турган модельдердиҥ амадузы учун, Common Voice «бой-бойын аайлажарын» ол эмезе  «бу тилдиҥ куучындаачылары албаданып ийзе бой-бойын јазап оҥдожып болор бо?» сананып ийерге рекомендация берип турган.
