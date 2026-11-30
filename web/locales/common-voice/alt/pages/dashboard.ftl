@@ -67,3 +67,32 @@ goal-interval-weekly = Неделе сайын
 share-n-daily-contribution-goal = { $type } учун { $count } клиптиҥ кӱн сайынгы амадугарды ӱлешсер
 # $type is one of share-goal-type-*
 share-n-weekly-contribution-goal = { $type } учун { $count } клиптиҥ неделе сайынгы амадугарды ӱлешсер
+share-goal-type-speak = Куучындаар
+share-goal-type-listen = Тыҥдаар
+share-goal-type-both = Куучындаар ла тыҥдаар
+# LINK will be replaced with the current URL
+goal-share-text = #CommonVoice учун ӱнимди кожулта болуп берип јадым -- Чын кижилер канайып куучындап турганын машиналарды ӱредерге болужып беригер { $link }
+weekly-goal-created = Слердиҥ неделе сайынгы амаду тӧзӧлди
+daily-goal-created = Слердиҥ кӱн сайынгы амаду тӧзӧлди
+track-progress = Эрчимигерди мында ла статистика бӱгинде кӧригер.
+return-to-edit-goal = Амадугарды солыыр учун качан ла бери бурылып болорор.
+share-goal = Амадумды ӱлежер
+
+## Goals
+
+streaks = Ээчийдеечий кӱндер
+days =
+    { $count ->
+        [one] кӱн
+       *[other] кӱн
+    }
+recordings =
+    { $count ->
+        [one] бичиш
+       *[other] бичиш
+    }
+validations =
+    { $count ->
+        [one] ширтеери
+       *[other] ширтеери
+    }

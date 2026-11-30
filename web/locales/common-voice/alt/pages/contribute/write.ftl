@@ -57,3 +57,22 @@ language_fundamentals = Тилдиҥ тӧзӧлгӧзи (темдектезе, �
 media_entertainment = Медиа ла соот
 # Sentence Domain dropdown option
 nature_environment = Ар-бӱткен ле окружение
+# Sentence Domain dropdown option
+news_current_affairs = Солундар ла эмдиги керектер
+# Sentence Domain dropdown option
+technology_robotics = Технология ла робототехника
+sentence-variant-select-label = Эрмектиҥ бӱдӱми
+sentence-variant-select-placeholder = Бӱдӱмди талдагар (керектӱ эмес)
+sentence-variant-select-multiple-variants = Текши тил / бирдеҥ кӧп бӱдӱмдер
+
+## BULK SUBMISSION
+
+# <icon></icon> will be replaced with an icon that represents upload
+sc-bulk-upload-header = Ӱзеге ачык эрмектерди аткарыгар <icon></icon>
+sc-bulk-upload-instruction = Файлды бери сӱӱртегер эмезе <uploadButton>аткарар учун базыгар</uploadButton>
+sc-bulk-upload-instruction-drop = Аткарар учун файлды бери сӱӱртегер
+template-file-additional-information = Бу файл керегинде ӱзеери информация кожорго турган болзор, бисле колбу тудыгар: <emailFragment>commonvoice@mozilla.com</emailFragment>
+try-upload-again = Такып эдип кӧригер, файлды бери сӱӱртегер
+try-upload-again-md = Такып аткарып кӧригер
+select-file = Файлды талда
+select-file-mobile = Аткаратан файлды талда
