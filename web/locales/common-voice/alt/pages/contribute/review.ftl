@@ -1,3 +1,39 @@
+## REVIEW
+
+sc-review-lang-not-selected = Бир де тилди талдабадыгар. <profileLink>Профильердиҥ</profileLink> эптештирӱлерин кӧрӱп тилдерди талдагар.
+sc-review-title = Эрмектерди ширтеер
+sc-review-loading = Эрмектер јӱктелип јат...
+sc-review-select-language = Эрмектерди ширтеер учун тилдерди талдагар деп сурап турус.
+sc-review-no-sentences = Ширтейтен эрмектер јок. <addLink>Эрмектерди кожугар!</addLink>
+sc-review-form-prompt =
+    .message = Ширтелген эрмектер аткарылбады, улалтар ба?
+sc-review-form-usage = Эрмекти јарадар учун оҥ јанына свайп эдигер. Јаратпай салар учун сол јанына свайп эдигер. Ӧткӱрер учун ӧрӧ свайп эдигер. <strong>Ширтеп салгандарды аткарарды ундыбагар!</strong>
+# Variables:
+#   $sentenceSource (Number) - Associated source the user filled out when uploading the sentence
+sc-review-form-source = Тазыл: { $sentenceSource }
+sc-review-form-button-reject = Јаратпай салар
+sc-review-form-button-skip = Ӧткӱрер
+sc-review-form-button-approve = Јарадар
+# Keyboard shortcut to use to approve a sentence (sc-review-form-button-approve)
+sc-review-form-button-approve-shortcut = Y
+# Keyboard shortcut to use to reject a sentence (sc-review-form-button-reject)
+sc-review-form-button-reject-shortcut = N
+# Keyboard shortcut to use to skip a sentence (sc-review-form-button-skip)
+sc-review-form-button-skip-shortcut = S
+sc-review-form-keyboard-usage-custom = Клавиш колбулуларды база тузаланып болорор: { sc-review-form-button-approve-shortcut } јарадар учун, { sc-review-form-button-reject-shortcut } јаратпай салар учун, { sc-review-form-button-skip-shortcut } ӧткӱрер учун
+sc-review-form-button-submit =
+    .submitText = Ширтеерди божодор
+# Variables:
+#   $sentences (Number) - Number of sentences the user has reviewed in this session
+sc-review-form-reviewed-message =
+    { $sentences ->
+        [0] Бир де эрмекти ширтебедигер.
+        [one] 1 эрмекти ширтедигер. Быйан!
+       *[other] { $sentences } эрмекти ширтедигер. Быйан!
+    }
+sc-review-form-review-failure = Ширтегенигерди артызып болбодыс. Катап ла эдип кӧригер.
+sc-review-link = Ширтеер
+
 ## REVIEW CRITERIA
 
 sc-criteria-modal = ⓘ Ширтеердиҥ ээжилери
