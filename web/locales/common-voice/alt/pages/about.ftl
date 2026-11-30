@@ -102,3 +102,18 @@ about-playbook-how-localize-content-5 = Болушчы видеобысты кӧ
 
 about-playbook-how-add-sentences = Эрмектерди канайып кожор аргалу?
 about-playbook-how-add-sentences-content-1 = <writePageLink>Бичиир бӱгинде</writePageLink> јаҥы эрмектерди кожуп болорор, ол эмезе <reviewPageLink>Ширтеер бӱгинде</reviewPageLink> эрмектерди ширтегер.
+about-playbook-how-add-sentences-content-2 = Кажы ла эрмек Common Voice данныйлардыҥ тизӱзине кирзин деп, эрмекти 2 кижи јарадар учурлу. Тилигер учун <languageGuidelinesLink>ээжилерди мында бичип болорор</languageGuidelinesLink>. Эрмектер 15 сӧстӧҥ ас туруп <licenseLink>ӱзеге ачык</licenseLink> болор учурлу. <waiverLink>Автор-праволордоҥ отказ процесси</waiverLink> аайынча тексттиҥ чӱмдеечизине јӧп сурап болорор, оноҥ биске commonvoice@mozilla.com ажыра аткарыгар.
+about-playbook-how-add-sentences-content-3 = Википедиянаҥ кыска эрмектерди јуур учун <scraperLink>эрмек јуучы јепселди</scraperLink> эдинип болорор.
+
+## How to record quality
+
+about-playbook-how-record-quality = Бийий кеминде аудио-клипти канайып бичип болорым?
+about-playbook-how-record-content-1 = Бойыныҥ кеминде куучындагар! Слердиҥ куучындарыгардыҥ бӱдӱми мында уткылып јат - акцентигер эмезе јарчаагар алдырбас, онойдо ок јаантайын куучындап турган табыш кемигерди ле интонациягарды угарга кӱӱнзеп турус.
+about-playbook-how-record-content-2 = Фоновый табыштар тыҥ болбозын - слерди угарга јеҥил болор учурлу.
+about-playbook-how-record-content-3 = Эрмекти лаптап кычырыгар - кандый ла сӧсти солыбагар, текстте јок сӧстӧрди кошпогор.
+about-playbook-how-record-content-4 = Куучындаардаҥ озо платформа белен болорын ширтегер, бичиш кычырышты божодоло ло токтодыгар.
+about-playbook-how-record-content-5 = <accuracyLink>Чындык керегинде кӧптӧдӧ билир алар.</accuracyLink>
+
+## How to grow language
+
+about-playbook-how-grow-language = Common Voiceто тилди канайып јазап ӧскӱрип болорыс?
