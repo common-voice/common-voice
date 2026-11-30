@@ -10,6 +10,7 @@ clips-with-count-pluralized =
        *[other] <bold>{ $count }</bold> клип
     }
 goal-help-recording = Слер Common Voiceтыҥ кӱн сайынныҥ ${ $goalValue } аудио-бичиш амалулардыҥ <goalPercentage></goalPercentage> јетире једерге болуштыгар!
+goal-help-validation = Слер Common Voiceтыҥ кӱн сайынныҥ ${ $goalValue } аудио-бичиш ширтеерге амадулардыҥ <goalPercentage></goalPercentage> јетире болуштыгар!
 
 ## Reporting
 
