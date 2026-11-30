@@ -11,15 +11,68 @@ clips-with-count-pluralized =
     }
 goal-help-recording = Слер Common Voiceтыҥ кӱн сайынныҥ ${ $goalValue } аудио-бичиш амалулардыҥ <goalPercentage></goalPercentage> јетире једерге болуштыгар!
 goal-help-validation = Слер Common Voiceтыҥ кӱн сайынныҥ ${ $goalValue } аудио-бичиш ширтеерге амадулардыҥ <goalPercentage></goalPercentage> јетире болуштыгар!
+contribute-more =
+    { $count ->
+        [one] База ${ $count } эдерге белен бе?
+       *[other] База ${ $count } эдерге белен бе?
+    }
+speak-empty-state = Бу тилде аудио-бичийтен эрмектер божоды...
+no-sentences-for-variants = Слердиҥ тил вариантыгардыҥ эрмектери јетпестеҥ айабас! Эптӱ болзо, тилигердиҥ ӧскӧ эрмектерин кӧрӧр учун эптештирӱгерди солып болорор.
+speak-empty-state-cta = Эрмектерди кожор
+speak-loading-error = Ӱндейтен эрмектерди таап болбодыс. Оноҥ кӧрӱп алыгар деп сурап турус.
+record-button-label = Ӱнигерди бичигер
+share-title-new = Оноҥ кӧп ӱндерди табарга <bold>биске болужып берзер</bold>
+keep-track-profile = Эрчимигерди профильдиҥ болужыла кӧрӱп алыгар
+login-to-get-started = Баштаар учун киригер эмезе бичидип алыгар
+target-segment-first-card = Слер бистиҥ биринчи амаду сегментисти эдерге болужып јадыгар
+target-segment-generic-card = Слер бистиҥ амаду сегментисти эдерге болужып јадыгар
+target-segment-first-banner = Common Voiceтыҥ биринчи { $locale } амаду сегментти эдерге болужыгар
+target-segment-add-voice = Ӱнигерди кожуп ийер
+target-segment-learn-more = Билип алар
+change-preferences = Эптештирӱлерди солыыр
+login-signup = Кирер / Бичидип алар
+vote-yes = Эйе
+vote-no = Јок
+datasets = Данныйлардыҥ тизӱзи
+languages = Тилдер
+about = Бис керегинде
+partner = Партнёрство
+submit-form-action = Аткарар
 
 ## Reporting
 
 report = Угузар
 report-title = Угузу јетирип ийер
+report-ask = Бу эрмекле колбулу кандый комыдалыгар бар?
+report-offensive-language = Ачынчылу тил
+report-offensive-language-detail = Бу эрмекте јаман эмезе ачынчылу сӧстӧр бар.
+report-grammar-or-spelling = Грамматикалык / орфографиялык јастыра
+report-grammar-or-spelling-detail = Бу эрмекте грамматикалык эмезе орфографиялык јастыра бар.
+report-different-language = Ӧскӧ тил
+report-different-language-detail = Бу эрмек мен куучындабай турган тилле бичилет.
+report-difficult-pronounce = Ӱндеерге кӱч
+report-difficult-pronounce-detail = Ӱндеерге кӱч сӧстӧр эмезе эрмектер бар
+report-offensive-speech = Ачынчылу тил
+report-offensive-speech-detail = Бу клипте коронду эмезе ачынчылу сӧстӧр бар.
+report-other-comment =
+    .placeholder = Шӱӱлте бичиир
+success = Белен
+continue = Улалтар
 report-success = Угузу алынды
+
+## Speak & Listen Shortcuts
+
+# Must be one letter that appears in the translated { skip } string.
+shortcut-skip = ӧ
 
 ## Speak Shortcuts
 
+# Must be one letter that appears in the translated record-string inside of { shortcut-record-toggle-label }.
+# Must be different from { shortcut-skip }, { shortcut-vote-yes } and { shortcut-vote-no }
+shortcut-record-toggle = к
+shortcut-record-toggle-label = Бичиир/Токтодор
+shortcut-rerecord-toggle = [1-5]
+shortcut-rerecord-toggle-label = Клипти такып бичиир
 shortcut-discard-ongoing-recording = ESC
 shortcut-discard-ongoing-recording-label = Улалып јаткан бичишти токтодор
 shortcut-submit = Return
@@ -82,3 +135,10 @@ contribution-background-noise-example-1-fixed-title = <strong>[чичкириш]
 contribution-background-noise-example-2-fixed-title = Триас чактыҥ <strong>[јӧдӱл]</strong> јаан динозаврлары.
 contribution-background-noise-example-2-explanation = [Тексттиҥ кезик сӧстӧри угулбай јат]
 contribution-background-noise-example-3-fixed-title = <strong>[тыркыраш]</strong> чактыҥ сӱрекей <strong>[тыркыраш]</strong> динозаврлары.
+contribution-background-voices-title = Фоновые ӱндер
+contribution-background-voices-description = Араай фоновый куучындар кем јок, је ӱренчи-машина текстте болбой турган сӧстӧрди билип алзын деп кӱӱнзебей турус. Текстте бичилбей турган сӧстӧр угулат болзо, ол клипти јаратпай салыгар. Кӧп сабазында бу айалга телевизор ачык болуп каларда, эмезе ӱндеечиге јуук куучын ӧткӱрилерде болуп турган.
+contribution-background-voices-description-extended = Бичиш токтой берзе, эмезе тыркыраштар (потрескиваниелер) бар болзо јаратпай салыгар, тексттиҥ ончо сӧстӧри угулбай турган болзо.
+contribution-background-voices-example-1-title = Триас чактыҥ сӱрекей јаан динозаврлары. <strong>[бир ле кижи ӱндеп јат]</strong>
+contribution-background-voices-example-1-explanation = Келип јадыҥ ба? <strong>[ӧскӧ кижи кыйгырат]</strong>
+contribution-volume-title = Табыш кеми
+contribution-volume-description = Ӱндеечилердиҥ аразында јӱзӱн-башка табыш кемдери (громкость) болордоҥ айабас. Јӱк ле табыш кеми андый тыҥ, бичиш токтой берзе јаратпай салыгар, ол эмезе (оноҥ до кӧп болуп турган учурал) ӱндеечиниҥ ӱни андый араай, чек нени де угулбай јат текстти кычырбастаҥ ла.
