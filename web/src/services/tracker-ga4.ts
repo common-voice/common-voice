@@ -1,3 +1,5 @@
+import { isAnalyticsAllowed } from './analytics-consent'
+
 type GA4Events =
   | 'about-menu-label-click'
   | 'bulk-submission-upload'
@@ -40,5 +42,10 @@ export const trackGtag = (
     string | number | boolean | Array<string | number>
   >
 ) => {
+  // Without consent, gtag isn't loaded at all, so calling it would throw.
+  if (!isAnalyticsAllowed()) {
+    return
+  }
+
   gtag('event', eventName, eventParams)
 }
