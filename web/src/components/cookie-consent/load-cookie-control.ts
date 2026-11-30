@@ -1,3 +1,4 @@
+import { isAnalyticsBlockedBySignal } from '../../services/analytics-consent'
 import {
   buildCookieControlConfig,
   buildOptionalCookies,
@@ -11,11 +12,24 @@ export function getCookieControlApiKey(): string {
 }
 
 /**
+ * Whether the banner runs on this page. It doesn't without an API key, so
+ * local setups and builds without a key keep working without a banner.
+ * It also doesn't when Global Privacy Control, Do Not Track or the Mozilla
+ * accounts opt-out is on: analytics stays off for those visitors, so there
+ * is no choice to ask them for.
+ */
+export function isCookieControlEnabled(
+  apiKey = getCookieControlApiKey()
+): boolean {
+  return Boolean(apiKey) && !isAnalyticsBlockedBySignal()
+}
+
+/**
  * Loads the Civic Cookie Control script and starts the banner.
  *
- * Does nothing when no API key is configured, so local setups and builds
- * without a key keep working without a banner. Safe to call more than once:
- * the script is only added to the page the first time.
+ * Does nothing when the banner is turned off (see isCookieControlEnabled).
+ * Safe to call more than once: the script is only added to the page the
+ * first time.
  *
  * `getStrings` is called when the script has loaded, so the banner starts in
  * the page language even if it changed while the script was downloading.
@@ -26,7 +40,7 @@ export function loadCookieControl(
   apiKey: string,
   getStrings: () => CookieControlStrings
 ): boolean {
-  if (!apiKey) {
+  if (!isCookieControlEnabled(apiKey)) {
     return false
   }
 

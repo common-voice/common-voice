@@ -3,17 +3,18 @@ import { Localized } from '@fluent/react'
 
 import { TextButton } from '../ui/ui'
 import {
-  getCookieControlApiKey,
+  isCookieControlEnabled,
   openCookieControl,
 } from './load-cookie-control'
 
 /**
  * Footer button that reopens the cookie preference panel, so visitors can
  * change their choice at any time. Hidden when the banner is turned off
- * (no Civic API key), because there would be nothing to open.
+ * (no Civic API key, or a privacy signal is on), because there would be
+ * nothing to open.
  */
 const CookiePreferencesButton = ({ className }: { className?: string }) => {
-  if (!getCookieControlApiKey()) {
+  if (!isCookieControlEnabled()) {
     return null
   }
 
