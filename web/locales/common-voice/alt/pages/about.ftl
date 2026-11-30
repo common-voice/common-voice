@@ -36,3 +36,25 @@ about-yes-votes-text = Клип данныйлардыҥ тизӱзине кир
 about-no-votes = ≥ 2 «Јок» ӱн
 about-no-votes-text = Кандый ла туружаачы клипти јараптай салала, ол клип тизимге кайра кирет. Экинчи катап јаратпай салылза, «Ӱн кладбищезине» кӧчӧт.
 about-dataset-new = Common Voice данныйлардыҥ тизӱзи
+about-dataset-new-text = Common Voice данныйлардыҥ тизӱзинде ӱн-таныырдыҥ јепселдерди тӧзӧп турган јазаачыларга болужып турган јӱзӱн-јӱӱр ӱн бичиштер бар.
+about-clip-graveyard = «Клип кладбищези»
+about-clip-graveyard-text =
+    «Клип кладбищези» данныйлардыҥ тизӱзине кирбеген ӱн-клиптердеҥ турат. Данныйлардыҥ тизӱзи ле чилеп, «Клип кладбищезин» јӱктеп алар аргалу.
+    
+    Бу ла кижилерге ле организацияларга бу проектке болушканы учун быйанысты айдарга турус:
+about-get-involved = Туружар
+about-get-involved-text-2 =
+    Common Voiceты артыктаарга турганар ба?
+    Јакшы! Эл. почта ажыра эмезе <discourseLink>Discourse</discourseLink>
+    ажыра колбожыгар, сайттыҥ јастыраларын <githubLink>Github</githubLink> ажыра угузу јетиригер, ол эмезе 
+    <matrixLink>Matrix</matrixLink> ӧмӧлик чатка киригер.
+about-stay-in-touch = Мен канайда колбу тудар аргалу?
+about-stay-in-touch-button = Бичидип алар
+about-stay-in-touch-text-1 = Кампаниялар, мероприятиелер ле ӧмӧ-јӧмӧ кӱбӱредердиҥ функциялары керегинде билип алар учун бистиҥ таркадарыска <emailFragment>бичидип алыгар</emailFragment>
+about-stay-in-touch-text-2 = <discordLink>Discord</discordLink> сервериске кирип Mozilla тил ӧмӧлигиндеги јаҥы кижилерле таныжып болорор, ол эмезе тегин куучындар учун <discourseLink>Discourse</discourseLink> форумына кирип болорор. Болуш учун <matrixLink>Matrix</matrixLink> чаттарында кӧрӱп болорор.
+about-nav-why-common-voice = Не учун?
+about-nav-how-it-works = Канайда?
+about-nav-partners = Партнёрлор
+about-nav-get-involved = Туружар
+about-nav-how-it-works-2 = Common Voice канайып иштеп јат?
+about-nav-playbook = Канайып туружып болорорды билип алыгар
