@@ -1,3 +1,9 @@
+action-click = бас
+action-tap = бас
+contribute = туружар
+review = ширтеер
+skip = ӧткӱрер
+
 ## Reporting
 
 report = Угузар

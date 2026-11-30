@@ -479,3 +479,77 @@ return-to-cv = Common Voiceко кайра бурылар
 email-input =
     .label = Эл. почта
 loading = Јӱктелип јат...
+email-opt-in-info = Амаду эзедиштер, прогресс керегинде јетирӱлер ле Common Voice керегинде солундар эл. почтамга аткарыгар.
+email-opt-in-info-title = Common Voiceтыҥ эл. почта таркадарына бичидип алыгар
+email-opt-in-info-sub-with-challenge = Амаду эзедиштер, прогресс керегинде јетирӱлер ле Common Voice керегинде солундар эл. почтамга аткарыгар.
+email-opt-in-privacy-v2 = Эл. почта таркадарына бичидип алала Mozillaныҥ канайып <privacyLink>конфиденциальность керегинде ајарузында</privacyLink> бичилет, анайып информациягар тузаланып турарына јӧп берип јадыгар.
+indicates-required = (*) темдегиле темдектӱ јерлер керектӱ.
+not-available-abbreviation = Јок
+# Text shown on a button that can be clicked to copy text to the clipboard
+copy = Копия эдер
+# Text shown on a button that can be clicked to close a modal or panel
+close = Јабар
+# Text shown on a button that can be clicked to cancel an action
+cancel = Токтодор
+# Text shown on a button that can be clicked to delete an item
+delete = Јоголтор
+
+## Donate banner
+
+# Text wrapped in <mark></mark> will have a white background.
+donate-banner-cta = <mark>Биске</mark><br/><mark>болужыгар керек!</mark>
+# Text wrapped in <strong></strong> will be rendered on bold font
+donate-banner-cta-explanation = Данныйлардыҥ тизӱлери де, 100теҥ кӧп тил ӧмӧликтер учун платформаны артыктаары да биске бир јылда миллион доллардаҥ кӧп келижет. <strong>Ачык, инклюзивные данныйларды баалап турган болзор - акчагарды сыйлагар!</strong>
+# Text wrapped in <mark></mark> will have a white background.
+languages-donate-banner-cta = <mark>Шиҥжӱгер учун</mark><br/><mark>CV эдинип турганар ба?</mark>
+languages-donate-banner-cta-explanation = Common Voice акча-сыйлары ла гранттар јанынаҥ јеткилделип јат! Ӱренчиктерле, граждан-ӧмӧликтерле ле отрасльдыҥ шиҥдеечилерле иштеерди сӱӱп јадыс. Common Voiceты акча јогынаҥ тузаланар аргалу, је платформага ла хостинг баазына туружары биске тыҥ болужат.
+localization-select =
+    .label = Тил/локализация талдагар
+
+## MDC Announcement
+
+# Main text for MDC announcement. Text wrapped in <strong></strong> will be rendered with bold font
+announcement-mdc-text = <strong>Јаҥы Common Voice данныйлардыҥ тизӱлерин</strong> јаҥыс ла бистиҥ тӱҥей тазылду платформабыс, Mozilla Data Collective ажыра, эмди јӱктеп алар аргалу. Ӧмӧликтиҥ 300теҥ кӧп телекейлик данныйлардыҥ тизӱлерин кӧрӧргӧ учун кожула беригер.
+# Button text for MDC announcement
+announcement-mdc-button-text = Mozilla Data Collectiveге кожула берер
+# Aria text for button which opens MDC on a new page
+announcement-mdc-button-aria-text = Јаҥы кӧзнӧктӧ ачылар
+
+## Release Delay Announcement
+
+# Text wrapped in <mdcLink></mdcLink> will be rendered as an external link to Mozilla Data Collective
+announcement-release-delay = Кару турчылар, бис эмдиги ӧйдӧ релизге иштеп турус. <mdcLink>Mozilla Data Collectiveде</mdcLink> бир канча кӱнниҥ туркунына бӧлӱктерде чыгарыларын сакып јадыс.
+
+## Release Announcement
+
+# Text wrapped in <mdcLink></mdcLink> will be rendered as an external link to Mozilla Data Collective
+announcement-release = Кару турчылар, јаҥы релиз эмди <mdcLink>Mozilla Data Collectiveде</mdcLink>. Ӧмӧликтиҥ 500теҥ кӧп данныйлардыҥ тизӱлерин кӧрӧргӧ кожула беригер.
+
+## Pre-Release Announcement (dates TBD)
+
+# Text wrapped in <cvDatasheetsLink></cvDatasheetsLink> will be rendered as an external link to the cv-datasheets GitHub repo
+announcement-pre-release = Кару турчылар, релиз ӧйи јууктап јат. Барып ширтегер ле транскрипция эдигер деп сурап турус, онойдо ок таблицагарды јаҥыртар учун <cvDatasheetsLink>cv-datasheets</cvDatasheetsLink> кӧригер.
+
+## Release Commencing
+
+# Text wrapped in <mdcLink></mdcLink> will be rendered as an external link to Mozilla Data Collective
+announcement-release-commencing = Кару турчылар, бис релиз ӧйиниҥ учына јеттис, эмди дезе данныйлардыҥ тизӱлерин јуунадып јадыс. Јаҥы релизди бир канча кӱнниҥ бажында <mdcLink>Mozilla Data Collectiveде</mdcLink> кӧрӱп болорор.
+
+## Downtime Announcements
+
+# Generic scheduled downtime for next Sunday early hours
+announcement-scheduled-downtime = Кару турчылар, системаларыстыҥ оптимизациязы учун, кӧп сабазында бир канча частыҥ бажында божоп турган кыска иш-јок ӧйлӧрди пландап јадыс. Келер иш-јок ӧйи бу ла воскресен кӱнниҥ эрте частарында болор. Кандый да курч-сурак келишсе, Matrix ажыра бисле колбу тудыгар.
+
+## Common Language/Dataset Selector & SearchBox Related
+
+# Generic search box defaults
+searchbox-default-label = Бедреер учун бичий беригер
+searchbox-default-placeholder = Бедреер...
+searchbox-default-aria-label = Бедреер
+dropdown-no-results = Неме де табылбады
+# Common Voice Dataset=Language search box
+dataset-searchbox-label = Кӧргӱзериниҥ де, данныйлардыҥ тизӱзиниҥ тилин де солып салар
+dataset-searchbox-placeholder = Тилди бедреер...
+dataset-searchbox-aria-label = Тилди бедреер
+dataset-search-no-results = Неме де табылбады
+request-new-language = Јаҥы тил сурап ийер
