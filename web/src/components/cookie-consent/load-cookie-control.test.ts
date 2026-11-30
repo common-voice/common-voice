@@ -19,10 +19,22 @@ describe('loadCookieControl', () => {
   afterEach(() => {
     civicScripts().forEach(s => s.remove())
     delete window.CookieControl
+    delete (navigator as { globalPrivacyControl?: boolean })
+      .globalPrivacyControl
   })
 
   it('does nothing without an API key', () => {
     expect(loadCookieControl('', () => stringsIn('en'))).toBe(false)
+    expect(civicScripts()).toHaveLength(0)
+  })
+
+  it('does nothing when Global Privacy Control is on', () => {
+    Object.defineProperty(navigator, 'globalPrivacyControl', {
+      value: true,
+      configurable: true,
+    })
+
+    expect(loadCookieControl('test-key', () => stringsIn('en'))).toBe(false)
     expect(civicScripts()).toHaveLength(0)
   })
 

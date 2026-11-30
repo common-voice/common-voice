@@ -15,10 +15,21 @@ describe('CookiePreferencesButton', () => {
       process.env.COOKIE_CONTROL_API_KEY = original
     }
     delete window.CookieControl
+    document.cookie =
+      'cv-metrics-optout=; expires=Thu, 01 Jan 1970 00:00:00 GMT'
   })
 
   it('is hidden when the banner is turned off', () => {
     delete process.env.COOKIE_CONTROL_API_KEY
+
+    renderWithProviders(<CookiePreferencesButton />)
+
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('is hidden when a privacy signal is on', () => {
+    process.env.COOKIE_CONTROL_API_KEY = 'test-key'
+    document.cookie = 'cv-metrics-optout=1'
 
     renderWithProviders(<CookiePreferencesButton />)
 
