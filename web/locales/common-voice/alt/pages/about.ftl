@@ -117,3 +117,5 @@ about-playbook-how-record-content-5 = <accuracyLink>Чындык керегин�
 ## How to grow language
 
 about-playbook-how-grow-language = Common Voiceто тилди канайып јазап ӧскӱрип болорыс?
+about-playbook-how-grow-language-content-1 = Јӱзӱн-башка кижилер учун Common Voiceко туружардыҥ аргазын болдыртары данныйлардыҥ тизӱзи кӧп кижилерге болужарына гарантия берет. Тузаланатан ресурстар ла ӱлекерлер тӧзӧгӧнис!
+about-playbook-how-grow-language-content-2 = Мероприятиелер
