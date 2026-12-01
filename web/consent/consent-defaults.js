@@ -1,10 +1,10 @@
 /*
  * Google Consent Mode v2 defaults.
  *
- * Loaded as a blocking script in index_template.html BEFORE Google Tag Manager
- * and gtag.js so that every Google tag starts with all storage denied. Nothing
- * may set analytics or advertising cookies until the visitor makes a choice in
- * the cookie consent banner, which then calls gtag('consent', 'update', ...).
+ * Loaded as a blocking script in index_template.html, so it runs before Google
+ * Tag Manager and gtag.js. Those are only added after the visitor accepts
+ * analytics (src/components/cookie-consent/google-tags.ts), and they start
+ * from these defaults plus the banner's gtag('consent', 'update', ...).
  *
  * This is a plain same-origin file (not an inline <script>) so it is allowed by
  * the 'self' source in the Content Security Policy and needs no sha256 hash.
