@@ -1,6 +1,6 @@
 import { ReactLocalization } from '@fluent/react'
 
-import { CookieControlStrings } from './config'
+import { CookieControlStrings, PRIVACY_NOTICE_UPDATED } from './config'
 
 // Fluent ids are defined in web/locales/common-voice/en/cookie-consent.ftl.
 // privacyUrl is the privacy notice in the page language, e.g. /en/privacy.
@@ -37,6 +37,7 @@ export function getCookieControlStrings(
       description: t('statement-description'),
       name: t('statement-name'),
       url: privacyUrl,
+      updated: PRIVACY_NOTICE_UPDATED,
     },
   }
 }
