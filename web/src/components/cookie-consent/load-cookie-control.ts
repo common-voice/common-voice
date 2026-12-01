@@ -89,25 +89,22 @@ export function openCookieControl(): void {
 }
 
 /**
- * Turns every optional cookie category off and opens the preference panel,
- * so the visitor can see the result. Used by the "Do Not Sell or Share My
- * Personal Information" footer button.
+ * Turns every optional cookie category off, as if the visitor clicked
+ * "Reject All". Used by the "Do Not Sell or Share My Personal Information"
+ * footer button.
  *
- * The panel opens first on purpose. Rejecting can reload the page (see
- * unloadGoogleTags in google-tags.ts), and that reload waits for an open
- * panel to close. In the other order the reload could start before the
- * panel opens and then close it.
+ * Civic closes its panel and banner when this runs, and the page reloads
+ * if the Google tags were loaded (see unloadGoogleTags in google-tags.ts),
+ * so the caller confirms the opt-out itself.
  *
  * @returns false when Civic isn't on the page (a privacy signal is on, or
- *   the script was blocked or hasn't loaded), so the caller can tell the
- *   visitor another way.
+ *   the script was blocked or hasn't loaded).
  */
-export function rejectAllAndOpenCookieControl(): boolean {
+export function rejectAllCookieControl(): boolean {
   if (typeof window.CookieControl?.rejectAll !== 'function') {
     return false
   }
 
-  openCookieControl()
   window.CookieControl.rejectAll()
   return true
 }

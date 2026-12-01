@@ -33,7 +33,9 @@ const CIVIC_PANEL_ID = 'ccc-content'
 // Civic's cookie. Accepting again before the reload clears it.
 let reloadPending = false
 
-function areGoogleTagsLoaded(): boolean {
+// Also used by the Do Not Sell button, to know whether rejecting will
+// reload the page.
+export function areGoogleTagsLoaded(): boolean {
   return Boolean(document.querySelector(`script[src="${GTM_SCRIPT_URL}"]`))
 }
 
