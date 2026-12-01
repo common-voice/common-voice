@@ -128,3 +128,5 @@ about-playbook-how-grow-language-content-7 = Јилбиркеп турган к�
 ## How to validate
 
 about-playbook-how-validate = Ӱн-клипти качан ширтееримди канайып билип аларым?
+about-playbook-how-validate-content-1 = Клиптиҥ толынтызын <strong>угуп</strong> ла <strong>аайлап</strong> болор болзор, <strong>клипти јарадыгар</strong>.
+about-playbook-how-validate-content-2 = <strong>Акцентту эмезе јарчаалу айдылган клиптерди јаратпай салбагар</strong> - ӱн-таныыр технология учун бу мындый башкалар керектӱ болор.
