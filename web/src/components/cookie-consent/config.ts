@@ -5,13 +5,16 @@
  * Mirrors the Mozilla Foundation setup (foundation.mozilla.org PR #16161):
  * Google tags start with consent denied (see web/consent/consent-defaults.js)
  * and the optional categories below grant or revoke it through Google Consent
- * Mode when the visitor makes a choice.
+ * Mode when the visitor makes a choice. On top of that, the Google tags
+ * themselves are only added to the page after analytics is accepted
+ * (see google-tags.ts).
  *
  * Keep the cookie lists and category names in sync with Spontaneous Speech,
  * which is served on the same domain and shares the consent cookie.
  */
 
 import { ANALYTICS_CATEGORY } from '../../services/analytics-consent'
+import { loadGoogleTags } from './google-tags'
 
 export const COOKIE_CONTROL_SCRIPT_URL =
   'https://cc.cdn.civiccomputing.com/9/cookieControl-9.x.min.js'
@@ -187,7 +190,11 @@ export function buildOptionalCookies(
       name: ANALYTICS_CATEGORY,
       ...strings.analytics,
       cookies: ANALYTICS_COOKIES,
-      onAccept: () => updateGoogleConsent({ analytics_storage: 'granted' }),
+      onAccept: () => {
+        // Grant first, so the tags start with consent already given.
+        updateGoogleConsent({ analytics_storage: 'granted' })
+        loadGoogleTags()
+      },
       onRevoke: () => updateGoogleConsent({ analytics_storage: 'denied' }),
     },
   ]
