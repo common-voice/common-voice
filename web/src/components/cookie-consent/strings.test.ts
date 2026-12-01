@@ -1,6 +1,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 
+import { PRIVACY_NOTICE_UPDATED } from './config'
 import { getCookieControlStrings } from './strings'
 
 const FTL_PATH = path.join(
@@ -10,7 +11,10 @@ const FTL_PATH = path.join(
 
 describe('getCookieControlStrings', () => {
   it('maps Fluent ids to Civic text keys', () => {
-    const strings = getCookieControlStrings({ getString: (id: string) => id })
+    const strings = getCookieControlStrings(
+      { getString: (id: string) => id },
+      '/en/privacy'
+    )
 
     expect(strings.text.notifyTitle).toBe('cookie-consent-notify-title')
     expect(strings.text.accept).toBe('cookie-consent-accept-all')
@@ -18,6 +22,20 @@ describe('getCookieControlStrings', () => {
     expect(strings.text.reject).toBe('cookie-consent-reject-all')
     expect(strings.text.rejectSettings).toBe('cookie-consent-reject-all')
     expect(strings.analytics.label).toBe('cookie-consent-analytics-label')
+  })
+
+  it('links the statement to the privacy notice in the page language', () => {
+    const strings = getCookieControlStrings(
+      { getString: (id: string) => id },
+      '/de/privacy'
+    )
+
+    expect(strings.statement).toEqual({
+      description: 'cookie-consent-statement-description',
+      name: 'cookie-consent-statement-name',
+      url: '/de/privacy',
+      updated: PRIVACY_NOTICE_UPDATED,
+    })
   })
 
   it('only uses ids defined in the English .ftl file', () => {
@@ -29,12 +47,15 @@ describe('getCookieControlStrings', () => {
         .filter(Boolean)
     )
     const used: string[] = []
-    getCookieControlStrings({
-      getString: (id: string) => {
-        used.push(id)
-        return id
+    getCookieControlStrings(
+      {
+        getString: (id: string) => {
+          used.push(id)
+          return id
+        },
       },
-    })
+      '/en/privacy'
+    )
 
     expect(used.filter(id => !defined.has(id))).toEqual([])
   })

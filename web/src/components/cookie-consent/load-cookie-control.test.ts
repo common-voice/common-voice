@@ -1,28 +1,48 @@
-import { COOKIE_CONTROL_SCRIPT_URL } from './config'
+import { COOKIE_CONTROL_SCRIPT_URL, CookieControlConfig } from './config'
 import {
   getCookieControlApiKey,
   getVisibleState,
   loadCookieControl,
   openCookieControl,
+  rejectAllCookieControl,
+  REJECT_CONFIRM_TIMEOUT_MS,
   updateCookieControlText,
 } from './load-cookie-control'
 import { getCookieControlStrings } from './strings'
+
+// google-tags.test.ts covers loading the tags. Here only consent matters.
+jest.mock('./google-tags')
 
 const civicScripts = () =>
   document.querySelectorAll(`script[src="${COOKIE_CONTROL_SCRIPT_URL}"]`)
 
 // Strings in a given "language": each value is `${lang}:${fluent id}`.
 const stringsIn = (lang: string) =>
-  getCookieControlStrings({ getString: (id: string) => `${lang}:${id}` })
+  getCookieControlStrings(
+    { getString: (id: string) => `${lang}:${id}` },
+    `/${lang}/privacy`
+  )
 
 describe('loadCookieControl', () => {
   afterEach(() => {
     civicScripts().forEach(s => s.remove())
     delete window.CookieControl
+    delete (navigator as { globalPrivacyControl?: boolean })
+      .globalPrivacyControl
   })
 
   it('does nothing without an API key', () => {
     expect(loadCookieControl('', () => stringsIn('en'))).toBe(false)
+    expect(civicScripts()).toHaveLength(0)
+  })
+
+  it('does nothing when Global Privacy Control is on', () => {
+    Object.defineProperty(navigator, 'globalPrivacyControl', {
+      value: true,
+      configurable: true,
+    })
+
+    expect(loadCookieControl('test-key', () => stringsIn('en'))).toBe(false)
     expect(civicScripts()).toHaveLength(0)
   })
 
@@ -79,6 +99,7 @@ describe('updateCookieControlText', () => {
     expect(config.optionalCookies[0].label).toBe(
       'de:cookie-consent-analytics-label'
     )
+    expect(config.statement.url).toBe('/de/privacy')
   })
 
   it('does nothing before Civic has loaded', () => {
@@ -220,5 +241,151 @@ describe('getCookieControlApiKey', () => {
     process.env.COOKIE_CONTROL_API_KEY = 'abc'
 
     expect(getCookieControlApiKey()).toBe('abc')
+  })
+})
+
+describe('rejectAllCookieControl', () => {
+  beforeEach(() => {
+    jest.useFakeTimers()
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+    civicScripts().forEach(s => s.remove())
+    delete window.CookieControl
+    delete window.gtag
+  })
+
+  // Works like the real Civic: load() returns straight away, and Civic then
+  // checks the API key with its server. Only after that does it run onAccept
+  // (for a visitor who accepted earlier) and onLoad. rejectAll() does
+  // nothing before then.
+  function fakeCivic({ acceptedEarlier = false } = {}) {
+    let config: CookieControlConfig | undefined
+    let started = false
+    const rejectAll = jest.fn()
+    window.CookieControl = {
+      load: (c: CookieControlConfig) => {
+        config = c
+      },
+      rejectAll: () => {
+        if (started) rejectAll()
+      },
+    }
+    const civicScript = civicScripts()[0] as HTMLScriptElement
+    civicScript.onload?.(new Event('load'))
+
+    return {
+      rejectAll,
+      finishKeyCheck: () => {
+        started = true
+        if (acceptedEarlier) config?.optionalCookies[0].onAccept()
+        config?.onLoad?.()
+      },
+      accept: () => config?.optionalCookies[0].onAccept(),
+    }
+  }
+
+  const loadCivicScript = () =>
+    loadCookieControl('test-key', () => stringsIn('en'))
+
+  it('confirms, then rejects all optional cookies', () => {
+    const rejectAll = jest.fn()
+    const beforeReject = jest.fn()
+    window.CookieControl = { rejectAll }
+
+    rejectAllCookieControl(beforeReject)
+
+    expect(rejectAll).toHaveBeenCalledTimes(1)
+    expect(beforeReject.mock.invocationCallOrder[0]).toBeLessThan(
+      rejectAll.mock.invocationCallOrder[0]
+    )
+  })
+
+  it('only confirms when Civic is not coming', () => {
+    const beforeReject = jest.fn()
+
+    rejectAllCookieControl(beforeReject)
+
+    expect(beforeReject).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits until Civic has started, not just until its script loads', () => {
+    const beforeReject = jest.fn()
+    loadCivicScript()
+
+    rejectAllCookieControl(beforeReject)
+    const civic = fakeCivic()
+    expect(beforeReject).not.toHaveBeenCalled()
+
+    civic.finishKeyCheck()
+
+    expect(beforeReject).toHaveBeenCalledTimes(1)
+    expect(civic.rejectAll).toHaveBeenCalledTimes(1)
+  })
+
+  it('also waits when clicked during the key check', () => {
+    const beforeReject = jest.fn()
+    loadCivicScript()
+    const civic = fakeCivic()
+
+    rejectAllCookieControl(beforeReject)
+    expect(beforeReject).not.toHaveBeenCalled()
+
+    civic.finishKeyCheck()
+
+    expect(beforeReject).toHaveBeenCalledTimes(1)
+    expect(civic.rejectAll).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps Google off while a reject waits, then lets accepting work again', () => {
+    window.gtag = jest.fn()
+    loadCivicScript()
+
+    rejectAllCookieControl(jest.fn())
+    const civic = fakeCivic({ acceptedEarlier: true })
+    civic.finishKeyCheck()
+
+    expect(window.gtag).not.toHaveBeenCalled()
+
+    civic.accept() // the visitor accepts again later on this page
+    expect(window.gtag).toHaveBeenCalledWith('consent', 'update', {
+      analytics_storage: 'granted',
+    })
+  })
+
+  it('confirms after a timeout if Civic is slow, and still rejects later', () => {
+    window.gtag = jest.fn()
+    const beforeReject = jest.fn()
+    loadCivicScript()
+    rejectAllCookieControl(beforeReject)
+    const civic = fakeCivic({ acceptedEarlier: true })
+
+    jest.advanceTimersByTime(REJECT_CONFIRM_TIMEOUT_MS)
+    expect(beforeReject).toHaveBeenCalledTimes(1)
+
+    // A second click while still waiting is confirmed straight away.
+    const secondClick = jest.fn()
+    rejectAllCookieControl(secondClick)
+    expect(secondClick).toHaveBeenCalledTimes(1)
+
+    civic.finishKeyCheck()
+
+    expect(window.gtag).not.toHaveBeenCalled()
+    expect(civic.rejectAll).toHaveBeenCalledTimes(1)
+    expect(beforeReject).toHaveBeenCalledTimes(1)
+  })
+
+  it('only confirms when the Civic script fails to load', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const beforeReject = jest.fn()
+    loadCivicScript()
+
+    rejectAllCookieControl(beforeReject)
+    const civicScript = civicScripts()[0] as HTMLScriptElement
+    civicScript.onerror?.(new Event('error'))
+
+    expect(beforeReject).toHaveBeenCalledTimes(1)
+    warn.mockRestore()
   })
 })

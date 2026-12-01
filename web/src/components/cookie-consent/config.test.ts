@@ -5,11 +5,25 @@ import {
   buildCookieControlConfig,
   COOKIE_CONTROL_PRODUCT,
   NECESSARY_COOKIES,
+  PRIVACY_NOTICE_UPDATED,
 } from './config'
+import { loadGoogleTags, unloadGoogleTags } from './google-tags'
 import { getCookieControlStrings } from './strings'
 
+// google-tags.test.ts covers loading and unloading. Here we only check
+// when each one runs.
+jest.mock('./google-tags', () => ({
+  loadGoogleTags: jest.fn(),
+  unloadGoogleTags: jest.fn(),
+}))
+const mockLoadGoogleTags = loadGoogleTags as jest.Mock
+const mockUnloadGoogleTags = unloadGoogleTags as jest.Mock
+
 // Each string is its Fluent id, so tests can see where text came from.
-const STRINGS = getCookieControlStrings({ getString: (id: string) => id })
+const STRINGS = getCookieControlStrings(
+  { getString: (id: string) => id },
+  '/en/privacy'
+)
 
 describe('buildCookieControlConfig', () => {
   const gtag = jest.fn()
@@ -20,6 +34,8 @@ describe('buildCookieControlConfig', () => {
 
   afterEach(() => {
     gtag.mockReset()
+    mockLoadGoogleTags.mockReset()
+    mockUnloadGoogleTags.mockReset()
     delete window.gtag
   })
 
@@ -38,6 +54,25 @@ describe('buildCookieControlConfig', () => {
     expect(config.apiKey).toBe('test-key')
     expect(config.product).toBe(COOKIE_CONTROL_PRODUCT)
     expect(config.initialState).toBe('notify')
+  })
+
+  it('links to the privacy notice', () => {
+    const config = buildCookieControlConfig('test-key', STRINGS)
+
+    expect(config.statement.url).toBe('/en/privacy')
+    expect(config.statement.name).toBe('cookie-consent-statement-name')
+  })
+
+  // Civic silently drops the statement unless `updated` is a real date
+  // written as DD/MM/YYYY.
+  it('dates the privacy notice in the format Civic needs', () => {
+    const match = PRIVACY_NOTICE_UPDATED.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
+    expect(match).not.toBeNull()
+
+    const [, day, month, year] = match.map(Number)
+    const date = new Date(year, month - 1, day)
+    expect(date.getDate()).toBe(day)
+    expect(date.getMonth()).toBe(month - 1)
   })
 
   it('keeps the consent cookie off other mozilla.org sites', () => {
@@ -99,11 +134,25 @@ describe('buildCookieControlConfig', () => {
     expect(gtag).toHaveBeenLastCalledWith('consent', 'update', {
       analytics_storage: 'granted',
     })
+    // Granted before the tags load, so they start with consent given.
+    expect(gtag.mock.invocationCallOrder[0]).toBeLessThan(
+      mockLoadGoogleTags.mock.invocationCallOrder[0]
+    )
 
     category('analytics').onRevoke()
     expect(gtag).toHaveBeenLastCalledWith('consent', 'update', {
       analytics_storage: 'denied',
     })
+  })
+
+  it('loads the Google tags on accept and unloads them on revoke', () => {
+    category('analytics').onRevoke()
+    expect(mockLoadGoogleTags).not.toHaveBeenCalled()
+    expect(mockUnloadGoogleTags).toHaveBeenCalledTimes(1)
+
+    category('analytics').onAccept()
+    expect(mockLoadGoogleTags).toHaveBeenCalledTimes(1)
+    expect(mockUnloadGoogleTags).toHaveBeenCalledTimes(1)
   })
 
   it('does not throw when gtag is not on the page', () => {

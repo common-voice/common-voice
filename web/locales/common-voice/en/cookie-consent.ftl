@@ -29,8 +29,15 @@ cookie-consent-close = Close
 cookie-consent-corner-button = Set cookie preferences
 # Accessible name of the cookie banner region, read by screen readers
 cookie-consent-landmark = Cookie preferences
+# Shown together in the preference panel as “{ cookie-consent-statement-description } { cookie-consent-statement-name }”, where the name is a link to the privacy notice. The description always comes first. If that order doesn’t work in your language, use a lead-in such as “More information:” instead.
+cookie-consent-statement-description = Read more in our
+cookie-consent-statement-name = Privacy Notice
 
 ## Footer
 
 # Button in the site footer that reopens the preference panel
 cookie-consent-footer-link = Cookie preferences
+# Footer button for US state privacy laws, such as California’s. It turns analytics cookies off. Use the wording these laws use in your language, if there is an official one.
+cookie-consent-do-not-sell-link = Do Not Sell or Share My Personal Information
+# Shown under the button above after it is clicked, to confirm that analytics cookies are now off
+cookie-consent-do-not-sell-notice = You’re opted out. Analytics cookies are off, so Common Voice doesn’t sell or share your personal information.
