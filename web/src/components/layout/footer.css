@@ -125,6 +125,24 @@ footer {
             margin-block: 16px 0;
         }
 
+        .do-not-sell {
+            margin-block: 16px 0;
+            text-align: start;
+        }
+
+        .do-not-sell-notice {
+            color: var(--white);
+            font-size: 0.8rem;
+            line-height: 1.4;
+            max-width: 18rem;
+            margin-block: 8px 0;
+
+            /* Takes no space until there is a note to show */
+            &:empty {
+                margin: 0;
+            }
+        }
+
         & a {
             margin-block-end: 16px;
 
