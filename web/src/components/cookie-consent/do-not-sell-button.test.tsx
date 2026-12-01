@@ -1,9 +1,12 @@
 import * as React from 'react'
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+import { COOKIE_CONTROL_SCRIPT_URL, CookieControlConfig } from './config'
 import DoNotSellButton, { NOTICE_AFTER_RELOAD_KEY } from './do-not-sell-button'
 import { areGoogleTagsLoaded } from './google-tags'
+import { loadCookieControl } from './load-cookie-control'
+import { getCookieControlStrings } from './strings'
 import { renderWithProviders } from '../../../test/render-with-providers'
 
 // google-tags.test.ts covers the real check. Here each test picks the answer.
@@ -24,6 +27,9 @@ describe('DoNotSellButton', () => {
     } else {
       process.env.COOKIE_CONTROL_API_KEY = original
     }
+    document
+      .querySelectorAll(`script[src="${COOKIE_CONTROL_SCRIPT_URL}"]`)
+      .forEach(s => s.remove())
     delete window.CookieControl
     sessionStorage.clear()
     mockAreGoogleTagsLoaded.mockReset()
@@ -87,6 +93,43 @@ describe('DoNotSellButton', () => {
       expect(notice()).not.toBe('')
       expect(sessionStorage.getItem(NOTICE_AFTER_RELOAD_KEY)).toBeNull()
     })
+  })
+
+  it('waits for Civic when clicked before it has loaded', () => {
+    loadCookieControl('test-key', () =>
+      getCookieControlStrings({ getString: (id: string) => id }, '/en/privacy')
+    )
+    renderWithProviders(<DoNotSellButton />)
+
+    userEvent.click(screen.getByRole('button'))
+    // No note yet: Civic could still load Google for a visitor who accepted.
+    expect(notice()).toBe('')
+
+    // Like the real Civic: load() returns first, and onLoad comes once its
+    // API key check is done.
+    let onLoad: (() => void) | undefined
+    const rejectAll = jest.fn()
+    window.CookieControl = {
+      load: (config: CookieControlConfig) => {
+        onLoad = config.onLoad
+      },
+      rejectAll,
+    }
+    const script = document.querySelector<HTMLScriptElement>(
+      `script[src="${COOKIE_CONTROL_SCRIPT_URL}"]`
+    )
+    act(() => {
+      script?.onload?.(new Event('load'))
+    })
+    expect(rejectAll).not.toHaveBeenCalled()
+    expect(notice()).toBe('')
+
+    act(() => {
+      onLoad?.()
+    })
+
+    expect(rejectAll).toHaveBeenCalledTimes(1)
+    expect(notice()).not.toBe('')
   })
 
   it('does not remember the note when no reload will happen', () => {
