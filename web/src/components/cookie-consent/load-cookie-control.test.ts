@@ -4,6 +4,7 @@ import {
   getVisibleState,
   loadCookieControl,
   openCookieControl,
+  rejectAllAndOpenCookieControl,
   updateCookieControlText,
 } from './load-cookie-control'
 import { getCookieControlStrings } from './strings'
@@ -232,5 +233,28 @@ describe('getCookieControlApiKey', () => {
     process.env.COOKIE_CONTROL_API_KEY = 'abc'
 
     expect(getCookieControlApiKey()).toBe('abc')
+  })
+})
+
+describe('rejectAllAndOpenCookieControl', () => {
+  afterEach(() => {
+    delete window.CookieControl
+  })
+
+  it('opens the panel, then rejects all optional cookies', () => {
+    const calls: string[] = []
+    window.CookieControl = {
+      open: jest.fn(() => calls.push('open')),
+      rejectAll: jest.fn(() => calls.push('rejectAll')),
+    }
+
+    expect(rejectAllAndOpenCookieControl()).toBe(true)
+
+    // Open first, so a reload from rejecting waits for the panel to close.
+    expect(calls).toEqual(['open', 'rejectAll'])
+  })
+
+  it('returns false when Civic is not on the page', () => {
+    expect(rejectAllAndOpenCookieControl()).toBe(false)
   })
 })
