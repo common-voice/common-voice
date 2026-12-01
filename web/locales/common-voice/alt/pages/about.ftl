@@ -130,3 +130,9 @@ about-playbook-how-grow-language-content-7 = Јилбиркеп турган к�
 about-playbook-how-validate = Ӱн-клипти качан ширтееримди канайып билип аларым?
 about-playbook-how-validate-content-1 = Клиптиҥ толынтызын <strong>угуп</strong> ла <strong>аайлап</strong> болор болзор, <strong>клипти јарадыгар</strong>.
 about-playbook-how-validate-content-2 = <strong>Акцентту эмезе јарчаалу айдылган клиптерди јаратпай салбагар</strong> - ӱн-таныыр технология учун бу мындый башкалар керектӱ болор.
+about-playbook-how-validate-content-3 = Ӱндеген кижиниҥ айлыдары <strong>аайларга кӱч болзо</strong>, <strong>кӧп фоновый табыштар бар болзо</strong>, ол эмезе <strong>клипте ӧскӧ кижилердиҥ куучындары угулат болзо</strong> клипти јаратпай салыгар. <accuracyLink>Чындык керегинде кӧптӧдӧ билир алар</accuracyLink>.
+about-playbook-how-validate-content-4 = 2 кижи клипти јаратпай салза, ол клип данныйлардыҥ тизӱзиниҥ ӧскӧ бӧлӱнтизинде чыгарылар.
+
+## How to access dataset
+
+about-playbook-how-access-dataset = Данныйлардыҥ тизӱзин канайып кӧрӱп болорым?
