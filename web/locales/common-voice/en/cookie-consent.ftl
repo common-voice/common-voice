@@ -34,3 +34,7 @@ cookie-consent-landmark = Cookie preferences
 
 # Button in the site footer that reopens the preference panel
 cookie-consent-footer-link = Cookie preferences
+# Footer button for US state privacy laws, such as California’s. It turns analytics cookies off. Use the wording these laws use in your language, if there is an official one.
+cookie-consent-do-not-sell-link = Do Not Sell or Share My Personal Information
+# Shown under the button above when analytics is already off without the cookie panel, for example because the visitor’s browser sends Global Privacy Control
+cookie-consent-do-not-sell-notice = You’re already opted out. Analytics cookies are off, so Common Voice doesn’t sell or share your personal information.
