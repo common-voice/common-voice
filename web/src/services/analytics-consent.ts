@@ -1,6 +1,5 @@
 /*
- * Decides whether Google Analytics may run, following the decision rule in
- * common-voice/Internal-Common-Voice#1973:
+ * Decides whether Google Analytics may run, following this decision rule:
  *
  *   allowed = !GPC && !DNT && cv-metrics-optout != 1
  *             && Civic's CookieControl cookie says analytics = accepted
