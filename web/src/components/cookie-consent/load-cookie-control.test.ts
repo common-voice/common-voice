@@ -14,7 +14,10 @@ const civicScripts = () =>
 
 // Strings in a given "language": each value is `${lang}:${fluent id}`.
 const stringsIn = (lang: string) =>
-  getCookieControlStrings({ getString: (id: string) => `${lang}:${id}` })
+  getCookieControlStrings(
+    { getString: (id: string) => `${lang}:${id}` },
+    `/${lang}/privacy`
+  )
 
 describe('loadCookieControl', () => {
   afterEach(() => {
@@ -92,6 +95,7 @@ describe('updateCookieControlText', () => {
     expect(config.optionalCookies[0].label).toBe(
       'de:cookie-consent-analytics-label'
     )
+    expect(config.statement.url).toBe('/de/privacy')
   })
 
   it('does nothing before Civic has loaded', () => {

@@ -19,7 +19,10 @@ const mockLoadGoogleTags = loadGoogleTags as jest.Mock
 const mockUnloadGoogleTags = unloadGoogleTags as jest.Mock
 
 // Each string is its Fluent id, so tests can see where text came from.
-const STRINGS = getCookieControlStrings({ getString: (id: string) => id })
+const STRINGS = getCookieControlStrings(
+  { getString: (id: string) => id },
+  '/en/privacy'
+)
 
 describe('buildCookieControlConfig', () => {
   const gtag = jest.fn()
@@ -50,6 +53,13 @@ describe('buildCookieControlConfig', () => {
     expect(config.apiKey).toBe('test-key')
     expect(config.product).toBe(COOKIE_CONTROL_PRODUCT)
     expect(config.initialState).toBe('notify')
+  })
+
+  it('links to the privacy notice', () => {
+    const config = buildCookieControlConfig('test-key', STRINGS)
+
+    expect(config.statement.url).toBe('/en/privacy')
+    expect(config.statement.name).toBe('cookie-consent-statement-name')
   })
 
   it('keeps the consent cookie off other mozilla.org sites', () => {

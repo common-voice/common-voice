@@ -169,6 +169,7 @@ export function updateCookieControlText(strings: CookieControlStrings): void {
   if (typeof window.CookieControl?.update === 'function') {
     window.CookieControl.update({
       text: strings.text,
+      statement: strings.statement,
       optionalCookies: buildOptionalCookies(strings),
       // update() re-renders from initialState, which would bring the bar back
       // after the visitor has already chosen. Keep what is on screen instead.
