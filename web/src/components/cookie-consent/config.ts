@@ -14,7 +14,7 @@
  */
 
 import { ANALYTICS_CATEGORY } from '../../services/analytics-consent'
-import { loadGoogleTags } from './google-tags'
+import { loadGoogleTags, unloadGoogleTags } from './google-tags'
 
 export const COOKIE_CONTROL_SCRIPT_URL =
   'https://cc.cdn.civiccomputing.com/9/cookieControl-9.x.min.js'
@@ -207,7 +207,11 @@ export function buildOptionalCookies(
         updateGoogleConsent({ analytics_storage: 'granted' })
         loadGoogleTags()
       },
-      onRevoke: () => updateGoogleConsent({ analytics_storage: 'denied' }),
+      onRevoke: () => {
+        // Deny first, so Google stops collecting while the reload waits.
+        updateGoogleConsent({ analytics_storage: 'denied' })
+        unloadGoogleTags()
+      },
     },
   ]
 }

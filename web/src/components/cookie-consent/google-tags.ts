@@ -9,13 +9,24 @@
  * allowed by the *.googletagmanager.com host in server/src/csp-header-value.ts
  * instead, so changing this file needs no hash updates.
  */
-import { isAnalyticsBlockedBySignal } from '../../services/analytics-consent'
+import {
+  getStoredAnalyticsChoice,
+  isAnalyticsBlockedBySignal,
+} from '../../services/analytics-consent'
 
 export const GTM_ID = 'GTM-T4DZBR7'
 export const GA4_ID = 'G-DZ7RGQV8G2'
 
 export const GTM_SCRIPT_URL = `https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`
 export const GTAG_SCRIPT_URL = `https://www.googletagmanager.com/gtag/js?id=${GA4_ID}`
+
+// How often to check Civic's cookie before reloading, and for how long.
+const COOKIE_CHECK_INTERVAL_MS = 100
+const COOKIE_CHECK_TIMEOUT_MS = 3000
+
+function areGoogleTagsLoaded(): boolean {
+  return Boolean(document.querySelector(`script[src="${GTM_SCRIPT_URL}"]`))
+}
 
 function addScript(src: string): void {
   const script = document.createElement('script')
@@ -45,7 +56,7 @@ export function loadGoogleTags(): boolean {
     return false
   }
 
-  if (document.querySelector(`script[src="${GTM_SCRIPT_URL}"]`)) {
+  if (areGoogleTagsLoaded()) {
     return false
   }
 
@@ -56,6 +67,44 @@ export function loadGoogleTags(): boolean {
   addScript(GTAG_SCRIPT_URL)
   window.gtag('js', new Date())
   window.gtag('config', GA4_ID)
+
+  return true
+}
+
+/**
+ * Removes the Google tags after the visitor revokes analytics. A script
+ * can't be taken back out of a running page, so this reloads the page,
+ * which then starts without them. Called from the analytics category's
+ * onRevoke.
+ *
+ * Civic also runs onRevoke on every page load for visitors who said no.
+ * The tags aren't on the page then, so this does nothing, which is what
+ * stops it from reloading over and over.
+ *
+ * Civic saves its cookie a moment after the click. Reloading before that
+ * would load the tags again, so this waits until the cookie no longer says
+ * "accepted" (up to COOKIE_CHECK_TIMEOUT_MS) and then reloads.
+ *
+ * @param reload replaced in tests, which can't reload the page.
+ * @returns true if a reload was scheduled by this call.
+ */
+export function unloadGoogleTags(
+  reload: () => void = () => window.location.reload()
+): boolean {
+  if (!areGoogleTagsLoaded()) {
+    return false
+  }
+
+  const giveUpAt = Date.now() + COOKIE_CHECK_TIMEOUT_MS
+  const reloadOnceSaved = () => {
+    const stillAccepted = getStoredAnalyticsChoice() === 'accepted'
+    if (stillAccepted && Date.now() < giveUpAt) {
+      setTimeout(reloadOnceSaved, COOKIE_CHECK_INTERVAL_MS)
+      return
+    }
+    reload()
+  }
+  reloadOnceSaved()
 
   return true
 }

@@ -7,12 +7,17 @@ import {
   COOKIE_CONTROL_PRODUCT,
   NECESSARY_COOKIES,
 } from './config'
-import { loadGoogleTags } from './google-tags'
+import { loadGoogleTags, unloadGoogleTags } from './google-tags'
 import { getCookieControlStrings } from './strings'
 
-// google-tags.test.ts covers the loader. Here we only check when it runs.
-jest.mock('./google-tags', () => ({ loadGoogleTags: jest.fn() }))
+// google-tags.test.ts covers loading and unloading. Here we only check
+// when each one runs.
+jest.mock('./google-tags', () => ({
+  loadGoogleTags: jest.fn(),
+  unloadGoogleTags: jest.fn(),
+}))
 const mockLoadGoogleTags = loadGoogleTags as jest.Mock
+const mockUnloadGoogleTags = unloadGoogleTags as jest.Mock
 
 // Each string is its Fluent id, so tests can see where text came from.
 const STRINGS = getCookieControlStrings({ getString: (id: string) => id })
@@ -27,6 +32,7 @@ describe('buildCookieControlConfig', () => {
   afterEach(() => {
     gtag.mockReset()
     mockLoadGoogleTags.mockReset()
+    mockUnloadGoogleTags.mockReset()
     delete window.gtag
   })
 
@@ -126,12 +132,14 @@ describe('buildCookieControlConfig', () => {
     })
   })
 
-  it('loads the Google tags only when analytics is accepted', () => {
+  it('loads the Google tags on accept and unloads them on revoke', () => {
     category('analytics').onRevoke()
     expect(mockLoadGoogleTags).not.toHaveBeenCalled()
+    expect(mockUnloadGoogleTags).toHaveBeenCalledTimes(1)
 
     category('analytics').onAccept()
     expect(mockLoadGoogleTags).toHaveBeenCalledTimes(1)
+    expect(mockUnloadGoogleTags).toHaveBeenCalledTimes(1)
   })
 
   it('does not throw when gtag is not on the page', () => {
