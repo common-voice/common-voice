@@ -35,11 +35,14 @@ function takeNoticeFromReload(): boolean {
  *
  * - If the Google tags were loaded, rejecting reloads the page to remove
  *   them. The note is remembered for this tab and shown again after it.
- * - If Civic isn't on the page, analytics is already off: Google only
- *   loads when Civic reports consent. That happens when a privacy signal is
- *   on (GPC, Do Not Track or the Mozilla accounts opt-out), or when the
- *   Civic script is blocked, for example by an ad blocker. The note is
- *   shown straight away.
+ * - If Civic is still loading, the reject and the note wait until it has
+ *   loaded, so a visitor who accepted earlier doesn't get Google loaded
+ *   after the note says they're opted out.
+ * - If Civic isn't coming, analytics is already off: Google only loads
+ *   when Civic reports consent. That happens when a privacy signal is on
+ *   (GPC, Do Not Track or the Mozilla accounts opt-out), or when the Civic
+ *   script is blocked, for example by an ad blocker. The note is shown
+ *   straight away.
  *
  * Hidden without a Civic API key, like the Cookie preferences button.
  * Analytics never loads then either.
@@ -57,14 +60,17 @@ const DoNotSellButton = ({ className }: { className?: string }) => {
     return null
   }
 
-  const handleClick = () => {
-    // Before rejecting, because rejecting can start the reload.
+  // Runs just before Civic rejects, which can be a moment after the click
+  // if Civic is still loading. Checked then, because rejecting can start
+  // the reload.
+  const confirmOptOut = () => {
     if (areGoogleTagsLoaded()) {
       safeSessionStorageSet(NOTICE_AFTER_RELOAD_KEY, '1')
     }
-    rejectAllCookieControl()
     setShowNotice(true)
   }
+
+  const handleClick = () => rejectAllCookieControl(confirmOptOut)
 
   return (
     <>
