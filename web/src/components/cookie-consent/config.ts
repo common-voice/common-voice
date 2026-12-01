@@ -66,9 +66,18 @@ type CategoryText = {
   description: string
 }
 
+// Civic's link to the privacy notice, shown in the preference panel as
+// "{description} {name}", with the name as the link text.
+export type CookieControlStatement = {
+  description: string
+  name: string
+  url: string
+}
+
 export type CookieControlStrings = {
   text: CookieControlText
   analytics: CategoryText
+  statement: CookieControlStatement
 }
 
 export type CookieControlBranding = {
@@ -104,6 +113,7 @@ export type CookieControlConfig = {
   subDomains: boolean
   branding: CookieControlBranding
   text: CookieControlText
+  statement: CookieControlStatement
   accessibility: {
     highlightFocus: boolean
     outline: boolean
@@ -243,6 +253,7 @@ export function buildCookieControlConfig(
     subDomains: false,
     branding: BRANDING,
     text: strings.text,
+    statement: strings.statement,
     accessibility: {
       highlightFocus: true,
       outline: true,
