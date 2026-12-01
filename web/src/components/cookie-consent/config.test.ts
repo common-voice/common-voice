@@ -7,7 +7,12 @@ import {
   COOKIE_CONTROL_PRODUCT,
   NECESSARY_COOKIES,
 } from './config'
+import { loadGoogleTags } from './google-tags'
 import { getCookieControlStrings } from './strings'
+
+// google-tags.test.ts covers the loader. Here we only check when it runs.
+jest.mock('./google-tags', () => ({ loadGoogleTags: jest.fn() }))
+const mockLoadGoogleTags = loadGoogleTags as jest.Mock
 
 // Each string is its Fluent id, so tests can see where text came from.
 const STRINGS = getCookieControlStrings({ getString: (id: string) => id })
@@ -21,6 +26,7 @@ describe('buildCookieControlConfig', () => {
 
   afterEach(() => {
     gtag.mockReset()
+    mockLoadGoogleTags.mockReset()
     delete window.gtag
   })
 
@@ -109,11 +115,23 @@ describe('buildCookieControlConfig', () => {
     expect(gtag).toHaveBeenLastCalledWith('consent', 'update', {
       analytics_storage: 'granted',
     })
+    // Granted before the tags load, so they start with consent given.
+    expect(gtag.mock.invocationCallOrder[0]).toBeLessThan(
+      mockLoadGoogleTags.mock.invocationCallOrder[0]
+    )
 
     category('analytics').onRevoke()
     expect(gtag).toHaveBeenLastCalledWith('consent', 'update', {
       analytics_storage: 'denied',
     })
+  })
+
+  it('loads the Google tags only when analytics is accepted', () => {
+    category('analytics').onRevoke()
+    expect(mockLoadGoogleTags).not.toHaveBeenCalled()
+
+    category('analytics').onAccept()
+    expect(mockLoadGoogleTags).toHaveBeenCalledTimes(1)
   })
 
   it('does not throw when gtag is not on the page', () => {
