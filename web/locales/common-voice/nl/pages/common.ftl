@@ -15,6 +15,7 @@ af = Afrikaans
 aii = Sureth
 ajg = Adja
 aln = Gegisch
+alt = Zuid-Altaïsch
 am = Amhaars
 an = Aragonees
 apc = Levantijns-Arabisch
