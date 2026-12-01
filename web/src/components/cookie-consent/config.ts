@@ -72,7 +72,22 @@ export type CookieControlStatement = {
   description: string
   name: string
   url: string
+  updated: string
 }
+
+/**
+ * When the privacy notice last changed, as DD/MM/YYYY. This is the
+ * "Effective" date at the top of common_voice_privacy_notice.md in
+ * https://github.com/mozilla/legal-docs.
+ *
+ * Civic needs it in exactly this format. Without it, Civic silently drops
+ * the privacy link, and changing the banner language then throws.
+ *
+ * It also decides who is asked again: visitors who made their choice
+ * before this date see the banner again. So only change it when the
+ * privacy notice changes and everyone should choose again.
+ */
+export const PRIVACY_NOTICE_UPDATED = '31/10/2025'
 
 export type CookieControlStrings = {
   text: CookieControlText

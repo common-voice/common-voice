@@ -1,6 +1,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 
+import { PRIVACY_NOTICE_UPDATED } from './config'
 import { getCookieControlStrings } from './strings'
 
 const FTL_PATH = path.join(
@@ -33,6 +34,7 @@ describe('getCookieControlStrings', () => {
       description: 'cookie-consent-statement-description',
       name: 'cookie-consent-statement-name',
       url: '/de/privacy',
+      updated: PRIVACY_NOTICE_UPDATED,
     })
   })
 
