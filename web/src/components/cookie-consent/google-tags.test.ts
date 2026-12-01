@@ -87,7 +87,26 @@ describe('unloadGoogleTags', () => {
     window.gtag = jest.fn()
   })
 
+  // Civic's preference panel sits inside its #ccc container, and is on the
+  // page only while it is open.
+  const openPanel = () => {
+    const root = document.createElement('div')
+    root.id = 'ccc'
+    const panel = document.createElement('div')
+    panel.id = 'ccc-content'
+    root.appendChild(panel)
+    document.body.appendChild(root)
+  }
+  const closePanel = async () => {
+    document.getElementById('ccc-content')?.remove()
+    // Let the MutationObserver see the change.
+    await Promise.resolve()
+  }
+
   afterEach(() => {
+    // loadGoogleTags clears a reload left pending by a test.
+    loadGoogleTags()
+    document.getElementById('ccc')?.remove()
     jest.useRealTimers()
     reload.mockReset()
     document
@@ -137,6 +156,46 @@ describe('unloadGoogleTags', () => {
     expect(reload).not.toHaveBeenCalled()
 
     jest.advanceTimersByTime(200)
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits until the preference panel closes before reloading', async () => {
+    loadGoogleTags()
+    openPanel()
+    saveChoice('revoked')
+
+    expect(unloadGoogleTags(reload)).toBe(true)
+    jest.runAllTimers()
+    expect(reload).not.toHaveBeenCalled()
+
+    await closePanel()
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not reload if analytics is turned back on before the panel closes', async () => {
+    loadGoogleTags()
+    openPanel()
+    saveChoice('revoked')
+    unloadGoogleTags(reload)
+
+    // onAccept runs loadGoogleTags again.
+    loadGoogleTags()
+    saveChoice('accepted')
+    await closePanel()
+    jest.runAllTimers()
+
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('reloads once when the toggle is switched off more than once', async () => {
+    loadGoogleTags()
+    openPanel()
+    saveChoice('revoked')
+
+    unloadGoogleTags(reload)
+    unloadGoogleTags(reload)
+    await closePanel()
+
     expect(reload).toHaveBeenCalledTimes(1)
   })
 })
