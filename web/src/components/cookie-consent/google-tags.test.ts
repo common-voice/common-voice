@@ -3,6 +3,7 @@ import {
   GTAG_SCRIPT_URL,
   GTM_SCRIPT_URL,
   loadGoogleTags,
+  unloadGoogleTags,
 } from './google-tags'
 
 const googleScripts = () =>
@@ -67,5 +68,75 @@ describe('loadGoogleTags', () => {
 
     expect(googleScripts()).toHaveLength(0)
     expect(gtag).not.toHaveBeenCalled()
+  })
+})
+
+describe('unloadGoogleTags', () => {
+  const reload = jest.fn()
+
+  const saveChoice = (analytics: string) => {
+    document.cookie = `CookieControl=${JSON.stringify({
+      optionalCookies: { analytics },
+    })}`
+  }
+
+  beforeEach(() => {
+    jest.useFakeTimers()
+    // As consent-defaults.js leaves them on the page.
+    window.dataLayer = []
+    window.gtag = jest.fn()
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+    reload.mockReset()
+    document
+      .querySelectorAll('script[src*="googletagmanager.com"]')
+      .forEach(s => s.remove())
+    document.cookie = 'CookieControl=; expires=Thu, 01 Jan 1970 00:00:00 GMT'
+    delete window.gtag
+    delete window.dataLayer
+  })
+
+  it('does not reload when the tags were never loaded', () => {
+    // Civic runs onRevoke on every page load for visitors who said no.
+    saveChoice('revoked')
+
+    expect(unloadGoogleTags(reload)).toBe(false)
+    jest.runAllTimers()
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('reloads straight away when the choice is already saved', () => {
+    loadGoogleTags()
+    saveChoice('revoked')
+
+    expect(unloadGoogleTags(reload)).toBe(true)
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits for Civic to save the new choice before reloading', () => {
+    loadGoogleTags()
+    saveChoice('accepted')
+
+    unloadGoogleTags(reload)
+    jest.advanceTimersByTime(500)
+    expect(reload).not.toHaveBeenCalled()
+
+    saveChoice('revoked')
+    jest.advanceTimersByTime(100)
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('reloads anyway if the choice is never saved', () => {
+    loadGoogleTags()
+    saveChoice('accepted')
+
+    unloadGoogleTags(reload)
+    jest.advanceTimersByTime(2900)
+    expect(reload).not.toHaveBeenCalled()
+
+    jest.advanceTimersByTime(200)
+    expect(reload).toHaveBeenCalledTimes(1)
   })
 })
