@@ -129,6 +129,9 @@ export type CookieControlConfig = {
   }
   necessaryCookies: string[]
   optionalCookies: OptionalCookieCategory[]
+  // Civic calls this once it has fully started: after its API key check
+  // and after onAccept for a saved choice. Set in load-cookie-control.ts.
+  onLoad?: () => void
 }
 
 // Colours from the ICV-76 design (Figma "Cookie Control Banner on
