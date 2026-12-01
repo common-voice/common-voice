@@ -42,7 +42,9 @@ export const trackGtag = (
     string | number | boolean | Array<string | number>
   >
 ) => {
-  // Without consent, gtag isn't loaded at all, so calling it would throw.
+  // gtag always exists (consent-defaults.js defines it) and queues commands
+  // until Google's script loads. Without this check, events from before
+  // consent would wait in that queue and be sent once the visitor accepts.
   if (!isAnalyticsAllowed()) {
     return
   }
