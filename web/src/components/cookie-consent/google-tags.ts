@@ -24,8 +24,34 @@ export const GTAG_SCRIPT_URL = `https://www.googletagmanager.com/gtag/js?id=${GA
 const COOKIE_CHECK_INTERVAL_MS = 100
 const COOKIE_CHECK_TIMEOUT_MS = 3000
 
+// Civic's container, and the preference panel inside it. The panel is on
+// the page only while it is open (load-cookie-control.ts uses the same ids).
+const CIVIC_ROOT_ID = 'ccc'
+const CIVIC_PANEL_ID = 'ccc-content'
+
+// True while a reload is waiting, first for the panel to close and then for
+// Civic's cookie. Accepting again before the reload clears it.
+let reloadPending = false
+
 function areGoogleTagsLoaded(): boolean {
   return Boolean(document.querySelector(`script[src="${GTM_SCRIPT_URL}"]`))
+}
+
+function whenPanelClosed(callback: () => void): void {
+  if (!document.getElementById(CIVIC_PANEL_ID)) {
+    callback()
+    return
+  }
+
+  const observer = new MutationObserver(() => {
+    if (!document.getElementById(CIVIC_PANEL_ID)) {
+      observer.disconnect()
+      callback()
+    }
+  })
+  // Watch only Civic's part of the page, so app re-renders don't wake this.
+  const root = document.getElementById(CIVIC_ROOT_ID) ?? document.body
+  observer.observe(root, { childList: true, subtree: true })
 }
 
 function addScript(src: string): void {
@@ -52,6 +78,9 @@ function addScript(src: string): void {
  * @returns true if the tags were added by this call.
  */
 export function loadGoogleTags(): boolean {
+  // The visitor accepted again before closing the panel: cancel the reload.
+  reloadPending = false
+
   if (isAnalyticsBlockedBySignal() || typeof window.gtag !== 'function') {
     return false
   }
@@ -81,12 +110,18 @@ export function loadGoogleTags(): boolean {
  * The tags aren't on the page then, so this does nothing, which is what
  * stops it from reloading over and over.
  *
- * Civic saves its cookie a moment after the click. Reloading before that
- * would load the tags again, so this waits until the cookie no longer says
- * "accepted" (up to COOKIE_CHECK_TIMEOUT_MS) and then reloads.
+ * Civic calls onRevoke as soon as the toggle in its panel changes, while
+ * the visitor is still in the panel. So the reload waits until the panel
+ * closes. If the visitor turns analytics back on first, loadGoogleTags
+ * cancels it. The Google tags stay on the page until then, but with
+ * consent denied and trackGtag sending nothing.
+ *
+ * Civic also saves its cookie a moment after the click. Reloading before
+ * that would load the tags again, so this then waits until the cookie no
+ * longer says "accepted" (up to COOKIE_CHECK_TIMEOUT_MS) and reloads.
  *
  * @param reload replaced in tests, which can't reload the page.
- * @returns true if a reload was scheduled by this call.
+ * @returns true if a reload is scheduled (by this call or an earlier one).
  */
 export function unloadGoogleTags(
   reload: () => void = () => window.location.reload()
@@ -94,17 +129,27 @@ export function unloadGoogleTags(
   if (!areGoogleTagsLoaded()) {
     return false
   }
-
-  const giveUpAt = Date.now() + COOKIE_CHECK_TIMEOUT_MS
-  const reloadOnceSaved = () => {
-    const stillAccepted = getStoredAnalyticsChoice() === 'accepted'
-    if (stillAccepted && Date.now() < giveUpAt) {
-      setTimeout(reloadOnceSaved, COOKIE_CHECK_INTERVAL_MS)
-      return
-    }
-    reload()
+  if (reloadPending) {
+    return true
   }
-  reloadOnceSaved()
+  reloadPending = true
+
+  whenPanelClosed(() => {
+    const giveUpAt = Date.now() + COOKIE_CHECK_TIMEOUT_MS
+    const reloadOnceSaved = () => {
+      if (!reloadPending) {
+        return
+      }
+      const stillAccepted = getStoredAnalyticsChoice() === 'accepted'
+      if (stillAccepted && Date.now() < giveUpAt) {
+        setTimeout(reloadOnceSaved, COOKIE_CHECK_INTERVAL_MS)
+        return
+      }
+      reloadPending = false
+      reload()
+    }
+    reloadOnceSaved()
+  })
 
   return true
 }
