@@ -42,17 +42,17 @@ lose-changes-warning = Gaž něnto pśetergnjośo, zgubijośo swóje změny
 build-custom-goal = Swójski cel napóraś
 help-reach-hours-pluralized =
     { $hours ->
-        [one] Pomagajśo z wósobinskim celom{ $hours } góźinuw rěcy { $language } dojśpěś
-        [two] Pomagajśo z wósobinskim celom{ $hours } góźinjew rěcy { $language } dojśpěś
-        [few] Pomagajśo z wósobinskim celom{ $hours } góźinyw rěcy { $language } dojśpěś
-       *[other] Pomagajśo z wósobinskim celom{ $hours } góźinoww rěcy { $language } dojśpěś
+        [one] Pomagajśo z wósobinskim celom { $hours } góźinu w rěcy { $language } dojśpiś
+        [two] Pomagajśo z wósobinskim celom { $hours } góźinje w rěcy { $language } dojśpiś
+        [few] Pomagajśo z wósobinskim celom { $hours } góźiny w rěcy { $language } dojśpiś
+       *[other] Pomagajśo z wósobinskim celom { $hours } góźinow w rěcy { $language } dojśpiś
     }
 help-reach-hours-general-pluralized =
     { $hours ->
-        [one] Pomagajśo Common Voice z wósobinskim celom { $hours } góźinuw rěcy dojśpěś
-        [two] Pomagajśo Common Voice z wósobinskim celom { $hours } góźinjew rěcy dojśpěś
-        [few] Pomagajśo Common Voice z wósobinskim celom { $hours } góźinyw rěcy dojśpěś
-       *[other] Pomagajśo Common Voice z wósobinskim celom { $hours } góźinoww rěcy dojśpěś
+        [one] Pomagajśo Common Voice z wósobinskim celom { $hours } góźinu w rěcy dojśpiś
+        [two] Pomagajśo Common Voice z wósobinskim celom { $hours } góźinje w rěcy dojśpiś
+        [few] Pomagajśo Common Voice z wósobinskim celom { $hours } góźiny w rěcy dojśpiś
+       *[other] Pomagajśo Common Voice z wósobinskim celom { $hours } góźinow w rěcy dojśpiś
     }
 set-a-goal = Cel stajiś
 cant-decide = Njamóžośo se rozsuźiś?
