@@ -138,3 +138,8 @@ about-playbook-how-validate-content-4 = 2 кижи клипти јаратпай
 about-playbook-how-access-dataset = Данныйлардыҥ тизӱзин канайып кӧрӱп болорым?
 about-playbook-how-access-dataset-content-1 = <datasetsPage>Данныйлардыҥ тизӱлериниҥ бӱгине кирип</datasetsPage>, кӱӱнзеп турган версияны ла тилдерди талдап јӱктеп алыгар! Файлдардыҥ ичинде <metadataLink>колбулу данныйлар</metadataLink> бар, темдектезе демографиялык ла чындык датазы. Данныйлардыҥ тизӱзин јӱктеп алар учун эл. почта бичиир керек.
 about-playbook-how-access-dataset-content-2 = ASR модельдерди тӧзӧӧр учун јепселди бедреп турган болзо, </discourseLink>Discourse<discourseLink> ажыра ӧскӧ кижилерле колбожып болорор.
+
+## How are decisions made
+
+about-playbook-how-project-governance = Проекттиҥ шӱӱлтелери канайып шӱӱлтелип јат?
+about-playbook-how-project-governance-content-1 = Mozilla Common Voiceтыҥ ӧмӧлиги јӱзӱн-башка кижилердеҥ турат: текши телекейдеҥ активисттер, тил-билимчилер, данныйлардыҥ билимчилери, ӱренчиктер ле программисттер. Проекттиҥ кураторы Mozilla Foundation.
