@@ -136,3 +136,5 @@ about-playbook-how-validate-content-4 = 2 кижи клипти јаратпай
 ## How to access dataset
 
 about-playbook-how-access-dataset = Данныйлардыҥ тизӱзин канайып кӧрӱп болорым?
+about-playbook-how-access-dataset-content-1 = <datasetsPage>Данныйлардыҥ тизӱлериниҥ бӱгине кирип</datasetsPage>, кӱӱнзеп турган версияны ла тилдерди талдап јӱктеп алыгар! Файлдардыҥ ичинде <metadataLink>колбулу данныйлар</metadataLink> бар, темдектезе демографиялык ла чындык датазы. Данныйлардыҥ тизӱзин јӱктеп алар учун эл. почта бичиир керек.
+about-playbook-how-access-dataset-content-2 = ASR модельдерди тӧзӧӧр учун јепселди бедреп турган болзо, </discourseLink>Discourse<discourseLink> ажыра ӧскӧ кижилерле колбожып болорор.
