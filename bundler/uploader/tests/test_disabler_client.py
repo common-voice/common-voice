@@ -34,8 +34,8 @@ class TestResolve:
 class TestOwnedDatasetDetails:
     """The GET must carry the API key: submissionId is only returned to the owner."""
 
-    @patch("mdc_disabler.client._get_api_url", return_value="http://t/api")
-    @patch("mdc_disabler.client._send_api_request")
+    @patch("mdc_disabler.client._get_api_url", autospec=True, return_value="http://t/api")
+    @patch("mdc_disabler.client._send_api_request", autospec=True)
     def test_sends_authenticated_get(self, mock_send: MagicMock, _url: MagicMock) -> None:
         mock_send.return_value.json.return_value = {"id": "d-1", "submissionId": "s-1"}
         assert _get_owned_dataset_details("d-1") == {"id": "d-1", "submissionId": "s-1"}
@@ -56,12 +56,12 @@ class TestOwnedDatasetDetails:
 
 
 class TestSetPrivate:
-    @patch("mdc_disabler.client.update_submission")
+    @patch("mdc_disabler.client.update_submission", autospec=True)
     def test_success(self, mock_update: MagicMock) -> None:
         assert _client().set_private("s-1") is True
         mock_update.assert_called_once()
 
-    @patch("mdc_disabler.client.update_submission")
+    @patch("mdc_disabler.client.update_submission", autospec=True)
     def test_failure_returns_false(self, mock_update: MagicMock) -> None:
         mock_update.side_effect = RuntimeError("nope")
         assert _client().set_private("s-1") is False
@@ -69,7 +69,7 @@ class TestSetPrivate:
 
 class TestRetry:
     @patch("mdc_disabler.client.time.sleep")
-    @patch("mdc_disabler.client.update_submission")
+    @patch("mdc_disabler.client.update_submission", autospec=True)
     def test_waits_then_succeeds_on_429(
         self, mock_update: MagicMock, mock_sleep: MagicMock
     ) -> None:
@@ -79,7 +79,7 @@ class TestRetry:
         assert mock_update.call_count == 2
 
     @patch("mdc_disabler.client.time.sleep")
-    @patch("mdc_disabler.client.update_submission")
+    @patch("mdc_disabler.client.update_submission", autospec=True)
     def test_gives_up_after_max_attempts(
         self, mock_update: MagicMock, mock_sleep: MagicMock
     ) -> None:
@@ -89,7 +89,7 @@ class TestRetry:
         assert mock_sleep.call_count == 2
 
     @patch("mdc_disabler.client.time.sleep")
-    @patch("mdc_disabler.client.update_submission")
+    @patch("mdc_disabler.client.update_submission", autospec=True)
     def test_gives_up_when_retry_after_exceeds_cap(
         self, mock_update: MagicMock, mock_sleep: MagicMock
     ) -> None:

@@ -298,10 +298,10 @@ class TestCreateAndUpload:
         """Build an MDCClient without real env vars."""
         return MDCClient(api_key="test", api_url="http://test")
 
-    @patch("mdc_uploader.mdc.submit_submission")
-    @patch("mdc_uploader.mdc.update_submission")
-    @patch("mdc_uploader.mdc.upload_dataset_file")
-    @patch("mdc_uploader.mdc.create_submission_draft")
+    @patch("mdc_uploader.mdc.submit_submission", autospec=True)
+    @patch("mdc_uploader.mdc.update_submission", autospec=True)
+    @patch("mdc_uploader.mdc.upload_dataset_file", autospec=True)
+    @patch("mdc_uploader.mdc.create_submission_draft", autospec=True)
     def test_success_full_flow(
         self, mock_draft, mock_upload, mock_update, mock_submit,
     ) -> None:
@@ -330,7 +330,7 @@ class TestCreateAndUpload:
         mock_update.assert_called_once()
         mock_submit.assert_called_once()
 
-    @patch("mdc_uploader.mdc.create_submission_draft")
+    @patch("mdc_uploader.mdc.create_submission_draft", autospec=True)
     def test_draft_failure_no_orphan(self, mock_draft) -> None:
         """Draft failure raises directly, no OrphanedDraftError."""
         mock_draft.side_effect = RuntimeError("auth failed")
@@ -340,8 +340,8 @@ class TestCreateAndUpload:
                 "/fake/file.tar.gz", MagicMock(),
             )
 
-    @patch("mdc_uploader.mdc.upload_dataset_file")
-    @patch("mdc_uploader.mdc.create_submission_draft")
+    @patch("mdc_uploader.mdc.upload_dataset_file", autospec=True)
+    @patch("mdc_uploader.mdc.create_submission_draft", autospec=True)
     def test_upload_failure_orphaned_draft(
         self, mock_draft, mock_upload,
     ) -> None:
@@ -358,9 +358,9 @@ class TestCreateAndUpload:
         assert exc_info.value.submission_id == "sub-2"
         assert exc_info.value.file_upload_id is None
 
-    @patch("mdc_uploader.mdc.update_submission")
-    @patch("mdc_uploader.mdc.upload_dataset_file")
-    @patch("mdc_uploader.mdc.create_submission_draft")
+    @patch("mdc_uploader.mdc.update_submission", autospec=True)
+    @patch("mdc_uploader.mdc.upload_dataset_file", autospec=True)
+    @patch("mdc_uploader.mdc.create_submission_draft", autospec=True)
     def test_metadata_400_orphaned_with_ids(
         self, mock_draft, mock_upload, mock_update,
     ) -> None:
@@ -383,10 +383,10 @@ class TestCreateAndUpload:
         assert exc_info.value.file_upload_id == "fup-3"
         assert exc_info.value.response_body == '{"error":"bad locale"}'
 
-    @patch("mdc_uploader.mdc.submit_submission")
-    @patch("mdc_uploader.mdc.update_submission")
-    @patch("mdc_uploader.mdc.upload_dataset_file")
-    @patch("mdc_uploader.mdc.create_submission_draft")
+    @patch("mdc_uploader.mdc.submit_submission", autospec=True)
+    @patch("mdc_uploader.mdc.update_submission", autospec=True)
+    @patch("mdc_uploader.mdc.upload_dataset_file", autospec=True)
+    @patch("mdc_uploader.mdc.create_submission_draft", autospec=True)
     def test_submit_failure_orphaned_with_ids(
         self, mock_draft, mock_upload, mock_update, mock_submit,
     ) -> None:
@@ -414,9 +414,9 @@ class TestResumeAndUpload:
     def _client(self) -> MDCClient:
         return MDCClient(api_key="test", api_url="http://test")
 
-    @patch("mdc_uploader.mdc.submit_submission")
-    @patch("mdc_uploader.mdc.update_submission")
-    @patch("mdc_uploader.mdc.upload_dataset_file")
+    @patch("mdc_uploader.mdc.submit_submission", autospec=True)
+    @patch("mdc_uploader.mdc.update_submission", autospec=True)
+    @patch("mdc_uploader.mdc.upload_dataset_file", autospec=True)
     def test_success_skips_draft_and_finalizes(
         self, mock_upload, mock_update, mock_submit,
     ) -> None:
@@ -448,7 +448,7 @@ class TestResumeAndUpload:
         mock_update.assert_called_once()
         mock_submit.assert_called_once()
 
-    @patch("mdc_uploader.mdc.upload_dataset_file")
+    @patch("mdc_uploader.mdc.upload_dataset_file", autospec=True)
     def test_upload_failure_raises_orphaned_draft(self, mock_upload) -> None:
         """Resume upload failure raises OrphanedDraftError with submission_id."""
         mock_upload.side_effect = RuntimeError("connection lost")
@@ -463,8 +463,8 @@ class TestResumeAndUpload:
         assert exc_info.value.submission_id == "sub-existing"
         assert exc_info.value.file_upload_id is None
 
-    @patch("mdc_uploader.mdc.update_submission")
-    @patch("mdc_uploader.mdc.upload_dataset_file")
+    @patch("mdc_uploader.mdc.update_submission", autospec=True)
+    @patch("mdc_uploader.mdc.upload_dataset_file", autospec=True)
     def test_metadata_failure_orphaned_with_file_upload_id(
         self, mock_upload, mock_update,
     ) -> None:
@@ -491,8 +491,8 @@ class TestRecoverSubmission:
     def _client(self) -> MDCClient:
         return MDCClient(api_key="test", api_url="http://test")
 
-    @patch("mdc_uploader.mdc.submit_submission")
-    @patch("mdc_uploader.mdc.update_submission")
+    @patch("mdc_uploader.mdc.submit_submission", autospec=True)
+    @patch("mdc_uploader.mdc.update_submission", autospec=True)
     def test_recovery_success(
         self, mock_update, mock_submit,
     ) -> None:
@@ -510,7 +510,7 @@ class TestRecoverSubmission:
         assert sub_id == "sub-orphan"
         assert ok is True
 
-    @patch("mdc_uploader.mdc.update_submission")
+    @patch("mdc_uploader.mdc.update_submission", autospec=True)
     def test_recovery_metadata_failure(self, mock_update) -> None:
         """Recovery metadata failure raises OrphanedDraftError."""
         mock_update.side_effect = _make_http_error(
@@ -533,10 +533,10 @@ class TestStreamAndUpload:
     def _client(self, verbose: bool = False) -> MDCClient:
         return MDCClient(api_key="test", api_url="http://test", verbose=verbose)
 
-    @patch("mdc_uploader.mdc.submit_submission")
-    @patch("mdc_uploader.mdc.update_submission")
+    @patch("mdc_uploader.mdc.submit_submission", autospec=True)
+    @patch("mdc_uploader.mdc.update_submission", autospec=True)
     @patch("mdc_uploader.mdc.stream_upload_from_gcs")
-    @patch("mdc_uploader.mdc.create_submission_draft")
+    @patch("mdc_uploader.mdc.create_submission_draft", autospec=True)
     def test_success_full_flow(
         self, mock_draft, mock_stream, mock_update, mock_submit,
     ) -> None:
@@ -568,7 +568,7 @@ class TestStreamAndUpload:
         mock_submit.assert_called_once()
 
     @patch("mdc_uploader.mdc.stream_upload_from_gcs")
-    @patch("mdc_uploader.mdc.create_submission_draft")
+    @patch("mdc_uploader.mdc.create_submission_draft", autospec=True)
     def test_stream_failure_orphaned_draft(
         self, mock_draft, mock_stream,
     ) -> None:
@@ -583,7 +583,7 @@ class TestStreamAndUpload:
             )
         assert exc_info.value.submission_id == "sub-s2"
 
-    @patch("mdc_uploader.mdc.create_submission_draft")
+    @patch("mdc_uploader.mdc.create_submission_draft", autospec=True)
     def test_draft_failure_no_orphan(self, mock_draft) -> None:
         """Draft failure raises directly, no OrphanedDraftError."""
         mock_draft.side_effect = RuntimeError("auth failed")
@@ -598,10 +598,10 @@ class TestStreamAndUpload:
 class TestVerbosePassthrough:
     """Tests for verbose flag passthrough to SDK."""
 
-    @patch("mdc_uploader.mdc.submit_submission")
-    @patch("mdc_uploader.mdc.update_submission")
-    @patch("mdc_uploader.mdc.upload_dataset_file")
-    @patch("mdc_uploader.mdc.create_submission_draft")
+    @patch("mdc_uploader.mdc.submit_submission", autospec=True)
+    @patch("mdc_uploader.mdc.update_submission", autospec=True)
+    @patch("mdc_uploader.mdc.upload_dataset_file", autospec=True)
+    @patch("mdc_uploader.mdc.create_submission_draft", autospec=True)
     def test_verbose_true_passed_to_sdk(
         self, mock_draft, mock_upload, mock_update, mock_submit,
     ) -> None:
@@ -620,10 +620,10 @@ class TestVerbosePassthrough:
         assert call_kwargs["enable_logging"] is True
         assert call_kwargs["show_progress"] is True
 
-    @patch("mdc_uploader.mdc.submit_submission")
-    @patch("mdc_uploader.mdc.update_submission")
-    @patch("mdc_uploader.mdc.upload_dataset_file")
-    @patch("mdc_uploader.mdc.create_submission_draft")
+    @patch("mdc_uploader.mdc.submit_submission", autospec=True)
+    @patch("mdc_uploader.mdc.update_submission", autospec=True)
+    @patch("mdc_uploader.mdc.upload_dataset_file", autospec=True)
+    @patch("mdc_uploader.mdc.create_submission_draft", autospec=True)
     def test_verbose_false_passed_to_sdk(
         self, mock_draft, mock_upload, mock_update, mock_submit,
     ) -> None:

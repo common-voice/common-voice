@@ -18,8 +18,8 @@ from mdc_uploader.streaming import (
 class TestInitiateUploadRaw:
     """Tests for _initiate_upload_raw -- bypasses SDK Pydantic model."""
 
-    @patch("mdc_uploader.streaming._send_api_request")
-    @patch("mdc_uploader.streaming._get_api_url", return_value="http://test/api")
+    @patch("mdc_uploader.streaming._send_api_request", autospec=True)
+    @patch("mdc_uploader.streaming._get_api_url", autospec=True, return_value="http://test/api")
     def test_sends_correct_payload(self, _mock_url, mock_req) -> None:
         """Sends submissionId, filename, fileSize, mimeType."""
         mock_resp = MagicMock()
@@ -37,8 +37,8 @@ class TestInitiateUploadRaw:
         assert payload["filename"] == "test.tar.gz"
         assert payload["fileSize"] == 100_000_000
 
-    @patch("mdc_uploader.streaming._send_api_request")
-    @patch("mdc_uploader.streaming._get_api_url", return_value="http://test/api")
+    @patch("mdc_uploader.streaming._send_api_request", autospec=True)
+    @patch("mdc_uploader.streaming._get_api_url", autospec=True, return_value="http://test/api")
     def test_accepts_over_80gb(self, _mock_url, mock_req) -> None:
         """No client-side rejection for files over 80 GB."""
         mock_resp = MagicMock()
@@ -57,7 +57,7 @@ class TestLoadOrResume:
     """Tests for _load_or_resume -- state loading and initiation."""
 
     @patch("mdc_uploader.streaming._initiate_upload_raw")
-    @patch("mdc_uploader.streaming._save_upload_state")
+    @patch("mdc_uploader.streaming._save_upload_state", autospec=True)
     def test_fresh_upload_initiates(self, mock_save, mock_init, tmp_path) -> None:
         """No state file -> initiates new upload."""
         mock_init.return_value = {
@@ -76,7 +76,7 @@ class TestLoadOrResume:
 
     @pytest.mark.parametrize("upload_id", [None, "", "  "])
     @patch("mdc_uploader.streaming._initiate_upload_raw")
-    @patch("mdc_uploader.streaming._save_upload_state")
+    @patch("mdc_uploader.streaming._save_upload_state", autospec=True)
     def test_missing_upload_id_fails_clearly(
         self, mock_save, mock_init, upload_id, tmp_path,
     ) -> None:
@@ -88,7 +88,7 @@ class TestLoadOrResume:
         mock_save.assert_not_called()
 
     @patch("mdc_uploader.streaming._initiate_upload_raw")
-    @patch("mdc_uploader.streaming._save_upload_state")
+    @patch("mdc_uploader.streaming._save_upload_state", autospec=True)
     def test_mismatched_state_restarts(self, mock_save, mock_init, tmp_path) -> None:
         """State file with wrong submissionId triggers fresh initiation."""
         state_file = tmp_path / "state.json"
@@ -153,13 +153,13 @@ class TestStreamUploadFromGcs:
         blob.download_as_bytes = MagicMock(side_effect=download_range)
         return blob
 
-    @patch("mdc_uploader.streaming._ensure_part_size_is_valid")
-    @patch("mdc_uploader.streaming._complete_upload")
-    @patch("mdc_uploader.streaming._extract_etag")
-    @patch("mdc_uploader.streaming._upload_part_with_retry")
-    @patch("mdc_uploader.streaming._get_presigned_part_url")
+    @patch("mdc_uploader.streaming._ensure_part_size_is_valid", autospec=True)
+    @patch("mdc_uploader.streaming._complete_upload", autospec=True)
+    @patch("mdc_uploader.streaming._extract_etag", autospec=True)
+    @patch("mdc_uploader.streaming._upload_part_with_retry", autospec=True)
+    @patch("mdc_uploader.streaming._get_presigned_part_url", autospec=True)
     @patch("mdc_uploader.streaming._initiate_upload_raw")
-    @patch("mdc_uploader.streaming._save_upload_state")
+    @patch("mdc_uploader.streaming._save_upload_state", autospec=True)
     @patch("mdc_uploader.streaming.gcs_storage")
     def test_small_file_single_part(
         self, mock_gcs, mock_save, mock_init, mock_presigned,
@@ -196,13 +196,13 @@ class TestStreamUploadFromGcs:
             "fup-1", "uid-1", state.parts, state.checksum, "sub-1", False,
         )
 
-    @patch("mdc_uploader.streaming._ensure_part_size_is_valid")
-    @patch("mdc_uploader.streaming._complete_upload")
-    @patch("mdc_uploader.streaming._extract_etag")
-    @patch("mdc_uploader.streaming._upload_part_with_retry")
-    @patch("mdc_uploader.streaming._get_presigned_part_url")
+    @patch("mdc_uploader.streaming._ensure_part_size_is_valid", autospec=True)
+    @patch("mdc_uploader.streaming._complete_upload", autospec=True)
+    @patch("mdc_uploader.streaming._extract_etag", autospec=True)
+    @patch("mdc_uploader.streaming._upload_part_with_retry", autospec=True)
+    @patch("mdc_uploader.streaming._get_presigned_part_url", autospec=True)
     @patch("mdc_uploader.streaming._initiate_upload_raw")
-    @patch("mdc_uploader.streaming._save_upload_state")
+    @patch("mdc_uploader.streaming._save_upload_state", autospec=True)
     @patch("mdc_uploader.streaming.gcs_storage")
     def test_multi_part_upload(
         self, mock_gcs, mock_save, mock_init, mock_presigned,
@@ -235,12 +235,12 @@ class TestStreamUploadFromGcs:
         assert mock_put.call_count == 4
         assert state.checksum == hashlib.sha256(data).hexdigest()
 
-    @patch("mdc_uploader.streaming._ensure_part_size_is_valid")
-    @patch("mdc_uploader.streaming._complete_upload")
-    @patch("mdc_uploader.streaming._extract_etag")
-    @patch("mdc_uploader.streaming._upload_part_with_retry")
-    @patch("mdc_uploader.streaming._get_presigned_part_url")
-    @patch("mdc_uploader.streaming._save_upload_state")
+    @patch("mdc_uploader.streaming._ensure_part_size_is_valid", autospec=True)
+    @patch("mdc_uploader.streaming._complete_upload", autospec=True)
+    @patch("mdc_uploader.streaming._extract_etag", autospec=True)
+    @patch("mdc_uploader.streaming._upload_part_with_retry", autospec=True)
+    @patch("mdc_uploader.streaming._get_presigned_part_url", autospec=True)
+    @patch("mdc_uploader.streaming._save_upload_state", autospec=True)
     @patch("mdc_uploader.streaming.gcs_storage")
     def test_resume_skips_uploaded_parts(
         self, mock_gcs, mock_save, mock_presigned,
