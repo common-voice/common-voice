@@ -1,9 +1,17 @@
+import * as os from 'node:os'
+import * as path from 'node:path'
+import { Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
+
+import * as tar from 'tar'
+
 import {
   sanitizeLicenseName,
   generateTarFilename,
   pathsFilter,
   decideCompressionLevel,
   shouldStreamToGCS,
+  createTarStream,
 } from './compress'
 import { STREAM_COMPRESS_CLIP_THRESHOLD } from '../config'
 
@@ -231,5 +239,45 @@ describe('shouldStreamToGCS', () => {
     mockExecFileSync.mockImplementation(() => { throw new Error('du failed') })
 
     expect(shouldStreamToGCS(100, '/release', 'en')).toBe(true)
+  })
+})
+
+// Real files and the real tar package: guards the tar 8 web-stream wrapping.
+describe('createTarStream', () => {
+  const realFs = jest.requireActual('node:fs') as typeof import('node:fs')
+  let cwd: string
+
+  const listEntries = async (stream: NodeJS.ReadableStream): Promise<string[]> => {
+    const entries: string[] = []
+    await tar.list({ input: stream as AsyncIterable<Uint8Array>, onEntry: e => { entries.push(e.path) } })
+    return entries.sort()
+  }
+
+  beforeEach(() => {
+    cwd = realFs.mkdtempSync(path.join(os.tmpdir(), 'bundler-tar-'))
+    realFs.mkdirSync(path.join(cwd, 'en', 'clips'), { recursive: true })
+    realFs.writeFileSync(path.join(cwd, 'en', 'train.tsv'), 'client_id\tpath\n')
+    realFs.writeFileSync(path.join(cwd, 'en', 'clips', 'a.mp3'), Buffer.alloc(2048, 7))
+  })
+
+  afterEach(() => realFs.rmSync(cwd, { recursive: true, force: true }))
+
+  it('returns a Node.js Readable with every path under the prefix', async () => {
+    const stream = createTarStream(['en/train.tsv', 'en/clips'], cwd, 'cv-corpus-99.0', { level: 1 })
+
+    expect(stream).toBeInstanceOf(Readable)
+    expect(await listEntries(stream)).toEqual([
+      'cv-corpus-99.0/en/clips/',
+      'cv-corpus-99.0/en/clips/a.mp3',
+      'cv-corpus-99.0/en/train.tsv',
+    ])
+  })
+
+  it('fails the stream when a path is missing instead of leaving it out', async () => {
+    const stream = createTarStream(['en/train.tsv', 'en/missing.tsv'], cwd, 'p', true)
+
+    await expect(
+      pipeline(stream, realFs.createWriteStream(path.join(cwd, 'out.tgz'))),
+    ).rejects.toThrow(/ENOENT|missing\.tsv/)
   })
 })
