@@ -42,10 +42,11 @@ from mdc_uploader.streaming import stream_upload_from_gcs
 # default is bound at SDK import time, so the patch below only reaches the streaming path.
 UPLOAD_PART_SIZE = 256 * 1024 * 1024
 
-# Parts uploaded concurrently by upload_dataset_file. The SDK (>= 0.8) defaults to 4, which
-# holds ~(workers + 1) parts in memory: ~1.25 GB at 256 MB parts. 1 keeps the sequential
-# upload (~256 MB) we have always run with; the GCS streaming path is sequential anyway.
-UPLOAD_MAX_WORKERS = 1
+# Parts uploaded concurrently by upload_dataset_file (the SDK's own default since 0.8). It holds
+# at most (workers + 1) parts in memory: ~1.25 GB at 256 MB parts, well inside the pod's 16 Gi
+# limit. Only the file paths use it (--no-stream, resume, new version); GCS streaming
+# (streaming.py) uploads one part at a time per locale and scales with -j instead.
+UPLOAD_MAX_WORKERS = 4
 
 # Fallback when MDC omits partSize. Patch the module attribute, not a from-import copy.
 _dc_upload_utils.DEFAULT_PART_SIZE = UPLOAD_PART_SIZE

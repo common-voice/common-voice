@@ -339,8 +339,8 @@ class TestCreateAndUpload:
         assert ok is True
         mock_draft.assert_called_once()
         mock_upload.assert_called_once()
-        # Sequential parts: the SDK's default of 4 workers would hold ~1.25 GB in memory.
-        assert mock_upload.call_args.kwargs["max_workers"] == UPLOAD_MAX_WORKERS == 1
+        # Parallel parts, pinned explicitly so an SDK default change cannot alter memory use.
+        assert mock_upload.call_args.kwargs["max_workers"] == UPLOAD_MAX_WORKERS == 4
         assert mock_upload.call_args.kwargs["part_size"] == UPLOAD_PART_SIZE
         mock_update.assert_called_once()
         mock_submit.assert_called_once()
