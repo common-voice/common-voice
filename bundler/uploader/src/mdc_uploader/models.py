@@ -82,4 +82,16 @@ class UploadResult:
     duration_seconds: float = 0.0
     error: str | None = None
     orphaned_draft: bool = False
+    # Retrying cannot help (mdc.is_permanent_error): a refused key or access, a missing
+    # resource, a local file error.
+    permanent_error: bool = False
     attempts: int = 0
+
+    @property
+    def retryable(self) -> bool:
+        """Whether the batch loop may try this locale again after a failure.
+
+        Not after an orphaned draft (each attempt would create another one; --retry-failed
+        recovers it), nor after a permanent error.
+        """
+        return not (self.orphaned_draft or self.permanent_error)

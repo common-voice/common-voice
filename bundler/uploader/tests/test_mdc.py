@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from datacollective import AuthenticationError, Visibility
+from datacollective.errors import ResourceRemovedError
 from requests import Response
 from requests.exceptions import HTTPError
 
@@ -20,6 +21,7 @@ from mdc_uploader.mdc import (
     _extract_response_detail,
     _is_retryable,
     _wrap_exception,
+    is_permanent_error,
 )
 from mdc_uploader.models import Modality, ReleaseSpec
 
@@ -65,14 +67,24 @@ class TestWrapException:
             # SDK 0.8 errors carry no response; the server's text can contain retry keywords.
             AuthenticationError("Authentication failed. Key revoked\nconnection timeout"),
             PermissionError("Access denied: POST /uploads -- 503 upstream"),
+            # 404 / 410: the URL in the message holds ids, which can contain "503".
+            FileNotFoundError("Resource not found: POST https://m/api/submissions/cm503xk0000000001"),
+            ResourceRemovedError("Resource no longer available: GET https://m/api/datasets/cm502q0000000001"),
         ],
-        ids=["401", "403"],
+        ids=["401", "403", "404", "410"],
     )
-    def test_auth_and_permission_errors_never_retry(self, exc: Exception) -> None:
-        """401/403 are returned unchanged, before the keyword fallback."""
+    def test_errors_a_retry_cannot_help_are_never_retried(self, exc: Exception) -> None:
+        """Returned unchanged, before the keyword fallback."""
+        assert is_permanent_error(exc)
         wrapped = _wrap_exception(exc)
         assert wrapped is exc
         assert not _is_retryable(wrapped)
+
+    @pytest.mark.parametrize(
+        "exc", [Exception("503 Service Unavailable"), ConnectionError("reset"), ValueError("bad")]
+    )
+    def test_other_errors_are_not_permanent(self, exc: Exception) -> None:
+        assert not is_permanent_error(exc)
 
     def test_503_is_transient(self) -> None:
         """503 errors are wrapped as TransientError."""

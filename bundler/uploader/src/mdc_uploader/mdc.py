@@ -77,6 +77,20 @@ def _is_retryable(exc: BaseException) -> bool:
     return isinstance(exc, TransientError)
 
 
+def is_permanent_error(exc: BaseException) -> bool:
+    """True when retrying cannot help.
+
+    The SDK raises its error statuses with no response object: 401 as AuthenticationError
+    (bad or revoked key), 403 as the builtin PermissionError (access denied), 404 as the
+    builtin FileNotFoundError and 410 as its subclass ResourceRemovedError (dataset or
+    submission gone) -- the URL in their message can hold ids like ``cm503...``, so they
+    are told apart by type, before classify_error's text fallback. The builtins also
+    cover local file errors (EACCES, ENOENT), which a retry cannot fix either. Every
+    retry layer asks this: classify_error (per call) and the batch loop.
+    """
+    return isinstance(exc, (AuthenticationError, PermissionError, FileNotFoundError))
+
+
 def _wait_for_retry(retry_state: RetryCallState) -> float:
     """Custom wait: use Retry-After for 429s, exponential for others."""
     outcome = retry_state.outcome
@@ -520,13 +534,20 @@ def _wrap_exception(exc: Exception) -> Exception:
             body += f"... ({len(response_body)} chars total)"
         logger.error("MDC", "HTTP %s | Response body: %s", status_code, body)
     logger.error("MDC", "SDK exception [%s]: %s", type(exc).__name__, exc)
+    return classify_error(exc)
 
-    # 401/403 carry no response object since SDK 0.8 -- decide by type, before the
-    # keyword fallback below can mistake the server's message for a transient error.
-    if isinstance(exc, (AuthenticationError, PermissionError)):
+
+def classify_error(exc: Exception) -> Exception:
+    """Map an SDK error to RateLimitError / TransientError (retried), else return it.
+
+    The one classification for every per-call retry: _wrap_exception logs and calls it,
+    mdc_disabler calls it as is (its retried 429s log nothing).
+    """
+    if isinstance(exc, (RateLimitError, TransientError)) or is_permanent_error(exc):
         return exc
 
     # Status code is authoritative; string matching is fallback for no-response errors.
+    status_code, _ = _extract_response_detail(exc)
     if status_code == 429:
         return RateLimitError(_extract_retry_after(exc), str(exc))
     if status_code is not None and 500 <= status_code < 600:
@@ -541,5 +562,5 @@ def _wrap_exception(exc: Exception) -> Exception:
     # Type check for bare network errors (NOT OSError — requests.HTTPError inherits it).
     if isinstance(exc, (ConnectionError, TimeoutError)):
         return TransientError(str(exc))
-    # Non-retryable (includes 401/403 auth errors, 404, etc.)
+    # Not retried (includes every is_permanent_error)
     return exc

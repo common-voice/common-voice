@@ -5,6 +5,8 @@ import threading
 from unittest.mock import MagicMock, patch
 
 import pytest
+from datacollective import AuthenticationError
+from datacollective.errors import ResourceRemovedError
 
 from mdc_uploader.config import UploaderConfig
 from mdc_uploader.mdc import OrphanedDraftError
@@ -591,6 +593,40 @@ class TestGcsTempCleanup:
         assert result.status == "failed"
         assert not os.path.exists(tarball), "Tarball must be deleted"
 
+    @pytest.mark.parametrize(
+        ("error", "retryable"),
+        [
+            # 401 whose message also reads like a transient error: the type decides.
+            (AuthenticationError("Authentication failed. connection timeout"), False),
+            (PermissionError("Access denied"), False),  # 403
+            (FileNotFoundError("Resource not found: GET https://m/api/x/cm503a"), False),  # 404
+            (ResourceRemovedError("Resource no longer available"), False),  # 410
+            (RuntimeError("503 Service Unavailable"), True),
+        ],
+    )
+    @patch("mdc_uploader.pipeline.language")
+    @patch("mdc_uploader.pipeline.is_gcs_uri")
+    @patch("mdc_uploader.pipeline._resolve_file_and_datasheet")
+    def test_failure_says_whether_a_retry_can_help(
+        self, mock_resolve, mock_is_gcs, mock_lang, tmp_path, error, retryable,
+    ) -> None:
+        """A refused key or access, or a missing resource, fails the same way every time."""
+        job, tarball, _ = self._make_gcs_job(tmp_path)
+        mock_resolve.return_value = (tarball, "", None)
+        mock_is_gcs.return_value = True
+        mock_lang.find.return_value = {
+            "code": "br", "english_name": "Breton", "native_name": "Brezhoneg",
+        }
+        mock_client = MagicMock()
+        mock_client.build_submission.return_value = MagicMock()
+        mock_client.create_and_upload.side_effect = error  # draft creation refused
+
+        result = process_locale(job, mock_client, dry_run=False, base_dir="gs://bucket")
+
+        assert result.status == "failed"
+        assert result.permanent_error is not retryable
+        assert result.retryable is retryable
+
     @patch("mdc_uploader.pipeline.language")
     @patch("mdc_uploader.pipeline.is_gcs_uri")
     @patch("mdc_uploader.pipeline._resolve_file_and_datasheet")
@@ -905,6 +941,35 @@ class TestRunBatchConcurrency:
         # aa called only once -- orphaned draft breaks retry loop
         assert call_count["aa"] == 1
         assert call_count["bb"] == 1
+
+    @patch("mdc_uploader.pipeline.save_logs_to_storage")
+    @patch("mdc_uploader.pipeline.language")
+    @patch("mdc_uploader.pipeline.process_locale")
+    def test_permanent_error_not_retried(
+        self, mock_process, mock_lang, _mock_save, tmp_path,
+    ) -> None:
+        """A revoked key fails each locale once, not three times."""
+        mock_lang.init.return_value = None
+        config = self._make_config(tmp_path, jobs=1)
+
+        from mdc_uploader.models import UploadResult
+
+        call_count = {"aa": 0, "bb": 0}
+
+        def side_effect(job, *a, **kw):
+            call_count[job.locale] += 1
+            return UploadResult(
+                locale=job.locale, status="failed",
+                error="Authentication failed", permanent_error=True,
+                size_bytes=100, duration_seconds=0.1,
+            )
+
+        mock_process.side_effect = side_effect
+
+        success = run_batch(config)
+
+        assert success is False
+        assert call_count == {"aa": 1, "bb": 1}
 
     @patch("mdc_uploader.pipeline.save_logs_to_storage")
     @patch("mdc_uploader.pipeline.language")

@@ -17,7 +17,12 @@ from mdc_uploader.gcs import (
     parse_gcs_uri,
 )
 from mdc_uploader.log import logger
-from mdc_uploader.mdc import UPLOAD_PART_SIZE, MDCClient, OrphanedDraftError
+from mdc_uploader.mdc import (
+    UPLOAD_PART_SIZE,
+    MDCClient,
+    OrphanedDraftError,
+    is_permanent_error,
+)
 from mdc_uploader.models import (
     LocaleUploadJob,
     ReleaseSpec,
@@ -708,6 +713,7 @@ def process_locale(  # pylint: disable=too-many-return-statements,too-many-branc
             size_bytes=job.file_size,
             duration_seconds=time.monotonic() - start,
             error=str(exc),
+            permanent_error=is_permanent_error(exc),
         )
     finally:
         if tmp_file and os.path.exists(tmp_file):
@@ -932,10 +938,7 @@ def run_batch(config: UploaderConfig) -> bool:
                     part_workers=config.part_workers_for(job.file_size),
                     part_slots=part_slots,
                 )
-                if result.status != "failed":
-                    break
-                # Orphaned drafts: don't retry — each retry creates a new draft; use --retry-failed.
-                if result.orphaned_draft:
+                if result.status != "failed" or not result.retryable:
                     break
                 if attempt < max_retries:
                     logger.warning(

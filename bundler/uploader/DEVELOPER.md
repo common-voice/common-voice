@@ -406,6 +406,10 @@ The `MDCClient` in `mdc.py` handles 429 responses:
 
 Retried with exponential backoff: 10s, 30s, 90s. Maximum 3 attempts.
 
+### Errors a Retry Cannot Help (401, 403, 404, 410)
+
+Never retried, at any level. Since SDK 0.8 these statuses come with no response object, as `AuthenticationError` (401), the builtin `PermissionError` (403), the builtin `FileNotFoundError` (404) and its subclass `ResourceRemovedError` (410); their message holds the request URL, whose ids can contain `500`–`504`, so they are told apart by type, never by text. `is_permanent_error()` in `mdc.py` is the one definition; the builtins also cover local file errors (EACCES, ENOENT), which no retry fixes either. `classify_error()` is the one per-call classification, used by `_wrap_exception` (which also logs) and the disabler's retry loop; the batch loop tries a locale again only when `UploadResult.retryable` (not after an orphaned draft or a permanent error). A revoked key or a deleted submission fails each locale once.
+
 ### Orphaned Drafts
 
 If step 1 (draft creation) succeeds but a later step fails, the state file records `"orphaned_draft": true` with `submission_id` and `file_upload_id` (if upload completed). Use `--retry-failed` to automatically recover -- locales with both IDs skip re-upload and resume from step 3.

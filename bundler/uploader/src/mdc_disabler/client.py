@@ -8,7 +8,6 @@ from collections.abc import Callable
 from typing import Any, TypeVar
 
 from datacollective import (
-    AuthenticationError,
     DatasetSubmission,
     Visibility,
     update_submission,
@@ -21,7 +20,7 @@ from mdc_uploader.mdc import (
     RateLimitError,
     TransientError,
     _extract_response_detail,
-    _extract_retry_after,
+    classify_error,
 )
 
 T = TypeVar("T")
@@ -38,32 +37,6 @@ def _get_owned_dataset_details(dataset_id: str) -> dict[str, Any]:
         raise ValueError("dataset_id must be a non-empty string")
     resp = _send_api_request("GET", f"{_get_api_url()}/datasets/{dataset_id}")
     return dict(resp.json())
-
-
-def _classify(exc: Exception) -> Exception:
-    """Map an SDK exception to RateLimitError/TransientError, else return it unchanged.
-
-    Mirrors mdc_uploader.mdc._wrap_exception's classification without its logging,
-    so retried 429s don't emit spurious error lines.
-    """
-    if isinstance(exc, (RateLimitError, TransientError)):
-        return exc
-    # Bad/revoked key (401) or access denied (403): never retry, whatever the message says.
-    if isinstance(exc, (AuthenticationError, PermissionError)):
-        return exc
-    status_code, _ = _extract_response_detail(exc)
-    if status_code == 429:
-        return RateLimitError(_extract_retry_after(exc), str(exc))
-    if status_code is not None and 500 <= status_code < 600:
-        return TransientError(str(exc))
-    text = str(exc).lower()
-    if "too many requests" in text or "rate limit" in text:
-        return RateLimitError(_extract_retry_after(exc), str(exc))
-    if any(kw in text for kw in ("500", "502", "503", "504", "timeout", "connection")):
-        return TransientError(str(exc))
-    if isinstance(exc, (ConnectionError, TimeoutError)):
-        return TransientError(str(exc))
-    return exc
 
 
 class DisableClient:
@@ -90,7 +63,7 @@ class DisableClient:
             try:
                 return fn(*args)
             except Exception as exc:  # pylint: disable=broad-exception-caught
-                wrapped = _classify(exc)
+                wrapped = classify_error(exc)
                 if (
                     isinstance(wrapped, RateLimitError)
                     and wrapped.retry_after <= self.max_retry_after

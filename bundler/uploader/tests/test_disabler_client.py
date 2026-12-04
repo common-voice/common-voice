@@ -90,6 +90,19 @@ class TestRetry:
 
     @patch("mdc_disabler.client.time.sleep")
     @patch("mdc_disabler.client.update_submission", autospec=True)
+    def test_missing_submission_not_retried(
+        self, mock_update: MagicMock, mock_sleep: MagicMock
+    ) -> None:
+        # SDK 404: no response, and the URL's id contains "503" -- the type decides.
+        mock_update.side_effect = FileNotFoundError(
+            "Resource not found: PATCH https://m/api/submissions/cm503xk0000000001"
+        )
+        assert _client().set_private("cm503xk0000000001") is False
+        assert mock_update.call_count == 1
+        mock_sleep.assert_not_called()
+
+    @patch("mdc_disabler.client.time.sleep")
+    @patch("mdc_disabler.client.update_submission", autospec=True)
     def test_gives_up_after_max_attempts(
         self, mock_update: MagicMock, mock_sleep: MagicMock
     ) -> None:
