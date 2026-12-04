@@ -11,7 +11,7 @@
   "author": "",
   "license": "ISC",
   "devDependencies": {
-    "@tsconfig/node24": "^24.0.6",
+    "@tsconfig/node26": "^26.0.0",
     "@types/jest": "^30.0.0",
     "@types/node": "^25.9.12",
     "@types/redlock": "^4.0.8",
