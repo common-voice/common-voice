@@ -5,6 +5,7 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 import pytest
+from datacollective import AuthenticationError
 
 from mdc_disabler.client import DisableClient, _get_owned_dataset_details
 from mdc_uploader.mdc import RateLimitError
@@ -68,6 +69,15 @@ class TestSetPrivate:
 
 
 class TestRetry:
+    @patch("mdc_disabler.client.time.sleep")
+    @patch("mdc_disabler.client.update_submission", autospec=True)
+    def test_auth_error_not_retried(self, mock_update: MagicMock, mock_sleep: MagicMock) -> None:
+        # Message contains "timeout": keyword matching alone would retry a revoked key.
+        mock_update.side_effect = AuthenticationError("Authentication failed (timeout)")
+        assert _client().set_private("s-1") is False
+        assert mock_update.call_count == 1
+        mock_sleep.assert_not_called()
+
     @patch("mdc_disabler.client.time.sleep")
     @patch("mdc_disabler.client.update_submission", autospec=True)
     def test_waits_then_succeeds_on_429(

@@ -8,6 +8,7 @@ from collections.abc import Callable
 from typing import Any, TypeVar
 
 from datacollective import (
+    AuthenticationError,
     DatasetSubmission,
     Visibility,
     update_submission,
@@ -46,6 +47,9 @@ def _classify(exc: Exception) -> Exception:
     so retried 429s don't emit spurious error lines.
     """
     if isinstance(exc, (RateLimitError, TransientError)):
+        return exc
+    # Bad/revoked key (401) or access denied (403): never retry, whatever the message says.
+    if isinstance(exc, (AuthenticationError, PermissionError)):
         return exc
     status_code, _ = _extract_response_detail(exc)
     if status_code == 429:

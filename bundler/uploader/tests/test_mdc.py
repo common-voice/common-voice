@@ -5,7 +5,7 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 import pytest
-from datacollective import Visibility
+from datacollective import AuthenticationError, Visibility
 from requests import Response
 from requests.exceptions import HTTPError
 
@@ -57,6 +57,21 @@ class TestWrapException:
         exc = Exception("502 Bad Gateway")
         wrapped = _wrap_exception(exc)
         assert isinstance(wrapped, TransientError)
+
+    @pytest.mark.parametrize(
+        "exc",
+        [
+            # SDK 0.8 errors carry no response; the server's text can contain retry keywords.
+            AuthenticationError("Authentication failed. Key revoked\nconnection timeout"),
+            PermissionError("Access denied: POST /uploads -- 503 upstream"),
+        ],
+        ids=["401", "403"],
+    )
+    def test_auth_and_permission_errors_never_retry(self, exc: Exception) -> None:
+        """401/403 are returned unchanged, before the keyword fallback."""
+        wrapped = _wrap_exception(exc)
+        assert wrapped is exc
+        assert not _is_retryable(wrapped)
 
     def test_503_is_transient(self) -> None:
         """503 errors are wrapped as TransientError."""

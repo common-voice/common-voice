@@ -8,6 +8,7 @@ from typing import Any
 
 import datacollective.upload_utils as _dc_upload_utils
 from datacollective import (
+    AuthenticationError,
     DatasetSubmission,
     License,
     Task,
@@ -511,6 +512,11 @@ def _wrap_exception(exc: Exception) -> Exception:
             body += f"... ({len(response_body)} chars total)"
         logger.error("MDC", "HTTP %s | Response body: %s", status_code, body)
     logger.error("MDC", "SDK exception [%s]: %s", type(exc).__name__, exc)
+
+    # 401/403 carry no response object since SDK 0.8 -- decide by type, before the
+    # keyword fallback below can mistake the server's message for a transient error.
+    if isinstance(exc, (AuthenticationError, PermissionError)):
+        return exc
 
     # Status code is authoritative; string matching is fallback for no-response errors.
     if status_code == 429:
