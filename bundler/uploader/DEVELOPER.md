@@ -452,10 +452,19 @@ All shared type aliases, Literal types, and TypedDicts live in `typedef.py`:
 
 ```bash
 cd bundler/uploader
-python3 -m venv .venv
+python3.13 -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
+pip install --require-hashes -r requirements-dev.lock
+pip install --no-deps -e .
 ```
+
+### Dependency locks
+
+`requirements.lock` (runtime, used by the Dockerfile) and `requirements-dev.lock` (runtime + dev
+tools, used for local setup and CI) pin every package with hashes, for Linux / Python 3.13. After
+changing dependencies in `pyproject.toml`, regenerate both with the command in each file's header
+(needs [uv](https://docs.astral.sh/uv/)), then rebuild the image: its `pip check` also covers
+CorporaCreator, which shares `/opt/venv`.
 
 ### Run Tests
 
@@ -601,11 +610,13 @@ The shell wrapper is the primary entry point in both container and local environ
 
 ### Dockerfile additions
 
-The Dockerfile installs the uploader into a dedicated venv at `/opt/venv`:
+The Dockerfile installs the uploader into the venv at `/opt/venv` (shared with CorporaCreator):
+locked dependencies first, hash-checked, then the package itself without re-resolving:
 
 ```dockerfile
-RUN python3 -m venv /opt/venv \
-    && /opt/venv/bin/pip install --no-cache-dir ./uploader
+RUN pip install --no-cache-dir --require-hashes -r /tmp/uploader/requirements.lock \
+    && pip install --no-cache-dir --no-deps /tmp/uploader/ \
+    && pip check
 ```
 
 The shell script at `src/cli/mdc-upload.sh` must be executable (`chmod +x`). Git tracks this via the `100755` file mode.

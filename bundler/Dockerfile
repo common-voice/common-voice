@@ -31,9 +31,14 @@ RUN git clone --depth 1 -b release-v1.5.0 \
     pip install . && \
     cd .. && rm -rf CorporaCreator
 
-# MDC Uploader into the virtual environment
+# MDC Uploader into the virtual environment: its dependencies from the hash-checked lock,
+# then the package itself without resolving again. pip check covers CorporaCreator's
+# packages too, since both share /opt/venv.
 COPY uploader/ /tmp/uploader/
-RUN pip install /tmp/uploader/ && rm -rf /tmp/uploader/
+RUN pip install --no-cache-dir --require-hashes -r /tmp/uploader/requirements.lock \
+    && pip install --no-cache-dir --no-deps /tmp/uploader/ \
+    && pip check \
+    && rm -rf /tmp/uploader/
 
 # Node.js application
 WORKDIR /home/node/code

@@ -97,11 +97,12 @@ Not required for `--dry-run`.
 ## Quick Start
 
 ```bash
-# Install
+# Install (Python 3.13, the version the bundler image runs)
 cd bundler/uploader
-python3 -m venv .venv
+python3.13 -m venv .venv
 source .venv/bin/activate
-pip install -e .
+pip install --require-hashes -r requirements.lock
+pip install --no-deps -e .
 
 # Dry run -- preview what would be uploaded
 mdc-upload -r sps-corpus-3.0-2026-03-09 -ut dev --dry-run
