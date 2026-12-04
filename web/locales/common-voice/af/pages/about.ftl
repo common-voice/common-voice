@@ -115,10 +115,11 @@ about-playbook-how-grow-language-content-4 = Sosiale media
 about-playbook-how-grow-language-content-5 = Jy kan sosiale media-platforms gebruik om die boodskap te versprei. Deel plasings wat verduidelik hoekom hierdie projekte belangrik is, en kom in kontak met ander mense wat praat oor kwessies soos taalregte en stemtegnologie. Kry meer raad oor <campaignLink>die bestuur van 'n sosiale veldtog</campaignLink>.
 about-playbook-how-grow-language-content-6 = Vennootskappe en netwerke
 about-playbook-how-grow-language-content-7 = Soek ander wat omgee. Dit kan universiteite, taalskole of aktivistiese groepe wees. Reik uit en verduidelik hoe hulle kan help. <outreachTemplates>Sien ons e-postemplaat</outreachTemplates>.
+about-playbook-how-grow-language-content-8-v2 = <strong>Raak kreatief!</strong> Jou taalgemeenskap sal uniek wees, en dit is net 'n paar maniere om aan die gang te kom. Oorweeg asseblief om jou gemeenskapskanale by die <communitiesLink>COMMUNITIES.md-dokument op GitHub</communitiesLink> te voeg.
 
 ## How to validate
 
-about-playbook-how-validate = Hoe weet ek of ek 'n stemsnit moet goedkeur?
+about-playbook-how-validate = Hoe weet ek of ek 'n stemgreep moet goedkeur?
 about-playbook-how-validate-content-1 = As jy hulle <strong>hoor</strong> en <strong>verstaan</strong>, is dit gewoonlik <strong>beter om dit goed te keur</strong>.
 about-playbook-how-validate-content-2 = <strong>Moenie snitte verwerp waar die spreker ''n aksent' het wat anders is as jou eie nie</strong> - hierdie taaldata is belangrik vir stemherkenning om beter vir almal te kan werk.
 about-playbook-how-validate-content-3 = As jy dink die uitspraak maak dit <strong>onmoontlik om te verstaan</strong> wat gesê word, daar is <strong>baie agtergrondgeraas</strong>, of daar is <strong>ander mense wat ook praat</strong>, dan kan jy aandui dat die snit verwerp moet word. <accuracyLink>Sien meer inligting oor ons akkuraatheidskriteria</accuracyLink>.
@@ -144,3 +145,6 @@ about-playbook-how-project-governance-content-7 = <governanceLink>Lees meer oor 
 ## How is Common Voice funded
 
 about-playbook-how-funded = Hoe word Common Voice befonds?
+about-playbook-how-funded-content-1 = Common Voice is 'n projek van die Mozilla-stigting, 'n Amerikaanse 501(c)(3)-organisasie. Die projek word tans uitsluitlik deur <philantropicGrantLink>filantropiese toekennings</philantropicGrantLink> en skenkings van mense regoor die wêreld befonds.
+about-playbook-how-funded-content-2 = Dit kos baie geld om die datastelle deurlopend aan te bied en vry te stel, die platform te verbeter en <africaMradiLink>gemeenskapsprogramme</africaMradiLink> te bedryf.
+about-playbook-how-funded-content-3 = Indien jy of jou organisasie tot die projek wil bydra, kan jy 'n <donateLink>skenking</donateLink> maak of ons kontak by <emailFragment>commonvoice@mozilla.com</emailFragment>.
