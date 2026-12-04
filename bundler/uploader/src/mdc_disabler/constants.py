@@ -16,3 +16,7 @@ MDC_ORG_IDS: dict[MDCTarget, str] = {
 }
 MDC_SITE_BASE = MDC_SITE_URLS["prod"]
 MDC_ORG_ID = MDC_ORG_IDS["prod"]
+
+# An MDC dataset id as it appears in /datasets/{id} links (a cuid: lowercase letters and
+# digits). org_page parses ids with it; client checks it before an authenticated request.
+DATASET_ID_PATTERN = r"[a-z0-9]{15,}"

@@ -141,6 +141,7 @@ bundler/
 │   │   └── worker.ts              # BullMQ worker entry point
 │   ├── main.ts               # Service entry point
 │   └── types.ts              # Shared TypeScript types
+├── python/                   # Image venv: hashed lock (CorporaCreator + uploader + build backends), CorporaCreator pin
 ├── queries/                  # SQL query files
 ├── Dockerfile
 ├── jest.config.js

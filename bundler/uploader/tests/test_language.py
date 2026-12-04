@@ -12,7 +12,7 @@ from mdc_uploader.language import LanguageRegistry
 
 
 @pytest.fixture(autouse=True)
-def _reset_language_singleton() -> Generator[None, None, None]:
+def _reset_language_singleton() -> Generator[None]:
     yield
     _lang_module._instance._initialized = False
     _lang_module._instance._registry.clear()

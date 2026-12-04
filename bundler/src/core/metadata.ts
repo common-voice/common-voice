@@ -1,13 +1,10 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import { PassThrough } from 'node:stream'
-
-import * as tar from 'tar'
 import { readerTaskEither as RTE, taskEither as TE } from 'fp-ts'
 import { pipe } from 'fp-ts/lib/function'
 
 import { AppEnv, ReleaseType } from '../types'
-import { sanitizeLicenseName } from './compress'
+import { createTarStream, sanitizeLicenseName } from './compress'
 import { streamUploadToBucket } from '../infrastructure/storage'
 import { getDatasetBundlerBucketName, isAllowedInMetadata } from '../config'
 import { logger } from '../infrastructure/logger'
@@ -75,14 +72,8 @@ export const metadataPipeline = (
     }),
     TE.chainFirst(({ filename, paths }) => {
       const uploadPath = `${releaseName}/metadata/${filename}`
-      const tarStream = tar.c(
-        { gzip: true, cwd: releaseDirPath, prefix: releaseName },
-        paths,
-      )
-      // Pipe through PassThrough to satisfy Readable type (tar.Pack is not
-      // structurally compatible with Node.js Readable).
-      const readable = tarStream.pipe(new PassThrough())
-      tarStream.on('error', (err) => readable.destroy(err as Error))
+      // Errors on this Readable reach streamUpload's source-error handler.
+      const readable = createTarStream(paths, releaseDirPath, releaseName, true)
       logger.info('METADATA', `[${locale}] Streaming metadata to GCS: ${uploadPath}`)
       return uploadToDatasetBucket(uploadPath)(readable)
     }),

@@ -3,7 +3,7 @@ import * as crypto from 'node:crypto'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { pipeline } from 'node:stream/promises'
-import { Transform, TransformCallback } from 'node:stream'
+import { Readable, Transform, TransformCallback } from 'node:stream'
 
 import * as tar from 'tar'
 
@@ -220,6 +220,21 @@ const getPathsToAddToTarball =
       .map((pathS: string) => path.join(locale, pathS))
   }
 
+/**
+ * Streams a .tar.gz of `paths` (relative to `cwd`) as a Node.js Readable.
+ *
+ * tar 8 returns a web ReadableStream, so it is wrapped with Readable.fromWeb();
+ * its errors arrive as ordinary 'error' events. `strict` makes a path that
+ * cannot be added (e.g. ENOENT) fail the stream, as tar 7 did: without it,
+ * tar 8 only warns and leaves the file out of the archive.
+ */
+export const createTarStream = (
+  paths: string[],
+  cwd: string,
+  prefix: string,
+  gzip: true | { level: number },
+): Readable => Readable.fromWeb(tar.create({ gzip, cwd, prefix, strict: true }, paths))
+
 // -- Local compress (small/medium locales) ------------------------------------
 
 const compressToLocalFile = async (
@@ -230,10 +245,7 @@ const compressToLocalFile = async (
   gzipLevel: number,
 ): Promise<{ size: number; checksum: string }> => {
   const metrics = new MetricsTransform()
-  const readStream = tar.c(
-    { gzip: { level: gzipLevel }, cwd, prefix },
-    pathsToCompress,
-  )
+  const readStream = createTarStream(pathsToCompress, cwd, prefix, { level: gzipLevel })
   await pipeline(readStream, metrics, fs.createWriteStream(outFilepath))
   return { size: metrics.size, checksum: metrics.checksum }
 }
@@ -256,10 +268,7 @@ const compressAndStreamToGCS = async (
   gzipLevel: number,
 ): Promise<{ size: number; checksum: string }> => {
   const metrics = new MetricsTransform()
-  const readStream = tar.c(
-    { gzip: { level: gzipLevel }, cwd, prefix },
-    pathsToCompress,
-  )
+  const readStream = createTarStream(pathsToCompress, cwd, prefix, { level: gzipLevel })
 
   // Pipe through metrics, then upload the resulting Readable to GCS.
   // Forward tar errors to metrics so streamUpload's source-error handler
