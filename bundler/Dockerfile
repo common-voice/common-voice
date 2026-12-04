@@ -41,7 +41,8 @@ COPY package.json ./
 COPY package-lock.json ./
 RUN npm ci --audit=false --cache /tmp/npm-cache && rm -rf /tmp/npm-cache
 COPY ./ ./
-RUN npm run build
+# Compile with dev deps (typescript), then drop them so the runtime stage gets production deps only
+RUN npm run build && npm prune --omit=dev
 
 # Runtime — image with only what's needed
 # =======================================
