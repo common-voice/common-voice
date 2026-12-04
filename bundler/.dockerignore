@@ -2,3 +2,16 @@
 .git
 *.md
 .dockerignore
+
+# Local-only files (all gitignored): never bake them into an image built from a dev checkout
+.env
+coverage
+js
+uploader/.venv
+uploader/.local
+uploader/.state
+**/.mypy_cache
+**/.pytest_cache
+**/.ruff_cache
+**/__pycache__
+**/*.egg-info
