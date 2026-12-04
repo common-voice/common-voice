@@ -1,17 +1,22 @@
-**/node_modules
-.git
-*.md
-.dockerignore
+# Allow-list: the build context is only what the image is built from, so nothing else
+# in a dev checkout (build output, venvs, upload state, caches, .env) can reach it.
+# A new file the Dockerfile or the runtime reads must be added here.
+*
 
-# Local-only files (all gitignored): never bake them into an image built from a dev checkout
-.env
-coverage
-js
-uploader/.venv
-uploader/.local
-uploader/.state
-**/.mypy_cache
-**/.pytest_cache
-**/.ruff_cache
+# Bundler: npm ci + tsc; at runtime js/ (built), queries/ and src/cli/*.sh
+!package.json
+!package-lock.json
+!tsconfig.json
+!src
+!queries
+
+# Uploader: pip install from its hashed lock (README.md is the package readme)
+!uploader/pyproject.toml
+!uploader/README.md
+!uploader/requirements.lock
+!uploader/src
+
+# Never, even inside an allowed folder
 **/__pycache__
+**/*.py[cod]
 **/*.egg-info
