@@ -1,6 +1,7 @@
 """Tests for pipeline.py with mocked MDC client."""
 
 import os
+import shutil
 import threading
 from contextlib import ExitStack
 from unittest.mock import MagicMock, patch
@@ -17,8 +18,8 @@ from mdc_uploader.models import LocaleUploadJob, ReleaseType
 from mdc_uploader.naming import parse_release_name
 from mdc_uploader.pipeline import (
     _Download,
+    _local_tarball,
     _preserve_sdk_state_local,
-    _resolve_file_and_datasheet,
     _sdk_state_path,
     _try_fadvise,
     build_jobs,
@@ -27,15 +28,19 @@ from mdc_uploader.pipeline import (
 )
 
 
-def _resolves_to(path, datasheet: str = "", *, downloaded: bool = False):
-    """Stand-in for _resolve_file_and_datasheet; a downloaded file goes to the caller, as there."""
+def _fetches(path, *, downloaded: bool = False):
+    """Stand-in for _local_tarball; a downloaded file goes to the caller, as there."""
 
-    def resolve(job, base_dir, download):
+    def fetch(job, base_dir, download):
         if downloaded:
             download.path = str(path)
-        return str(path), datasheet
+        return str(path)
 
-    return resolve
+    return fetch
+
+
+# Stand-in for _locate_tarball where a test fetches through _fetches: the tarball is there.
+_TARBALL_IS_THERE = patch("mdc_uploader.pipeline._locate_tarball", new=MagicMock(return_value=""))
 
 
 def _lang_entry(code: str, english: str, native: str) -> dict[str, object]:
@@ -254,12 +259,11 @@ class TestTryFadvise:
 
     @patch("mdc_uploader.pipeline.language")
     @patch("mdc_uploader.pipeline.is_gcs_uri")
-    @patch("mdc_uploader.pipeline._resolve_file_and_datasheet")
     @patch("mdc_uploader.pipeline._try_fadvise")
     def test_process_locale_calls_sequential_hint(
-        self, mock_fadvise, mock_resolve, mock_is_gcs, mock_lang, tmp_path
+        self, mock_fadvise, mock_is_gcs, mock_lang, tmp_path
     ) -> None:
-        """process_locale calls _try_fadvise(SEQUENTIAL) before upload."""
+        """process_locale calls _try_fadvise(SEQUENTIAL) before a local upload."""
         tarball = tmp_path / "test-br.tar.gz"
         tarball.write_bytes(b"x" * 100)
         spec = parse_release_name("sps-corpus-3.0-2026-03-09")
@@ -269,7 +273,6 @@ class TestTryFadvise:
             tarball_path=str(tarball), datasheet_path=None, file_size=100,
         )
 
-        mock_resolve.side_effect = _resolves_to(tarball)
         mock_is_gcs.return_value = False
         mock_lang.find.return_value = {
             "code": "br", "english_name": "Breton",
@@ -287,10 +290,10 @@ class TestTryFadvise:
         )
 
     @patch("mdc_uploader.pipeline._try_fadvise")
-    def test_resolve_gcs_calls_dontneed_hint(
+    def test_gcs_download_calls_dontneed_hint(
         self, mock_fadvise,
     ) -> None:
-        """_resolve_file_and_datasheet calls _try_fadvise(DONTNEED) after GCS download."""
+        """_local_tarball drops a GCS download from the page cache, then hints a sequential read."""
         spec = parse_release_name("sps-corpus-3.0-2026-03-09")
         job = LocaleUploadJob(
             locale="br", release_spec=spec,
@@ -313,14 +316,14 @@ class TestTryFadvise:
              patch("mdc_uploader.pipeline.is_gcs_uri", return_value=True), \
              patch("google.cloud.storage.Client", return_value=mock_gcs_client):
             download = _Download()
-            result_path, _ = _resolve_file_and_datasheet(
-                job, "gs://bucket/prefix", download,
-            )
+            result_path = _local_tarball(job, "gs://bucket/prefix", download)
 
         assert download.path == result_path  # handed to the caller for cleanup
-        mock_fadvise.assert_called_once()
-        call_args = mock_fadvise.call_args
-        assert call_args[0][1] == os.POSIX_FADV_DONTNEED
+        assert [c.args for c in mock_fadvise.call_args_list] == [
+            (result_path, os.POSIX_FADV_DONTNEED),
+            (result_path, os.POSIX_FADV_SEQUENTIAL),
+        ]
+        shutil.rmtree(os.path.dirname(result_path))
 
 
 class TestResumeProcessLocale:
@@ -328,10 +331,11 @@ class TestResumeProcessLocale:
 
     @patch("mdc_uploader.pipeline.language")
     @patch("mdc_uploader.pipeline.is_gcs_uri")
-    @patch("mdc_uploader.pipeline._resolve_file_and_datasheet")
+    @_TARBALL_IS_THERE
+    @patch("mdc_uploader.pipeline._local_tarball")
     @patch("mdc_uploader.pipeline._try_fadvise")
     def test_resume_success(
-        self, mock_fadvise, mock_resolve, mock_is_gcs, mock_lang, tmp_path
+        self, mock_fadvise, mock_fetch, mock_is_gcs, mock_lang, tmp_path
     ) -> None:
         """Resume mode calls resume_and_upload and returns success."""
         tarball = tmp_path / "test-fr.tar.gz"
@@ -347,7 +351,7 @@ class TestResumeProcessLocale:
             resume_submission_id="sub-resume",
         )
 
-        mock_resolve.side_effect = _resolves_to(tarball, "# Datasheet")
+        mock_fetch.side_effect = _fetches(tarball)
         mock_is_gcs.return_value = False
         mock_lang.find.return_value = {
             "code": "fr", "english_name": "French", "native_name": "Fran\u00e7ais",
@@ -371,9 +375,10 @@ class TestResumeProcessLocale:
 
     @patch("mdc_uploader.pipeline.language")
     @patch("mdc_uploader.pipeline.is_gcs_uri")
-    @patch("mdc_uploader.pipeline._resolve_file_and_datasheet")
+    @_TARBALL_IS_THERE
+    @patch("mdc_uploader.pipeline._local_tarball")
     def test_resume_missing_tarball_fails(
-        self, mock_resolve, mock_is_gcs, mock_lang,
+        self, mock_fetch, mock_is_gcs, mock_lang,
     ) -> None:
         """Resume mode with missing tarball returns failed result."""
         spec = parse_release_name("cv-corpus-25.0-2026-03-09")
@@ -385,7 +390,7 @@ class TestResumeProcessLocale:
             resume_submission_id="sub-resume",
         )
 
-        mock_resolve.side_effect = FileNotFoundError("Tarball not found: /nonexistent.tar.gz")
+        mock_fetch.side_effect = FileNotFoundError("Tarball not found: /nonexistent.tar.gz")
         mock_is_gcs.return_value = False
         mock_lang.find.return_value = {
             "code": "fr", "english_name": "French", "native_name": "Fran\u00e7ais",
@@ -400,10 +405,11 @@ class TestResumeProcessLocale:
 
     @patch("mdc_uploader.pipeline.language")
     @patch("mdc_uploader.pipeline.is_gcs_uri")
-    @patch("mdc_uploader.pipeline._resolve_file_and_datasheet")
+    @_TARBALL_IS_THERE
+    @patch("mdc_uploader.pipeline._local_tarball")
     @patch("mdc_uploader.pipeline._try_fadvise")
     def test_resume_failure_returns_orphaned_result(
-        self, mock_fadvise, mock_resolve, mock_is_gcs, mock_lang, tmp_path
+        self, mock_fadvise, mock_fetch, mock_is_gcs, mock_lang, tmp_path
     ) -> None:
         """Resume upload failure produces orphaned_draft result."""
         tarball = tmp_path / "test-fr.tar.gz"
@@ -418,7 +424,7 @@ class TestResumeProcessLocale:
             resume_submission_id="sub-resume",
         )
 
-        mock_resolve.side_effect = _resolves_to(tarball)
+        mock_fetch.side_effect = _fetches(tarball)
         mock_is_gcs.return_value = False
         mock_lang.find.return_value = {
             "code": "fr", "english_name": "French", "native_name": "Fran\u00e7ais",
@@ -438,10 +444,11 @@ class TestResumeProcessLocale:
 
     @patch("mdc_uploader.pipeline.language")
     @patch("mdc_uploader.pipeline.is_gcs_uri")
-    @patch("mdc_uploader.pipeline._resolve_file_and_datasheet")
+    @_TARBALL_IS_THERE
+    @patch("mdc_uploader.pipeline._local_tarball")
     @patch("mdc_uploader.pipeline._try_fadvise")
     def test_resume_gcs_mode_cleans_its_download(
-        self, mock_fadvise, mock_resolve, mock_is_gcs, mock_lang, tmp_path
+        self, mock_fadvise, mock_fetch, mock_is_gcs, mock_lang, tmp_path
     ) -> None:
         """In GCS mode, the resumed upload's temp download is cleaned up."""
         tmp_dir = tmp_path / "gcs_tmp"
@@ -458,7 +465,7 @@ class TestResumeProcessLocale:
             resume_submission_id="sub-resume",
         )
 
-        mock_resolve.side_effect = _resolves_to(tarball, downloaded=True)
+        mock_fetch.side_effect = _fetches(tarball, downloaded=True)
         mock_is_gcs.return_value = True
         mock_lang.find.return_value = {
             "code": "fr", "english_name": "French", "native_name": "Fran\u00e7ais",
@@ -583,14 +590,15 @@ class TestGcsTempCleanup:
 
     @patch("mdc_uploader.pipeline.language")
     @patch("mdc_uploader.pipeline.is_gcs_uri")
-    @patch("mdc_uploader.pipeline._resolve_file_and_datasheet")
+    @_TARBALL_IS_THERE
+    @patch("mdc_uploader.pipeline._local_tarball")
     def test_deletes_tarball_on_failure(
-        self, mock_resolve, mock_is_gcs, mock_lang, tmp_path
+        self, mock_fetch, mock_is_gcs, mock_lang, tmp_path
     ) -> None:
         """On failure, temp tarball is deleted to save disk."""
         job, tarball, tmp_dir = self._make_gcs_job(tmp_path)
 
-        mock_resolve.side_effect = _resolves_to(tarball, downloaded=True)
+        mock_fetch.side_effect = _fetches(tarball, downloaded=True)
         mock_is_gcs.return_value = True
         mock_lang.find.return_value = {
             "code": "br", "english_name": "Breton",
@@ -625,13 +633,14 @@ class TestGcsTempCleanup:
     )
     @patch("mdc_uploader.pipeline.language")
     @patch("mdc_uploader.pipeline.is_gcs_uri")
-    @patch("mdc_uploader.pipeline._resolve_file_and_datasheet")
+    @_TARBALL_IS_THERE
+    @patch("mdc_uploader.pipeline._local_tarball")
     def test_failure_says_whether_a_retry_can_help(
-        self, mock_resolve, mock_is_gcs, mock_lang, tmp_path, error, retryable,
+        self, mock_fetch, mock_is_gcs, mock_lang, tmp_path, error, retryable,
     ) -> None:
         """A refused key or access, or a missing resource, fails the same way every time."""
         job, tarball, _ = self._make_gcs_job(tmp_path)
-        mock_resolve.side_effect = _resolves_to(tarball, downloaded=True)
+        mock_fetch.side_effect = _fetches(tarball, downloaded=True)
         mock_is_gcs.return_value = True
         mock_lang.find.return_value = {
             "code": "br", "english_name": "Breton", "native_name": "Brezhoneg",
@@ -648,14 +657,15 @@ class TestGcsTempCleanup:
 
     @patch("mdc_uploader.pipeline.language")
     @patch("mdc_uploader.pipeline.is_gcs_uri")
-    @patch("mdc_uploader.pipeline._resolve_file_and_datasheet")
+    @_TARBALL_IS_THERE
+    @patch("mdc_uploader.pipeline._local_tarball")
     def test_cleans_temp_on_success(
-        self, mock_resolve, mock_is_gcs, mock_lang, tmp_path
+        self, mock_fetch, mock_is_gcs, mock_lang, tmp_path
     ) -> None:
         """On success, temp tarball and dir are cleaned up."""
         job, tarball, tmp_dir = self._make_gcs_job(tmp_path)
 
-        mock_resolve.side_effect = _resolves_to(tarball, downloaded=True)
+        mock_fetch.side_effect = _fetches(tarball, downloaded=True)
         mock_is_gcs.return_value = True
         mock_lang.find.return_value = {
             "code": "br", "english_name": "Breton",
@@ -676,6 +686,7 @@ class TestGcsTempCleanup:
 
     @patch("mdc_uploader.pipeline.language")
     @patch("mdc_uploader.pipeline.is_gcs_uri", return_value=True)
+    @_TARBALL_IS_THERE
     def test_streaming_forwards_part_workers_and_slots(
         self, _mock_is_gcs, mock_lang, tmp_path
     ) -> None:
@@ -704,9 +715,10 @@ class TestGcsTempCleanup:
     @patch("mdc_uploader.pipeline.STATE_DIR")
     @patch("mdc_uploader.pipeline.language")
     @patch("mdc_uploader.pipeline.is_gcs_uri")
-    @patch("mdc_uploader.pipeline._resolve_file_and_datasheet")
+    @_TARBALL_IS_THERE
+    @patch("mdc_uploader.pipeline._local_tarball")
     def test_copies_mdc_state_to_state_dir_on_failure(
-        self, mock_resolve, mock_is_gcs, mock_lang,
+        self, mock_fetch, mock_is_gcs, mock_lang,
         mock_state_dir, tmp_path,
     ) -> None:
         """On failure, .mdc-upload.json is copied to .state/ with locale name."""
@@ -723,7 +735,7 @@ class TestGcsTempCleanup:
         with open(state_file, "w", encoding="utf-8") as f:
             f.write('{"test": true}')
 
-        mock_resolve.side_effect = _resolves_to(tarball, downloaded=True)
+        mock_fetch.side_effect = _fetches(tarball, downloaded=True)
         mock_is_gcs.return_value = True
         mock_lang.find.return_value = {
             "code": "br", "english_name": "Breton",
@@ -751,14 +763,15 @@ class TestGcsTempCleanup:
 
     @patch("mdc_uploader.pipeline.language")
     @patch("mdc_uploader.pipeline.is_gcs_uri")
-    @patch("mdc_uploader.pipeline._resolve_file_and_datasheet")
+    @_TARBALL_IS_THERE
+    @patch("mdc_uploader.pipeline._local_tarball")
     def test_orphaned_draft_captures_file_upload_id(
-        self, mock_resolve, mock_is_gcs, mock_lang, tmp_path
+        self, mock_fetch, mock_is_gcs, mock_lang, tmp_path
     ) -> None:
         """OrphanedDraftError result carries file_upload_id."""
         job, tarball, _ = self._make_gcs_job(tmp_path)
 
-        mock_resolve.side_effect = _resolves_to(tarball, downloaded=True)
+        mock_fetch.side_effect = _fetches(tarball, downloaded=True)
         mock_is_gcs.return_value = True
         mock_lang.find.return_value = {
             "code": "br", "english_name": "Breton",
@@ -783,7 +796,8 @@ class TestGcsTempCleanup:
 
     @staticmethod
     def _gcs(tmp_path, *, exists: bool = True, download_error: Exception | None = None):
-        """Patch GCS: the blob, its download into a temp dir under tmp_path; returns the dir."""
+        """Patch GCS: the blob, its download into a temp dir under tmp_path; returns the
+        patches, the dir and the blob."""
         tmp_dir = tmp_path / "download"
 
         def download_to_filename(path):
@@ -807,7 +821,7 @@ class TestGcsTempCleanup:
         stack = ExitStack()
         stack.enter_context(patch("google.cloud.storage.Client", return_value=gcs_client))
         stack.enter_context(patch("mdc_uploader.pipeline.tempfile.mkdtemp", side_effect=mkdtemp))
-        return stack, tmp_dir
+        return stack, tmp_dir, blob
 
     def _gcs_job(self, **kw) -> LocaleUploadJob:
         return LocaleUploadJob(
@@ -823,7 +837,7 @@ class TestGcsTempCleanup:
     @patch("mdc_uploader.pipeline.language")
     def test_missing_blob_is_not_retried(self, mock_lang, tmp_path) -> None:
         mock_lang.find.return_value = _lang_entry("br", "Breton", "Brezhoneg")
-        stack, tmp_dir = self._gcs(tmp_path, exists=False)
+        stack, tmp_dir, _ = self._gcs(tmp_path, exists=False)
         with stack:
             result = process_locale(self._gcs_job(), MagicMock(), dry_run=False, base_dir="gs://b")
 
@@ -835,7 +849,7 @@ class TestGcsTempCleanup:
     @patch("mdc_uploader.pipeline.language")
     def test_dropped_download_is_retried_and_leaves_nothing(self, mock_lang, tmp_path) -> None:
         mock_lang.find.return_value = _lang_entry("br", "Breton", "Brezhoneg")
-        stack, tmp_dir = self._gcs(tmp_path, download_error=ConnectionError("connection reset"))
+        stack, tmp_dir, _ = self._gcs(tmp_path, download_error=ConnectionError("connection reset"))
         with stack:
             result = process_locale(self._gcs_job(), MagicMock(), dry_run=False, base_dir="gs://b")
 
@@ -853,13 +867,60 @@ class TestGcsTempCleanup:
         job = self._gcs_job(
             resume_state_path=str(tmp_path / "state.json"), resume_submission_id="sub-1",
         )
-        stack, tmp_dir = self._gcs(tmp_path)
+        stack, tmp_dir, _ = self._gcs(tmp_path)
         with stack:
             result = process_locale(job, client, dry_run=False, base_dir="gs://b")
 
         assert result.status == "failed"
         client.resume_and_upload.assert_called_once()
         assert not tmp_dir.exists(), "a failed resume must not leave its tarball on disk"
+
+    @pytest.mark.parametrize("streaming", [False, True], ids=["no-stream", "stream"])
+    @patch("mdc_uploader.pipeline.language")
+    def test_dry_run_downloads_nothing(self, mock_lang, streaming, tmp_path) -> None:
+        """A dry run checks the tarball is there and stops: no download, in either mode."""
+        mock_lang.find.return_value = _lang_entry("br", "Breton", "Brezhoneg")
+        stack, tmp_dir, blob = self._gcs(tmp_path)
+        with stack:
+            result = process_locale(
+                self._gcs_job(), None, dry_run=True, base_dir="gs://b", use_streaming=streaming,
+            )
+
+        assert result.status == "skipped"
+        blob.exists.assert_called_once_with()
+        blob.download_to_filename.assert_not_called()
+        assert not tmp_dir.exists()
+
+    @pytest.mark.parametrize("streaming", [False, True], ids=["no-stream", "stream"])
+    @patch("mdc_uploader.pipeline.language")
+    def test_dry_run_reports_a_missing_blob(self, mock_lang, streaming, tmp_path) -> None:
+        mock_lang.find.return_value = _lang_entry("br", "Breton", "Brezhoneg")
+        stack, _, _ = self._gcs(tmp_path, exists=False)
+        with stack:
+            result = process_locale(
+                self._gcs_job(), None, dry_run=True, base_dir="gs://b", use_streaming=streaming,
+            )
+
+        assert result.status == "failed"
+        assert "GCS blob not found" in result.error
+
+    @patch("mdc_uploader.pipeline.language")
+    def test_missing_blob_fails_before_a_draft_exists(self, mock_lang, tmp_path) -> None:
+        """Streaming used to find a missing blob only inside the upload, after creating
+        its draft: an orphaned draft. Now nothing is created."""
+        mock_lang.find.return_value = _lang_entry("br", "Breton", "Brezhoneg")
+        client = MagicMock()
+        stack, _, _ = self._gcs(tmp_path, exists=False)
+        with stack:
+            result = process_locale(
+                self._gcs_job(), client, dry_run=False, base_dir="gs://b", use_streaming=True,
+            )
+
+        assert result.status == "failed"
+        assert not result.orphaned_draft
+        assert not result.retryable
+        client.stream_and_upload.assert_not_called()
+        client.create_and_upload.assert_not_called()
 
 
 class TestRunBatchConcurrency:

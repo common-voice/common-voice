@@ -18,7 +18,7 @@ For architecture and development details see [DEVELOPER.md](DEVELOPER.md).
 - Can retry only failed locales from a previous run via `--retry-failed`
 - Can resume a partially uploaded locale (multipart) via `--resume` -- only missing parts are re-sent
 - Can upload new file versions to existing MDC datasets via `--submission-id`
-- Can preview uploads without calling MDC via `--dry-run`
+- Can preview uploads without calling MDC via `--dry-run` (checks each tarball is there; downloads nothing)
 - Can stream uploads directly from GCS to MDC without downloading to disk (default for `gs://` base dirs)
 - Can upload multiple locales concurrently via `-j` (default: 4 jobs, streaming mode only)
 - Can upload several parts of one large locale in parallel via `--part-workers` (default: 4 for tarballs of 10 GB or more, streaming mode only)
