@@ -37,9 +37,9 @@ class TransientError(Exception):
 class PartUploadError(RuntimeError):
     """A part's PUT failed.
 
-    Keeps the error's text and the storage response's status and body as plain
-    values, never the error itself: that holds the part's buffer (in its request,
-    its frames, and reference cycles among them).
+    Keeps the error's text, its causes' text, and the storage response's status
+    and body as plain values, never the error itself: that holds the part's
+    buffer (in its request, its frames, and reference cycles among them).
     """
 
     def __init__(
@@ -61,10 +61,25 @@ class PartUploadError(RuntimeError):
         body = getattr(response, "text", None)
         return cls(
             part_number,
-            f"{type(exc).__name__}: {exc}",
+            _describe(exc),
             status if isinstance(status, int) else None,
             body if isinstance(body, str) and body else None,
         )
+
+
+def _describe(exc: BaseException) -> str:
+    """The error's type and text, then each cause's: the SDK raises a part's last
+    connection error as the cause of its "Failed to upload part" error."""
+    texts: list[str] = []
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        texts.append(f"{type(current).__name__}: {current}")
+        current = current.__cause__ or (
+            None if current.__suppress_context__ else current.__context__
+        )
+    return "; caused by ".join(texts)
 
 
 def is_permanent_error(exc: BaseException) -> bool:

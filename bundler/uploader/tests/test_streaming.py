@@ -753,9 +753,10 @@ class TestParallelParts:
 
         assert slots.breaches == []
         assert slots.held == 0
-        # Only the error's text leaves the worker; it still says what failed.
+        # Only the error's text leaves the worker; it still says what failed, and why.
         assert str(raised.value) == (
             "Part 1 upload failed: RuntimeError: Failed to upload part after 3 attempts"
+            "; caused by ConnectionError: connection refused"
         )
 
     def test_rejects_zero_workers(self, env) -> None:

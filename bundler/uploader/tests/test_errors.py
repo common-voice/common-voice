@@ -15,6 +15,7 @@ from requests.exceptions import HTTPError
 
 from mdc_uploader.errors import (
     MDC_CALL_ATTEMPTS,
+    PartUploadError,
     RateLimitError,
     TransientError,
     _extract_response_detail,
@@ -277,3 +278,46 @@ class TestExtractResponseDetail:
         assert body == "Bad Gateway"
 
 
+
+
+class TestPartUploadError:
+    """from_error keeps text only: the type and message of the error and of each cause."""
+
+    def test_keeps_the_cause_chain_as_text(self) -> None:
+        try:
+            try:
+                raise TimeoutError("read timed out")
+            except TimeoutError as last:
+                raise RuntimeError("Failed to upload part after 3 attempts") from last
+        except RuntimeError as exc:
+            err = PartUploadError.from_error(7, exc)
+        assert str(err) == (
+            "Part 7 upload failed: RuntimeError: Failed to upload part after 3 attempts"
+            "; caused by TimeoutError: read timed out"
+        )
+        assert err.__cause__ is None and err.__context__ is None
+
+    def test_an_implicit_context_counts_unless_suppressed(self) -> None:
+        try:
+            try:
+                raise ConnectionError("reset")
+            except ConnectionError:
+                raise ValueError("bad response")  # noqa: B904
+        except ValueError as exc:
+            assert str(PartUploadError.from_error(1, exc)).endswith(
+                "ValueError: bad response; caused by ConnectionError: reset"
+            )
+        try:
+            try:
+                raise ConnectionError("reset")
+            except ConnectionError:
+                raise ValueError("bad response") from None
+        except ValueError as exc:
+            assert str(PartUploadError.from_error(1, exc)).endswith("ValueError: bad response")
+
+    def test_a_cycle_in_the_chain_ends(self) -> None:
+        a, b = RuntimeError("a"), RuntimeError("b")
+        a.__cause__, b.__cause__ = b, a
+        assert str(PartUploadError.from_error(1, a)) == (
+            "Part 1 upload failed: RuntimeError: a; caused by RuntimeError: b"
+        )
