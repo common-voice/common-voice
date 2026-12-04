@@ -223,6 +223,9 @@ def stream_upload_from_gcs(
                 parcel.append(blob.download_as_bytes(start=start, end=end - 1))
                 hasher.update(parcel[0])
                 if part_number not in parts_done:
+                    # Record parts that already ended first: one that failed raises
+                    # here, so no part is sent after a failure is known.
+                    record({f for f in pending if f.done()})
                     if len(pending) >= max_workers:
                         done, _ = wait(pending, return_when=FIRST_COMPLETED)
                         record(done)

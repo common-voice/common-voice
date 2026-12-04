@@ -549,6 +549,25 @@ class TestParallelParts:
         assert [p.partNumber for p in state.parts] == list(range(1, 12))
         env["complete"].assert_called_once()
 
+    def test_no_part_is_sent_after_a_failure_is_known(self, env) -> None:
+        """Part 2 fails at once while part 1 still uploads; reading part 3 takes long enough
+        for the failure to be known. Neither part 3 nor any later part is sent, though
+        free workers remain (before: parts 3 and 4 were sent until the pool was full)."""
+        env["fail_part"]["n"] = 2
+        read = env["blob"].download_as_bytes.side_effect
+
+        def slow_read(start, end):
+            if start >= 2 * self.PART:
+                time.sleep(0.02)
+            return read(start, end)
+
+        env["blob"].download_as_bytes.side_effect = slow_read
+
+        with pytest.raises(RuntimeError, match="part 2"):
+            self._run(env, max_workers=4)
+
+        assert sorted(int(u.rsplit("/", 1)[1]) for u in env["put_urls"]) == [1, 2]
+
     def test_one_worker_never_overlaps_uploads(self, env) -> None:
         self._run(env, max_workers=1)
         assert env["live"]["peak"] == 1
