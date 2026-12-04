@@ -187,6 +187,7 @@ tags-unclear = Net değil
 tags-noise = Gürültü
 tags-laugh-explanation = Gülme sesi.
 tags-unclear-explanation = Anlaşılamayan bir sözcük ya da sözcük dizisi.
+transcribe-the-audio-subheader-4-explanation-1-example = Onun adı <underline>Mu- Mus-</underline> Mustafa.
 transcribe-the-audio-subheader-4-explanation-2 = Bazen konuşmacılar bir kelimenin kendisini ya da bir kısmını tekrarlar. Bunların da yazıya geçirilmesi gerekir. Örnek:
 transcribe-the-audio-subheader-4-explanation-2-example = Sonra da yatak odasına <underline>gi- gi- git-</underline> gittim
 transcribe-the-audio-subheader-5-explanation-2 = Konuşmacılar ölçünlü dile göre doğru kabul edilmeyen ifadeler (“bilmiyom”, “gelcen mi?” vb.) kullanabilir. Bu ifadeler düzeltilmeden ve değiştirilmeden, olduğu gibi yazıya geçirilmelidir.
@@ -209,6 +210,7 @@ code-switching-adding-question-criteria-3 = Kötü veya saldırgan bir dil kulla
 code-switching-adding-question-note = Farklı bağlamları ve alanları da kapsamayı düşünebilirsiniz.
 # What types of questions to add
 code-switching-types-subheader = Ne tür sorular eklemelisiniz?
+code-switching-ask-bilingual-contexts-explanation-example = “Kuzenlerinle konuşurken İspanyolca ile İngilizceyi bir arada kullanıyor musun?”
 code-switching-cultural-topics-header = Kültüre özgü konuları seçin
 # What to Avoid
 code-switching-avoid-subheader = Kaçınılması gerekenler
