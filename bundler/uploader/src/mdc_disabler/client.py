@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import time
 from collections.abc import Callable
 from typing import Any, TypeVar
@@ -14,6 +15,7 @@ from datacollective import (
 )
 from datacollective.api_utils import _get_api_url, _send_api_request
 
+from mdc_disabler.constants import DATASET_ID_PATTERN
 from mdc_uploader.constants import MAX_RETRY_AFTER_SECONDS
 from mdc_uploader.log import logger
 from mdc_uploader.mdc import (
@@ -25,6 +27,8 @@ from mdc_uploader.mdc import (
 
 T = TypeVar("T")
 
+_DATASET_ID_RE = re.compile(DATASET_ID_PATTERN, re.IGNORECASE)  # as org_page matches it
+
 
 def _get_owned_dataset_details(dataset_id: str) -> dict[str, Any]:
     """GET /datasets/{id} *with* the API key and return the JSON body.
@@ -33,8 +37,10 @@ def _get_owned_dataset_details(dataset_id: str) -> dict[str, Any]:
     SDK's ``get_dataset_details()`` sends this request anonymously since 0.8.1
     (0.5.2 sent the key), so it can no longer resolve the submission id.
     """
-    if not dataset_id.strip():
-        raise ValueError("dataset_id must be a non-empty string")
+    # The id goes into the path of a request that carries the API key: only a
+    # well-formed id, the same shape org_page parses, ever reaches the URL.
+    if not _DATASET_ID_RE.fullmatch(dataset_id):
+        raise ValueError(f"not an MDC dataset id: {dataset_id!r}")
     resp = _send_api_request("GET", f"{_get_api_url()}/datasets/{dataset_id}")
     return dict(resp.json())
 
