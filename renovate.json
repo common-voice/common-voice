@@ -9,6 +9,15 @@
       "automerge": true,
       "automergeType": "branch",
       "ignoreTests": false
+    },
+    {
+      "description": "Uploader (Python): pyproject updates need the hashed locks regenerated and the SDK contract re-checked, so never automerge",
+      "matchManagers": ["pep621"],
+      "matchFileNames": ["bundler/uploader/pyproject.toml"],
+      "automerge": false,
+      "prBodyNotes": [
+        "Regenerate `bundler/uploader/requirements.lock` and `requirements-dev.lock` with the command in each file's header, then run `pytest`, `mypy src/` and `ruff check .` in `bundler/uploader`. For `datacollective`, also update `typings/datacollective/` and check `tests/test_sdk_contract.py`: we call private SDK functions."
+      ]
     }
   ]
 }
