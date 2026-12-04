@@ -25,10 +25,8 @@
   },
   "dependencies": {
     "@google-cloud/storage": "^7.19.0",
-    "@types/tar": "^6.1.13",
     "bullmq": "^5.81.6",
     "commander": "^14.0.3",
-    "config": "^4.4.1",
     "csv-parse": "^6.2.1",
     "csv-stringify": "^6.9.0",
     "dotenv": "^17.4.2",
@@ -37,7 +35,6 @@
     "mp3-duration": "^1.1.0",
     "mysql2": "^3.26.1",
     "redlock": "^4.2.0",
-    "stream-transform": "^3.4.1",
     "tar": "^7.5.16"
   }
 }
