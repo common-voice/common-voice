@@ -13,9 +13,9 @@ from google.api_core.exceptions import NotFound as GCSNotFound
 from requests import Response
 from requests.exceptions import HTTPError
 
+from mdc_uploader.constants import UPLOAD_PART_SIZE
 from mdc_uploader.mdc import (
     UPLOAD_MAX_WORKERS,
-    UPLOAD_PART_SIZE,
     MDCClient,
     OrphanedDraftError,
     RateLimitError,

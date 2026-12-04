@@ -68,11 +68,15 @@ class TestLoadOrResume:
     @patch("mdc_uploader.streaming._initiate_upload_raw")
     @patch("mdc_uploader.streaming._save_upload_state", autospec=True)
     def test_fresh_upload_initiates(self, mock_save, mock_init, tmp_path) -> None:
-        """No state file -> initiates new upload."""
+        """No state file -> initiates new upload, cut at the client's part size.
+
+        A partSize in the reply (SDK 0.4's servers sent one) is not read: the
+        memory cap counts parts of the size the client chose.
+        """
         mock_init.return_value = {
             "fileUploadId": "fup-new",
             "uploadId": "uid-new",
-            "partSize": 256 * 1024 * 1024,
+            "partSize": 1024 * 1024 * 1024,
         }
 
         state = _load_or_resume(
@@ -80,6 +84,7 @@ class TestLoadOrResume:
         )
         assert state.fileUploadId == "fup-new"
         assert state.submissionId == "sub-1"
+        assert state.partSize == 256
         mock_init.assert_called_once()
         mock_save.assert_called_once()
 
@@ -96,13 +101,18 @@ class TestLoadOrResume:
             _load_or_resume(tmp_path / "state.json", "sub-1", "test.tar.gz", 1000, 256)
         mock_save.assert_not_called()
 
+    @pytest.mark.parametrize(
+        "mismatch",
+        [{"submissionId": "sub-WRONG"}, {"fileSize": 999}, {"partSize": 512}],
+        ids=["submission", "size", "part-size"],
+    )
     @patch("mdc_uploader.streaming._initiate_upload_raw")
     @patch("mdc_uploader.streaming._save_upload_state", autospec=True)
-    def test_mismatched_state_restarts(self, mock_save, mock_init, tmp_path) -> None:
-        """State file with wrong submissionId triggers fresh initiation."""
+    def test_mismatched_state_restarts(self, mock_save, mock_init, mismatch, tmp_path) -> None:
+        """A state file for another upload, or cut at another part size, starts fresh."""
         state_file = tmp_path / "state.json"
         state_file.write_text(json.dumps({
-            "submissionId": "sub-WRONG",
+            "submissionId": "sub-1",
             "fileUploadId": "fup-old",
             "uploadId": "uid-old",
             "fileSize": 1000,
@@ -111,18 +121,19 @@ class TestLoadOrResume:
             "mimeType": "application/gzip",
             "parts": [],
             "checksum": None,
+            **mismatch,
         }))
 
         mock_init.return_value = {
             "fileUploadId": "fup-fresh",
             "uploadId": "uid-fresh",
-            "partSize": 256,
         }
 
         state = _load_or_resume(
             state_file, "sub-1", "test.tar.gz", 1000, 256,
         )
         assert state.fileUploadId == "fup-fresh"
+        assert state.partSize == 256
         mock_init.assert_called_once()
 
     def test_matching_state_resumes(self, tmp_path) -> None:
@@ -182,7 +193,6 @@ class TestStreamUploadFromGcs:
         mock_init.return_value = {
             "fileUploadId": "fup-1",
             "uploadId": "uid-1",
-            "partSize": 4096,  # larger than data
         }
         mock_presigned.return_value = MagicMock(url="http://presigned/1")
         mock_put.return_value = MagicMock()
@@ -225,7 +235,6 @@ class TestStreamUploadFromGcs:
         mock_init.return_value = {
             "fileUploadId": "fup-m",
             "uploadId": "uid-m",
-            "partSize": 300,
         }
         mock_presigned.return_value = MagicMock(url="http://presigned")
         mock_put.return_value = MagicMock()
@@ -491,8 +500,7 @@ class TestParallelParts:
             contextlib.ExitStack() as stack,
         ):
             gcs.Client.return_value.bucket.return_value.blob.return_value = blob
-            init.return_value = {"fileUploadId": "fup-p", "uploadId": "uid-p",
-                                 "partSize": self.PART}
+            init.return_value = {"fileUploadId": "fup-p", "uploadId": "uid-p"}
             presigned.side_effect = lambda fid, n, sid, sample: MagicMock(url=f"http://p/{n}")
             etag.side_effect = lambda response: response.etag
             yield {

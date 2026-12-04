@@ -43,5 +43,10 @@ DESCRIPTIONS: dict[str, DescriptionTemplate] = {
     },
 }
 
+# Multipart part size. The client chooses it (since SDK 0.8 the server takes the client's
+# size and sends none back); every upload path uses this one value, and the batch-wide cap
+# on parts in memory (--max-parts-in-memory) counts parts of this size.
+UPLOAD_PART_SIZE = 256 * 1024 * 1024
+
 # Max Retry-After value (seconds) before giving up on a 429
 MAX_RETRY_AFTER_SECONDS = 3600

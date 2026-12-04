@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Any
 
 import datacollective
-import datacollective.upload_utils as dc_upload_utils
 import pytest
 from datacollective.api_utils import _get_api_url, _send_api_request
 from datacollective.models import UPDATE_FIELDS, _payload_for_fields
@@ -31,7 +30,8 @@ from datacollective.upload_utils import (
     _upload_part_with_retry,
 )
 
-from mdc_uploader.mdc import UPLOAD_MAX_WORKERS, UPLOAD_PART_SIZE, MDCClient
+from mdc_uploader.constants import UPLOAD_PART_SIZE
+from mdc_uploader.mdc import UPLOAD_MAX_WORKERS, MDCClient
 from mdc_uploader.models import Modality, ReleaseSpec
 
 _STATE = object()  # placeholder argument: only the call shape is checked
@@ -84,8 +84,7 @@ def test_call_shape_binds(
 
 
 def test_module_attributes_we_rely_on() -> None:
-    # mdc.py patches DEFAULT_PART_SIZE; streaming.py reads it and DEFAULT_MIME_TYPE.
-    assert isinstance(dc_upload_utils.DEFAULT_PART_SIZE, int)
+    # streaming.py sends DEFAULT_MIME_TYPE as the SDK does.
     assert DEFAULT_MIME_TYPE == "application/gzip"
     # The authenticated dataset GET relies on the key being sent by default.
     assert inspect.signature(_send_api_request).parameters["include_auth_headers"].default is True

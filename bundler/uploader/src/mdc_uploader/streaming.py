@@ -32,7 +32,6 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-import datacollective.upload_utils as _dc_upload_utils
 from datacollective.api_utils import _get_api_url, _send_api_request
 from datacollective.models import UploadPart
 from datacollective.upload_utils import (
@@ -49,6 +48,7 @@ from datacollective.upload_utils import (
 )
 from google.cloud import storage as gcs_storage  # type: ignore[import-untyped]
 
+from mdc_uploader.constants import UPLOAD_PART_SIZE
 from mdc_uploader.log import logger
 from mdc_uploader.progress import format_size
 
@@ -115,7 +115,7 @@ def stream_upload_from_gcs(
     blob_path: str,
     submission_id: str,
     state_path: str,
-    part_size: int | None = None,
+    part_size: int = UPLOAD_PART_SIZE,
     locale: str = "",
     max_workers: int = 1,
     part_slots: threading.Semaphore | None = None,
@@ -130,9 +130,8 @@ def stream_upload_from_gcs(
         blob_path: Full blob path within the bucket.
         submission_id: MDC submission ID (draft must already exist).
         state_path: Path to persist upload state for resume.
-        part_size: Chunk size in bytes.  Resolved at call time from
-            ``datacollective.upload_utils.DEFAULT_PART_SIZE`` (256 MB
-            after mdc.py override) when *None*.
+        part_size: Part size in bytes; the client chooses it. A state file
+            written with another size is not resumed: the upload starts fresh.
         locale: Locale code for log tagging (e.g. "en"). When empty,
             derived from the blob filename.
         max_workers: Parts uploaded concurrently for this file.  The next
@@ -140,13 +139,12 @@ def stream_upload_from_gcs(
             parts are in memory.
         part_slots: Optional semaphore shared by all concurrent uploads in a
             batch; one slot is held per part in memory (from range read
-            until its buffer is gone), capping memory across locales.
+            until its buffer is gone), capping memory across locales. A slot
+            is one part of *part_size*: the caller sizes the cap with it.
 
     Returns:
         Completed UploadState with checksum and all part ETags.
     """
-    if part_size is None:
-        part_size = _dc_upload_utils.DEFAULT_PART_SIZE
     if max_workers < 1:
         raise ValueError(f"max_workers must be at least 1, got {max_workers}")
 
@@ -170,16 +168,7 @@ def stream_upload_from_gcs(
     # -- Resume: load existing state if available ----------------------------
     state = _load_or_resume(state_file, submission_id, filename, file_size,
                             part_size)
-    # Use state.partSize for the loop -- it may differ from the requested
-    # part_size if the server chose a different value or we resumed from
-    # an existing state file.
-    effective_part_size = state.partSize
-    if effective_part_size <= 0:
-        raise ValueError(
-            f"Invalid partSize ({effective_part_size}) in upload state -- "
-            "corrupt state file or unexpected server response"
-        )
-    num_parts = int(math.ceil(file_size / effective_part_size))
+    num_parts = int(math.ceil(file_size / part_size))
     parts_done: dict[int, str] = {p.partNumber: p.etag for p in state.parts}
 
     logger.info(
@@ -190,7 +179,7 @@ def stream_upload_from_gcs(
         blob_path,
         format_size(file_size),
         num_parts,
-        format_size(effective_part_size),
+        format_size(part_size),
         max_workers,
     )
     if parts_done:
@@ -244,8 +233,8 @@ def stream_upload_from_gcs(
     session = _storage_session(max_workers)
     try:
         for part_number in range(1, num_parts + 1):
-            start = (part_number - 1) * effective_part_size
-            end = min(start + effective_part_size, file_size)
+            start = (part_number - 1) * part_size
+            end = min(start + part_size, file_size)
             chunk_len = end - start
 
             # One slot per part buffer, taken before the read. The buffer lives
@@ -405,7 +394,11 @@ def _load_or_resume(
     file_size: int,
     part_size: int,
 ) -> UploadState:
-    """Load existing upload state or initiate a new multipart upload."""
+    """Load existing upload state or initiate a new multipart upload.
+
+    A state is resumed only when it is this upload with this part size: its parts
+    were cut at its own size, and the memory cap counts parts of *part_size*.
+    """
     state = _load_upload_state(state_file)
     if state is not None:
         # Validate that state matches this upload
@@ -413,12 +406,13 @@ def _load_or_resume(
             state.submissionId == submission_id
             and state.filename == filename
             and state.fileSize == file_size
+            and state.partSize == part_size
         ):
             logger.info("STREAM", "Resuming from state: %s", state_file)
             return state
         logger.warning(
             "STREAM",
-            "State file mismatch (submission/file/size) -- starting fresh",
+            "State file mismatch (submission/file/size/part size) -- starting fresh",
         )
 
     # Initiate new multipart upload
@@ -432,7 +426,6 @@ def _load_or_resume(
     file_upload_id = str(data.get("fileUploadId", ""))
     upload_id_raw = data.get("uploadId")
     upload_id = upload_id_raw.strip() if isinstance(upload_id_raw, str) else ""
-    server_part_size = int(data.get("partSize", 0)) or part_size
 
     if not file_upload_id:
         raise RuntimeError("Upload initiation did not return fileUploadId")
@@ -446,7 +439,7 @@ def _load_or_resume(
         fileUploadId=file_upload_id,
         uploadId=upload_id,
         fileSize=file_size,
-        partSize=server_part_size,
+        partSize=part_size,
         filename=filename,
         mimeType=DEFAULT_MIME_TYPE,
         parts=[],

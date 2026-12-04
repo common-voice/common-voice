@@ -7,7 +7,6 @@ import re
 import threading
 from typing import Any
 
-import datacollective.upload_utils as _dc_upload_utils
 from datacollective import (
     AuthenticationError,
     DatasetSubmission,
@@ -36,23 +35,17 @@ from mdc_uploader.constants import (
     POINT_OF_CONTACT_EMAIL,
     POINT_OF_CONTACT_NAME,
     RESTRICTIONS,
+    UPLOAD_PART_SIZE,
 )
 from mdc_uploader.log import logger
 from mdc_uploader.models import ReleaseSpec
 from mdc_uploader.streaming import PartUploadError, stream_upload_from_gcs
-
-# 256 MB multipart parts. Passed explicitly to upload_dataset_file because its part_size
-# default is bound at SDK import time, so the patch below only reaches the streaming path.
-UPLOAD_PART_SIZE = 256 * 1024 * 1024
 
 # Parts uploaded concurrently by upload_dataset_file (the SDK's own default since 0.8). It holds
 # at most (workers + 1) parts in memory: ~1.25 GB at 256 MB parts, well inside the pod's 16 Gi
 # limit. Only the file paths use it (--no-stream, resume, new version); GCS streaming
 # sizes its own workers per locale (--part-workers, see config.part_workers_for).
 UPLOAD_MAX_WORKERS = 4
-
-# Fallback when MDC omits partSize. Patch the module attribute, not a from-import copy.
-_dc_upload_utils.DEFAULT_PART_SIZE = UPLOAD_PART_SIZE
 
 # -- 429 / transient error detection ------------------------------------------
 
