@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
-from mdc_disabler.client import DisableClient
+import pytest
+
+from mdc_disabler.client import DisableClient, _get_owned_dataset_details
 from mdc_uploader.mdc import RateLimitError
 
 
@@ -13,20 +15,44 @@ def _client() -> DisableClient:
 
 
 class TestResolve:
-    @patch("mdc_disabler.client.get_dataset_details")
+    @patch("mdc_disabler.client._get_owned_dataset_details")
     def test_returns_submission_id(self, mock_get: MagicMock) -> None:
         mock_get.return_value = {"submissionId": "s-1"}
         assert _client().resolve_submission_id("d-1") == "s-1"
 
-    @patch("mdc_disabler.client.get_dataset_details")
+    @patch("mdc_disabler.client._get_owned_dataset_details")
     def test_missing_submission_id_returns_empty(self, mock_get: MagicMock) -> None:
         mock_get.return_value = {"id": "d-1"}
         assert _client().resolve_submission_id("d-1") == ""
 
-    @patch("mdc_disabler.client.get_dataset_details")
+    @patch("mdc_disabler.client._get_owned_dataset_details")
     def test_exception_returns_empty(self, mock_get: MagicMock) -> None:
         mock_get.side_effect = RuntimeError("boom")
         assert _client().resolve_submission_id("d-1") == ""
+
+
+class TestOwnedDatasetDetails:
+    """The GET must carry the API key: submissionId is only returned to the owner."""
+
+    @patch("mdc_disabler.client._get_api_url", return_value="http://t/api")
+    @patch("mdc_disabler.client._send_api_request")
+    def test_sends_authenticated_get(self, mock_send: MagicMock, _url: MagicMock) -> None:
+        mock_send.return_value.json.return_value = {"id": "d-1", "submissionId": "s-1"}
+        assert _get_owned_dataset_details("d-1") == {"id": "d-1", "submissionId": "s-1"}
+        mock_send.assert_called_once_with("GET", "http://t/api/datasets/d-1")
+
+    def test_auth_header_is_added_by_sdk_default(self) -> None:
+        # Guard: _send_api_request must still default to sending the API key.
+        import inspect
+
+        from datacollective.api_utils import _send_api_request
+
+        param = inspect.signature(_send_api_request).parameters["include_auth_headers"]
+        assert param.default is True
+
+    def test_empty_id_rejected(self) -> None:
+        with pytest.raises(ValueError):
+            _get_owned_dataset_details("  ")
 
 
 class TestSetPrivate:

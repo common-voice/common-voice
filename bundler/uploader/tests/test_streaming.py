@@ -74,6 +74,19 @@ class TestLoadOrResume:
         mock_init.assert_called_once()
         mock_save.assert_called_once()
 
+    @pytest.mark.parametrize("upload_id", [None, "", "  "])
+    @patch("mdc_uploader.streaming._initiate_upload_raw")
+    @patch("mdc_uploader.streaming._save_upload_state")
+    def test_missing_upload_id_fails_clearly(
+        self, mock_save, mock_init, upload_id, tmp_path,
+    ) -> None:
+        """UploadState rejects an empty uploadId: fail before building it."""
+        mock_init.return_value = {"fileUploadId": "fup-new", "uploadId": upload_id}
+
+        with pytest.raises(RuntimeError, match="did not return uploadId"):
+            _load_or_resume(tmp_path / "state.json", "sub-1", "test.tar.gz", 1000, 256)
+        mock_save.assert_not_called()
+
     @patch("mdc_uploader.streaming._initiate_upload_raw")
     @patch("mdc_uploader.streaming._save_upload_state")
     def test_mismatched_state_restarts(self, mock_save, mock_init, tmp_path) -> None:
@@ -176,9 +189,12 @@ class TestStreamUploadFromGcs:
 
         assert state.fileUploadId == "fup-1"
         assert state.checksum == hashlib.sha256(data).hexdigest()
-        mock_presigned.assert_called_once()
+        # SDK >= 0.5.7 routes parts and completion by submission (and sample/archive).
+        mock_presigned.assert_called_once_with("fup-1", 1, "sub-1", False)
         mock_put.assert_called_once()
-        mock_complete.assert_called_once()
+        mock_complete.assert_called_once_with(
+            "fup-1", "uid-1", state.parts, state.checksum, "sub-1", False,
+        )
 
     @patch("mdc_uploader.streaming._ensure_part_size_is_valid")
     @patch("mdc_uploader.streaming._complete_upload")
@@ -263,6 +279,9 @@ class TestStreamUploadFromGcs:
 
         # Part 1 skipped, only part 2 uploaded
         assert mock_presigned.call_count == 1
+        # A state file written before SDK 0.8 (no isSample) resumes as an archive upload
+        assert state.isSample is False
+        mock_presigned.assert_called_once_with("fup-r", 2, "sub-1", False)
         assert mock_put.call_count == 1
         # But hash covers all data
         assert state.checksum == hashlib.sha256(data).hexdigest()

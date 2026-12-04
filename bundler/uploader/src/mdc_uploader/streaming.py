@@ -164,7 +164,9 @@ def stream_upload_from_gcs(
         if part_number in parts_done:
             continue
 
-        presigned = _get_presigned_part_url(state.fileUploadId, part_number)
+        presigned = _get_presigned_part_url(
+            state.fileUploadId, part_number, state.submissionId, state.isSample
+        )
         response = _upload_part_with_retry(presigned.url, chunk)
         etag = _extract_etag(response)
         parts_done[part_number] = etag
@@ -200,9 +202,11 @@ def stream_upload_from_gcs(
 
     _complete_upload(
         state.fileUploadId,
-        state.uploadId or None,  # "" -> None so it's excluded from payload
+        state.uploadId,
         state.parts,
         state.checksum,
+        state.submissionId,
+        state.isSample,
     )
 
     elapsed = time.monotonic() - t0
@@ -252,16 +256,16 @@ def _load_or_resume(
     )
     data = _initiate_upload_raw(submission_id, filename, file_size)
     file_upload_id = str(data.get("fileUploadId", ""))
-    # uploadId may be absent from the API response. UploadState requires str
-    # (Pydantic rejects None), so store "" when absent. _complete_upload
-    # accepts str | None -- convert "" -> None at call time so it's excluded
-    # from the completion payload.
     upload_id_raw = data.get("uploadId")
-    upload_id = upload_id_raw if isinstance(upload_id_raw, str) else ""
+    upload_id = upload_id_raw.strip() if isinstance(upload_id_raw, str) else ""
     server_part_size = int(data.get("partSize", 0)) or part_size
 
     if not file_upload_id:
         raise RuntimeError("Upload initiation did not return fileUploadId")
+    # UploadState rejects an empty uploadId (NonEmptyStrModel), as the SDK's own
+    # _initiate_upload does: fail with a clear message instead of a ValidationError.
+    if not upload_id:
+        raise RuntimeError("Upload initiation did not return uploadId")
 
     state = UploadState(
         submissionId=submission_id,

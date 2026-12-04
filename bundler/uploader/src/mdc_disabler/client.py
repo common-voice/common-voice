@@ -10,9 +10,9 @@ from typing import Any, TypeVar
 from datacollective import (
     DatasetSubmission,
     Visibility,
-    get_dataset_details,
     update_submission,
 )
+from datacollective.api_utils import _get_api_url, _send_api_request
 
 from mdc_uploader.constants import MAX_RETRY_AFTER_SECONDS
 from mdc_uploader.log import logger
@@ -24,6 +24,19 @@ from mdc_uploader.mdc import (
 )
 
 T = TypeVar("T")
+
+
+def _get_owned_dataset_details(dataset_id: str) -> dict[str, Any]:
+    """GET /datasets/{id} *with* the API key and return the JSON body.
+
+    The API includes ``submissionId`` only for the caller's own datasets.  The
+    SDK's ``get_dataset_details()`` sends this request anonymously since 0.8.1
+    (0.5.2 sent the key), so it can no longer resolve the submission id.
+    """
+    if not dataset_id.strip():
+        raise ValueError("dataset_id must be a non-empty string")
+    resp = _send_api_request("GET", f"{_get_api_url()}/datasets/{dataset_id}")
+    return dict(resp.json())
 
 
 def _classify(exc: Exception) -> Exception:
@@ -104,9 +117,9 @@ class DisableClient:
                 raise
 
     def resolve_submission_id(self, dataset_id: str) -> str:
-        """dataset id -> submissionId via get_dataset_details. "" on failure (logged)."""
+        """dataset id -> submissionId via an authenticated dataset GET. "" on failure (logged)."""
         try:
-            details = self._call(get_dataset_details, dataset_id, what="resolve")
+            details = self._call(_get_owned_dataset_details, dataset_id, what="resolve")
         except Exception as exc:  # pylint: disable=broad-exception-caught
             status_code, _ = _extract_response_detail(exc)
             detail = f" (HTTP {status_code})" if status_code is not None else ""

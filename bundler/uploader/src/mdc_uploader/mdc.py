@@ -38,8 +38,13 @@ from mdc_uploader.models import ReleaseSpec
 from mdc_uploader.streaming import stream_upload_from_gcs
 
 # 256 MB multipart parts. Passed explicitly to upload_dataset_file because its part_size
-# default is import-bound (0.5.2), so the patch below only reaches the streaming path.
+# default is bound at SDK import time, so the patch below only reaches the streaming path.
 UPLOAD_PART_SIZE = 256 * 1024 * 1024
+
+# Parts uploaded concurrently by upload_dataset_file. The SDK (>= 0.8) defaults to 4, which
+# holds ~(workers + 1) parts in memory: ~1.25 GB at 256 MB parts. 1 keeps the sequential
+# upload (~256 MB) we have always run with; the GCS streaming path is sequential anyway.
+UPLOAD_MAX_WORKERS = 1
 
 # Fallback when MDC omits partSize. Patch the module attribute, not a from-import copy.
 _dc_upload_utils.DEFAULT_PART_SIZE = UPLOAD_PART_SIZE
@@ -226,6 +231,7 @@ class MDCClient:
                 "file_path": file_path,
                 "submission_id": submission_id,
                 "part_size": UPLOAD_PART_SIZE,
+                "max_workers": UPLOAD_MAX_WORKERS,
                 "enable_logging": self.verbose,
                 "show_progress": self.verbose,
             }
@@ -344,6 +350,7 @@ class MDCClient:
                 submission_id=submission_id,
                 state_path=resume_state_path,
                 part_size=UPLOAD_PART_SIZE,  # ignored by SDK when resuming (keeps state.partSize)
+                max_workers=UPLOAD_MAX_WORKERS,
                 enable_logging=self.verbose,
                 show_progress=self.verbose,
             )
@@ -446,6 +453,7 @@ class MDCClient:
                 file_path=file_path,
                 submission_id=submission_id,
                 part_size=UPLOAD_PART_SIZE,
+                max_workers=UPLOAD_MAX_WORKERS,
                 enable_logging=self.verbose,
                 show_progress=self.verbose,
             )
@@ -480,7 +488,7 @@ def _log_step_error(
     submission: DatasetSubmission,
 ) -> None:
     """Log detailed error info for a failed submission step."""
-    payload = submission.model_dump(exclude_none=True)  # type: ignore[attr-defined]
+    payload = submission.model_dump(exclude_none=True)
     # "other" is the full datasheet text -- replace with length summary
     if "other" in payload:
         payload["other"] = f"<datasheet {len(payload['other'])} chars>"
