@@ -53,6 +53,10 @@ from mdc_uploader.errors import PartUploadError, call_mdc
 from mdc_uploader.log import logger
 from mdc_uploader.progress import format_size
 
+# gc.collect() returns at once, collecting nothing, while another thread is
+# collecting: part workers take turns, so each one's collection really runs.
+_COLLECT_LOCK = threading.Lock()
+
 
 def _initiate_upload_raw(
     submission_id: str,
@@ -312,7 +316,8 @@ def _upload_one_part(
         # cycle that outlives the call even when a later attempt succeeds.
         # Only the cycle collector frees it; run it only when needed.
         if sys.getrefcount(buffer) > sole_owner:
-            gc.collect()
+            with _COLLECT_LOCK:
+                gc.collect()
             if sys.getrefcount(buffer) > sole_owner:
                 logger.warning(
                     "STREAM",

@@ -15,6 +15,7 @@ import pytest
 from requests import Response
 from requests.exceptions import HTTPError
 
+from mdc_uploader import streaming
 from mdc_uploader.errors import PartUploadError, RateLimitError, _extract_response_detail
 from mdc_uploader.streaming import (
     _initiate_upload_raw,
@@ -673,6 +674,22 @@ class TestParallelParts:
         assert slots.breaches == []
         assert slots.held == 0
         assert len(state.parts) == 11
+
+    def test_workers_collect_one_at_a_time(self, env) -> None:
+        """gc.collect() does nothing while another thread collects, so a worker's
+        collection runs only under the shared lock: one worker at a time."""
+        slots = self._bound_slots(env, 4, put=_put_succeeding_after_retry_like_the_sdk)
+        held: list[bool] = []
+
+        def collect() -> int:
+            held.append(streaming._COLLECT_LOCK.locked())
+            return gc_collect()
+
+        gc_collect = gc.collect
+        with patch.object(gc, "collect", new=collect):
+            self._run(env, max_workers=3, part_slots=slots)
+
+        assert held and all(held)
 
     def test_collects_only_when_something_else_holds_the_buffer(self, env) -> None:
         """A clean PUT drops its payload by itself: no collection, which would pause
