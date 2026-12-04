@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68.0", "wheel"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,7 @@ name = "mdc-uploader"
 version = "0.1.0"
 description = "Upload Common Voice release tarballs to Mozilla Data Collective"
 readme = "README.md"
-license = { text = "MPL-2.0" }
+license = "MPL-2.0"
 requires-python = ">=3.13"
 dependencies = [
     "datacollective==0.8.1",
