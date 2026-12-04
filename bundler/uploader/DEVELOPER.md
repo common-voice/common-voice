@@ -70,7 +70,8 @@ Dev and prod use separate MDC accounts. Set the key matching your `-ut` target.
 | `models.py`    | Data models: `Modality`, `UploadResult`, release/job types                                    |
 | `naming.py`    | Release name parsing, tarball/datasheet path construction                                     |
 | `language.py`  | `LanguageRegistry` class -- fetches locale names from CV API + hardcoded extras               |
-| `mdc.py`       | `MDCClient` -- step-by-step SDK calls, resume, recovery, 429 retry                            |
+| `errors.py`    | Error types, `classify_error`, `is_permanent_error`, `call_mdc` (the one MDC call retry policy) |
+| `mdc.py`       | `MDCClient` -- step-by-step SDK calls (each under `call_mdc`), resume, recovery                 |
 | `streaming.py` | GCS-to-MDC direct streaming: range reads -> presigned URL PUTs, resume via state file         |
 | `pipeline.py`  | Per-locale orchestration, streaming/non-streaming routing, concurrency                        |
 | `state.py`     | `BatchState` JSON persistence (thread-safe), orphaned extraction, log-to-storage upload       |
@@ -80,7 +81,7 @@ Dev and prod use separate MDC accounts. Set the key matching your `-ut` target.
 
 ### `mdc_disabler` package (`mdc-disable`)
 
-Companion tool that sets prior dataset versions to private. Reuses the uploader's `log`, `gcs`, `config.resolve_base_dir`, `mdc` (error classes + 429 helpers), and `constants` (`MDC_API_URLS`, `MAX_RETRY_AFTER_SECONDS`). The dependency is one-way: `mdc_disabler` → `mdc_uploader`.
+Companion tool that sets prior dataset versions to private. Reuses the uploader's `log`, `gcs`, `config.resolve_base_dir`, `errors` (`call_mdc` and the error classes), and `constants` (`MDC_API_URLS`, `MAX_RETRY_AFTER_SECONDS`). The dependency is one-way: `mdc_disabler` → `mdc_uploader`.
 
 | Module         | Purpose                                                                                       |
 | -------------- | --------------------------------------------------------------------------------------------- |
@@ -88,7 +89,7 @@ Companion tool that sets prior dataset versions to private. Reuses the uploader'
 | `config.py`    | `DisablerConfig` dataclass, env var + CLI arg resolution                                      |
 | `constants.py` | Org-page host + org id per target (`MDC_SITE_URLS`, `MDC_ORG_IDS`)                            |
 | `org_page.py`  | Org-page scrape + cached GCS snapshot (`OrgDataset`, load/fetch, 48h staleness)               |
-| `client.py`    | `DisableClient` -- resolve dataset id -> submission id, PATCH visibility=private, 429 backoff |
+| `client.py`    | `DisableClient` -- resolve dataset id -> submission id, PATCH visibility=private, via `call_mdc` |
 | `core.py`      | Target selection (modality + exact version), resumable serial disable loop, JSON resume state |
 
 ---
@@ -392,23 +393,19 @@ ls -t .state/mdc-upload-*.log | tail -n +3 | xargs rm -f
 
 ## Error Handling
 
-### 429 Rate Limiting
+### One Retry Policy per MDC Call (`errors.call_mdc`)
 
-The `MDCClient` in `mdc.py` handles 429 responses:
+Every MDC API call goes through `call_mdc`: draft creation, the file upload (SDK `upload_dataset_file`, new or resumed, and new versions), the streaming path's upload initiation, part URL requests and completion, metadata update, submit, and both `mdc-disable` calls. At most `MDC_CALL_ATTEMPTS` (3) tries per call; `mdc-disable` passes its own (5).
 
-1. Parses the `Retry-After` header from the error message
-2. Waits the specified duration before retrying
-3. If `Retry-After` exceeds 1 hour (3600s), marks the locale as failed
-4. Maximum 3 attempts per API call
-5. On final failure, continues to the next locale (batch never aborts)
+- **429:** the server did nothing, so it is waited out on every call: `Retry-After` (header, else the message, else 60s), unless it exceeds `MAX_RETRY_AFTER_SECONDS` (1h). In streaming, a part's URL request is waited out by that part's worker, so one rate-limited part does not fail the locale.
+- **Transient (5xx, dropped connection, timeout):** the server may have acted, so retried (10s, 30s backoff) only where repeating the call is safe, `idempotent=True`: GETs, the metadata PATCH, and the SDK upload (a second call resumes from its state file). Never for draft creation, upload initiation, completion or submit: a repeat could create a second draft or upload.
+- **Anything else, or the last attempt:** the original error is raised, with its response, and the step's own handling applies (an orphaned draft after step 1).
 
-### Transient Errors (5xx, timeouts)
-
-Retried with exponential backoff: 10s, 30s, 90s. Maximum 3 attempts.
+The batch loop (`run_batch`, 3 tries) runs above this and tries the whole locale again, without a wait, only when `UploadResult.retryable`.
 
 ### Errors a Retry Cannot Help (401, 403, 404, 410)
 
-Never retried, at any level. Since SDK 0.8 these statuses come with no response object, as `AuthenticationError` (401), the builtin `PermissionError` (403), the builtin `FileNotFoundError` (404) and its subclass `ResourceRemovedError` (410); their message holds the request URL, whose ids can contain `500`–`504`, so they are told apart by type, never by text. `is_permanent_error()` in `mdc.py` is the one definition; the builtins also cover local file errors (EACCES, ENOENT), which no retry fixes either, and GCS's own `NotFound` / `Forbidden` count the same way. A missing tarball is one of these: `_resolve_file_and_datasheet` raises `FileNotFoundError` for a local tarball or GCS object that is not there and lets a failed download's own error through (a dropped connection is retried), so `process_locale` classifies every failure in one place. A GCS tarball's temp copy belongs to `process_locale` (`_Download`) from the moment it is complete, so its `finally` removes it whatever fails next; the resolver removes a partial download itself. `classify_error()` is the one per-call classification, used by `_wrap_exception` (which also logs) and the disabler's retry loop; the batch loop tries a locale again only when `UploadResult.retryable` (not after an orphaned draft or a permanent error). A revoked key or a deleted submission fails each locale once.
+Never retried, at any level. Since SDK 0.8 these statuses come with no response object, as `AuthenticationError` (401), the builtin `PermissionError` (403), the builtin `FileNotFoundError` (404) and its subclass `ResourceRemovedError` (410); their message holds the request URL, whose ids can contain `500`–`504`, so they are told apart by type, never by text. `is_permanent_error()` in `errors.py` is the one definition; the builtins also cover local file errors (EACCES, ENOENT), which no retry fixes either, and GCS's own `NotFound` / `Forbidden` count the same way. A missing tarball is one of these: `_resolve_file_and_datasheet` raises `FileNotFoundError` for a local tarball or GCS object that is not there and lets a failed download's own error through (a dropped connection is retried), so `process_locale` classifies every failure in one place. A GCS tarball's temp copy belongs to `process_locale` (`_Download`) from the moment it is complete, so its `finally` removes it whatever fails next; the resolver removes a partial download itself. `classify_error()` is the one per-call classification, used by `call_mdc`; the batch loop tries a locale again only when `UploadResult.retryable` (not after an orphaned draft or a permanent error). A revoked key or a deleted submission fails each locale once.
 
 ### Orphaned Drafts
 
@@ -483,7 +480,7 @@ python -m pytest tests/ -v
 python -m pytest tests/test_naming.py -v
 
 # Single test
-python -m pytest tests/test_mdc.py::TestWrapException::test_429_detected -v
+python -m pytest tests/test_errors.py::TestClassifyError::test_429_detected -v
 ```
 
 ### Linting and Formatting
@@ -524,7 +521,6 @@ Runtime:
 - `datacollective==0.8.1` -- MDC Python SDK, pinned exactly: we call its private upload
   functions, so every bump needs `tests/test_sdk_contract.py` and the stubs in `typings/`
 - `click>=8.1` -- CLI framework
-- `tenacity>=8.2` -- retry with backoff
 - `httpx>=0.27,<1.0` -- HTTP client for language API
 - `tqdm>=4.66` -- progress bars
 

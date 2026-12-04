@@ -24,7 +24,7 @@ For architecture and development details see [DEVELOPER.md](DEVELOPER.md).
 - Can upload several parts of one large locale in parallel via `--part-workers` (default: 4 for tarballs of 10 GB or more, streaming mode only)
 - Can auto-retry failed locales up to 3 times before marking them as failed (not when a retry cannot help: the API key or its access is refused, the tarball, dataset or submission is missing, or a draft was left behind)
 - Can read files from local directories or GCS buckets (`gs://` URIs)
-- Can handle 429 rate limiting with Retry-After awareness and automatic retries
+- Can wait out 429 rate limiting (Retry-After) on every MDC call, including each part's upload URL
 - Can recover orphaned drafts on retry -- if upload succeeded but metadata update failed, `--retry-failed` skips re-upload and resumes from step 3
 - Can log full HTTP request payloads and response bodies on error for debugging
 - Can write all output to a log file via `--log-file` (always captures DEBUG level)
@@ -148,11 +148,11 @@ When `--locales` is omitted, the tool checks all known locales (from the Common 
 
 ### 429 Rate Limiting
 
-When MDC returns a 429 response, the tool:
+Every MDC API call (draft, upload, each part's upload URL, metadata, submit) handles a 429 itself:
 
-1. Reads the `Retry-After` header and waits the specified duration
-2. Retries the same locale up to 3 times
-3. If all retries fail, marks the locale as **failed** and continues to the next
+1. Reads `Retry-After` and waits that long (up to 1 hour), then repeats the same call, up to 3 tries
+2. A dropped connection or 5xx is repeated the same way only for calls that are safe to repeat (URL requests, the metadata update, the file upload, which resumes); never for draft creation or submit
+3. If a call still fails, the locale fails as usual (an orphaned draft after step 1, recoverable with `--retry-failed` or `--resume`) and the batch continues
 4. The batch never aborts -- all failures are collected and shown in the summary
 
 ### GCS Streaming Mode

@@ -82,7 +82,7 @@ class UploadResult:
     duration_seconds: float = 0.0
     error: str | None = None
     orphaned_draft: bool = False
-    # Retrying cannot help (mdc.is_permanent_error): a refused key or access, a missing
+    # Retrying cannot help (errors.is_permanent_error): a refused key or access, a missing
     # resource, a local file error.
     permanent_error: bool = False
     attempts: int = 0

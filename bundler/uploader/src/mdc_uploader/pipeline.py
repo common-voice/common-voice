@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from mdc_uploader import language
 from mdc_uploader.config import UploaderConfig
 from mdc_uploader.constants import UPLOAD_PART_SIZE
+from mdc_uploader.errors import is_permanent_error
 from mdc_uploader.gcs import (
     gcs_list_tarballs,
     gcs_read_text,
@@ -20,11 +21,7 @@ from mdc_uploader.gcs import (
     parse_gcs_uri,
 )
 from mdc_uploader.log import logger
-from mdc_uploader.mdc import (
-    MDCClient,
-    OrphanedDraftError,
-    is_permanent_error,
-)
+from mdc_uploader.mdc import MDCClient, OrphanedDraftError
 from mdc_uploader.models import (
     LocaleUploadJob,
     ReleaseSpec,

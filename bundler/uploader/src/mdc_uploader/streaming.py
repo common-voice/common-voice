@@ -49,41 +49,9 @@ from datacollective.upload_utils import (
 from google.cloud import storage as gcs_storage  # type: ignore[import-untyped]
 
 from mdc_uploader.constants import UPLOAD_PART_SIZE
+from mdc_uploader.errors import PartUploadError, call_mdc
 from mdc_uploader.log import logger
 from mdc_uploader.progress import format_size
-
-
-class PartUploadError(RuntimeError):
-    """A part's PUT failed.
-
-    Keeps the error's text and the storage response's status and body as plain
-    values, never the error itself: that holds the part's buffer (in its request,
-    its frames, and reference cycles among them).
-    """
-
-    def __init__(
-        self,
-        part_number: int,
-        message: str,
-        status_code: int | None = None,
-        response_body: str | None = None,
-    ) -> None:
-        super().__init__(f"Part {part_number} upload failed: {message}")
-        self.part_number = part_number
-        self.status_code = status_code
-        self.response_body = response_body
-
-    @classmethod
-    def from_error(cls, part_number: int, exc: Exception) -> PartUploadError:
-        response = getattr(exc, "response", None)
-        status = getattr(response, "status_code", None)
-        body = getattr(response, "text", None)
-        return cls(
-            part_number,
-            f"{type(exc).__name__}: {exc}",
-            status if isinstance(status, int) else None,
-            body if isinstance(body, str) and body else None,
-        )
 
 
 def _initiate_upload_raw(
@@ -283,13 +251,16 @@ def stream_upload_from_gcs(
     state.parts = _parts_list(parts_done)
     _save_upload_state(state_file, state)
 
-    _complete_upload(
+    call_mdc(
+        _complete_upload,
         state.fileUploadId,
         state.uploadId,
         state.parts,
         state.checksum,
         state.submissionId,
         state.isSample,
+        what="Upload completion",
+        idempotent=False,
     )
 
     elapsed = time.monotonic() - t0
@@ -316,11 +287,14 @@ def _upload_one_part(
     left empty) and returns or raises only once nothing else holds it, so the
     done-callback that frees the part's slot runs after the buffer is gone.
     A failed PUT is raised as PartUploadError. The presigned URL is requested
-    right before the PUT: the URLs are short-lived.
+    right before the PUT (the URLs are short-lived), under call_mdc: a 429 there
+    is waited out by this worker, which keeps its part's slot meanwhile.
     """
     try:
-        presigned = _get_presigned_part_url(
-            state.fileUploadId, part_number, state.submissionId, state.isSample
+        presigned = call_mdc(
+            _get_presigned_part_url,
+            state.fileUploadId, part_number, state.submissionId, state.isSample,
+            what=f"Part {part_number} URL", idempotent=True,
         )
         buffer = parcel.pop()
     finally:
@@ -422,7 +396,10 @@ def _load_or_resume(
         filename,
         format_size(file_size),
     )
-    data = _initiate_upload_raw(submission_id, filename, file_size)
+    data = call_mdc(
+        _initiate_upload_raw, submission_id, filename, file_size,
+        what="Upload initiation", idempotent=False,
+    )
     file_upload_id = str(data.get("fileUploadId", ""))
     upload_id_raw = data.get("uploadId")
     upload_id = upload_id_raw.strip() if isinstance(upload_id_raw, str) else ""

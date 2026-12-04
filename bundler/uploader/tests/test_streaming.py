@@ -9,15 +9,14 @@ import json
 import threading
 import time
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 import pytest
 from requests import Response
 from requests.exceptions import HTTPError
 
-from mdc_uploader.mdc import _extract_response_detail
+from mdc_uploader.errors import PartUploadError, RateLimitError, _extract_response_detail
 from mdc_uploader.streaming import (
-    PartUploadError,
     _initiate_upload_raw,
     _load_or_resume,
     stream_upload_from_gcs,
@@ -505,7 +504,7 @@ class TestParallelParts:
             etag.side_effect = lambda response: response.etag
             yield {
                 "data": data, "blob": blob, "live": live, "fail_part": fail_part,
-                "put_urls": put_urls, "stack": stack,
+                "put_urls": put_urls, "stack": stack, "presigned": presigned,
                 "complete": complete, "state_path": str(tmp_path / "state.json"),
             }
 
@@ -527,6 +526,27 @@ class TestParallelParts:
         env["complete"].assert_called_once_with(
             "fup-p", "uid-p", state.parts, state.checksum, "sub-p", False,
         )
+
+    def test_rate_limited_part_url_is_waited_out(self, env) -> None:
+        """A 429 on a part's URL request (one MDC call per part) waits Retry-After in that
+        part's worker, then the part and the upload complete: no orphaned draft."""
+        limited = {"left": 1}
+
+        def url(fid, n, sid, sample):
+            if n == 4 and limited["left"]:
+                limited["left"] -= 1
+                raise RateLimitError(5)
+            return MagicMock(url=f"http://p/{n}")
+
+        env["presigned"].side_effect = url
+        sleep = env["stack"].enter_context(patch("mdc_uploader.errors.time.sleep"))
+
+        state = self._run(env, max_workers=4)
+
+        # time.sleep is one function: the fake PUTs' short waits are on it too.
+        assert [c for c in sleep.call_args_list if c != call(0.03)] == [call(5.0)]
+        assert [p.partNumber for p in state.parts] == list(range(1, 12))
+        env["complete"].assert_called_once()
 
     def test_one_worker_never_overlaps_uploads(self, env) -> None:
         self._run(env, max_workers=1)

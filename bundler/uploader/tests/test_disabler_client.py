@@ -8,7 +8,7 @@ import pytest
 from datacollective import AuthenticationError
 
 from mdc_disabler.client import DisableClient, _get_owned_dataset_details
-from mdc_uploader.mdc import RateLimitError
+from mdc_uploader.errors import RateLimitError
 
 
 def _client() -> DisableClient:
@@ -78,7 +78,7 @@ class TestSetPrivate:
 
 
 class TestRetry:
-    @patch("mdc_disabler.client.time.sleep")
+    @patch("mdc_uploader.errors.time.sleep")
     @patch("mdc_disabler.client.update_submission", autospec=True)
     def test_auth_error_not_retried(self, mock_update: MagicMock, mock_sleep: MagicMock) -> None:
         # Message contains "timeout": keyword matching alone would retry a revoked key.
@@ -87,7 +87,7 @@ class TestRetry:
         assert mock_update.call_count == 1
         mock_sleep.assert_not_called()
 
-    @patch("mdc_disabler.client.time.sleep")
+    @patch("mdc_uploader.errors.time.sleep")
     @patch("mdc_disabler.client.update_submission", autospec=True)
     def test_missing_submission_not_retried(
         self, mock_update: MagicMock, mock_sleep: MagicMock
@@ -100,7 +100,7 @@ class TestRetry:
         assert mock_update.call_count == 1
         mock_sleep.assert_not_called()
 
-    @patch("mdc_disabler.client.time.sleep")
+    @patch("mdc_uploader.errors.time.sleep")
     @patch("mdc_disabler.client.update_submission", autospec=True)
     def test_waits_then_succeeds_on_429(
         self, mock_update: MagicMock, mock_sleep: MagicMock
@@ -110,7 +110,7 @@ class TestRetry:
         mock_sleep.assert_called_once_with(5)
         assert mock_update.call_count == 2
 
-    @patch("mdc_disabler.client.time.sleep")
+    @patch("mdc_uploader.errors.time.sleep")
     @patch("mdc_disabler.client.update_submission", autospec=True)
     def test_gives_up_after_max_attempts(
         self, mock_update: MagicMock, mock_sleep: MagicMock
@@ -120,7 +120,7 @@ class TestRetry:
         # max_attempts=3 -> 2 sleeps between 3 tries
         assert mock_sleep.call_count == 2
 
-    @patch("mdc_disabler.client.time.sleep")
+    @patch("mdc_uploader.errors.time.sleep")
     @patch("mdc_disabler.client.update_submission", autospec=True)
     def test_gives_up_when_retry_after_exceeds_cap(
         self, mock_update: MagicMock, mock_sleep: MagicMock
