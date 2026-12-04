@@ -505,19 +505,20 @@ Ruff is the primary linter and formatter (replaces black, isort, flake8). Pylint
 
 Runtime:
 
-- `datacollective>=0.4.5,<1.0` -- MDC Python SDK (150 GB upload limit)
+- `datacollective==0.8.1` -- MDC Python SDK, pinned exactly: we call its private upload
+  functions, so every bump needs `tests/test_sdk_contract.py` and the stubs in `typings/`
 - `click>=8.1` -- CLI framework
 - `tenacity>=8.2` -- retry with backoff
-- `httpx>=0.27` -- HTTP client for language API
+- `httpx>=0.27,<1.0` -- HTTP client for language API
 - `tqdm>=4.66` -- progress bars
 
 GCS support:
 
-- `google-cloud-storage>=2.14` -- used for `gs://` URI mode (see Data Flow above)
+- `google-cloud-storage>=3.17,<4.0` -- used for `gs://` URI mode (see Data Flow above)
 
 Dev:
 
-- `pytest>=8.0`, `pytest-mock>=3.12`
+- `pytest>=9.0,<10.0`, `pytest-mock>=3.12`
 - `ruff>=0.4` -- linting + formatting
 - `mypy>=1.10` -- type checking
 - `types-tqdm>=4.66` -- tqdm type stubs
