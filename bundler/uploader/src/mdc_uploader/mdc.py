@@ -18,6 +18,7 @@ from datacollective import (
 )
 
 from mdc_uploader.constants import (
+    ADDITIONAL_CONDITIONS,
     DESCRIPTIONS,
     FORBIDDEN_USAGE,
     INTENDED_USAGE,
@@ -93,6 +94,7 @@ class MDCClient:
             locale=locale,
             format="MP3",
             forbiddenUsage=FORBIDDEN_USAGE,
+            additionalConditions=ADDITIONAL_CONDITIONS,
             intendedUsage=INTENDED_USAGE,
             restrictions=RESTRICTIONS,
             other=datasheet_text or "No datasheet available for this release.",

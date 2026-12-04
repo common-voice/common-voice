@@ -29,7 +29,13 @@ INTENDED_USAGE = (
     "heritage revitalisation."
 )
 
-RESTRICTIONS = "None provided."
+ADDITIONAL_CONDITIONS = (
+    "Common Voice datasets are updated quarterly. "
+    "Each new release removes data from contributors who have asked to be deleted. "
+    "By downloading, you agree to replace older versions with the latest release "
+    "once it is published."
+)
+RESTRICTIONS = "Do not use this dataset to clone or imitate any speaker's voice."
 
 # Description templates per modality
 DESCRIPTIONS: dict[str, DescriptionTemplate] = {
