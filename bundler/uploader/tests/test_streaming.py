@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
+import time
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -313,3 +316,169 @@ class TestStreamUploadFromGcs:
                 state_path=str(tmp_path / "state.json"),
                 part_size=300,  # < MINIMUM_PART_SIZE (5 MB)
             )
+
+
+class _CountingSlots(threading.BoundedSemaphore):
+    """BoundedSemaphore that records how many slots are held (parts in memory).
+
+    A blocking acquire gives up after 5 s, so a slot leak fails the test
+    instead of hanging it.
+    """
+
+    def __init__(self, value: int) -> None:
+        super().__init__(value)
+        self._lock = threading.Lock()
+        self.held = 0
+        self.peak = 0
+
+    def acquire(self, blocking: bool = True, timeout: float | None = None) -> bool:
+        if blocking and timeout is None:
+            timeout = 5.0
+        ok = super().acquire(blocking, timeout)
+        if blocking and not ok:
+            raise AssertionError("part slot not released (leak or deadlock)")
+        if ok:
+            with self._lock:
+                self.held += 1
+                self.peak = max(self.peak, self.held)
+        return ok
+
+    def release(self, n: int = 1) -> None:
+        with self._lock:
+            self.held -= n
+        super().release(n)
+
+
+class TestParallelParts:
+    """max_workers > 1: parts upload concurrently, read and hashed in order."""
+
+    PART = 100
+
+    @pytest.fixture
+    def env(self, tmp_path):
+        """Patch the SDK edges; uploads sleep briefly so concurrency is observable."""
+        data = bytes(range(256)) * 4  # 1024 bytes -> 11 parts of 100
+        blob = MagicMock()
+        blob.size = len(data)
+        lock = threading.Lock()
+        # live: uploads running now; held: parts read and not yet uploaded (memory)
+        live = {"now": 0, "peak": 0, "held": 0, "held_peak": 0}
+        fail_part: dict[str, int | None] = {"n": None}
+
+        def download(start, end):
+            with lock:
+                live["held"] += 1
+                live["held_peak"] = max(live["held_peak"], live["held"])
+            return data[start:end + 1]
+
+        blob.download_as_bytes = MagicMock(side_effect=download)
+
+        def put(url, chunk, max_retries=3, session=None):
+            part = int(url.rsplit("/", 1)[1])
+            with lock:
+                live["now"] += 1
+                live["peak"] = max(live["peak"], live["now"])
+            try:
+                if part == fail_part["n"]:  # fails fast, while earlier parts still run
+                    raise RuntimeError(f"PUT failed for part {part}")
+                time.sleep(0.03)
+                return MagicMock(etag=f"etag-{part}")
+            finally:
+                with lock:
+                    live["now"] -= 1
+                    live["held"] -= 1
+
+        with (
+            patch("mdc_uploader.streaming.gcs_storage") as gcs,
+            patch("mdc_uploader.streaming._ensure_part_size_is_valid", autospec=True),
+            patch("mdc_uploader.streaming._initiate_upload_raw") as init,
+            patch("mdc_uploader.streaming._get_presigned_part_url", autospec=True) as presigned,
+            patch("mdc_uploader.streaming._upload_part_with_retry", autospec=True) as put_mock,
+            patch("mdc_uploader.streaming._extract_etag", autospec=True) as etag,
+            patch("mdc_uploader.streaming._complete_upload", autospec=True) as complete,
+        ):
+            gcs.Client.return_value.bucket.return_value.blob.return_value = blob
+            init.return_value = {"fileUploadId": "fup-p", "uploadId": "uid-p",
+                                 "partSize": self.PART}
+            presigned.side_effect = lambda fid, n, sid, sample: MagicMock(url=f"http://p/{n}")
+            put_mock.side_effect = put
+            etag.side_effect = lambda response: response.etag
+            yield {
+                "data": data, "live": live, "fail_part": fail_part, "put": put_mock,
+                "complete": complete, "state_path": str(tmp_path / "state.json"),
+            }
+
+    def _run(self, env, **kwargs):
+        return stream_upload_from_gcs(
+            bucket_name="b", blob_path="r/xx.tar.gz", submission_id="sub-p",
+            state_path=env["state_path"], part_size=self.PART, **kwargs,
+        )
+
+    def test_uploads_concurrently_and_completes_in_order(self, env) -> None:
+        state = self._run(env, max_workers=4)
+
+        assert env["put"].call_count == 11
+        assert 2 <= env["live"]["peak"] <= 4
+        # Checksum covers the whole file in order, whatever order parts finished in.
+        assert state.checksum == hashlib.sha256(env["data"]).hexdigest()
+        assert [p.partNumber for p in state.parts] == list(range(1, 12))
+        assert [p.etag for p in state.parts] == [f"etag-{n}" for n in range(1, 12)]
+        env["complete"].assert_called_once_with(
+            "fup-p", "uid-p", state.parts, state.checksum, "sub-p", False,
+        )
+
+    def test_one_worker_never_overlaps_uploads(self, env) -> None:
+        self._run(env, max_workers=1)
+        assert env["live"]["peak"] == 1
+
+    @pytest.mark.parametrize("workers", [1, 3])
+    def test_reads_ahead_at_most_one_part(self, env, workers) -> None:
+        """Without a shared cap, memory per locale stays at workers + 1 parts."""
+        self._run(env, max_workers=workers)
+        assert env["live"]["held_peak"] <= workers + 1
+
+    def test_shared_slots_cap_parts_in_memory(self, env) -> None:
+        slots = _CountingSlots(2)
+        state = self._run(env, max_workers=4, part_slots=slots)
+
+        assert slots.peak <= 2  # read-ahead part included
+        assert env["live"]["peak"] <= 2
+        assert slots.held == 0  # every slot given back
+        assert len(state.parts) == 11
+
+    def test_failure_keeps_finished_parts_and_releases_slots(self, env) -> None:
+        env["fail_part"]["n"] = 3
+        slots = _CountingSlots(16)
+
+        # Part 3 fails while parts 1 and 2 are still uploading: they finish
+        # after the failure surfaces and must still reach the state file.
+        with pytest.raises(RuntimeError, match="part 3"):
+            self._run(env, max_workers=3, part_slots=slots)
+
+        env["complete"].assert_not_called()
+        # Queued parts were cancelled, yet no slot leaked (other locales share them).
+        assert slots.held == 0
+        saved = json.loads(Path(env["state_path"]).read_text())
+        done = {p["partNumber"] for p in saved["parts"]}
+        assert {1, 2} <= done
+        assert 3 not in done
+
+    def test_resume_with_workers_uploads_only_missing_parts(self, env) -> None:
+        Path(env["state_path"]).write_text(json.dumps({
+            "submissionId": "sub-p", "fileUploadId": "fup-p", "uploadId": "uid-p",
+            "fileSize": len(env["data"]), "partSize": self.PART,
+            "filename": "xx.tar.gz", "mimeType": "application/gzip",
+            "parts": [{"partNumber": n, "etag": f"etag-{n}"} for n in (1, 2, 5)],
+            "checksum": None,
+        }))
+        slots = _CountingSlots(8)
+        state = self._run(env, max_workers=4, part_slots=slots)
+
+        uploaded = sorted(int(c.args[0].rsplit("/", 1)[1]) for c in env["put"].call_args_list)
+        assert uploaded == [3, 4, 6, 7, 8, 9, 10, 11]
+        assert state.checksum == hashlib.sha256(env["data"]).hexdigest()
+        assert slots.held == 0
+
+    def test_rejects_zero_workers(self, env) -> None:
+        with pytest.raises(ValueError, match="max_workers"):
+            self._run(env, max_workers=0)

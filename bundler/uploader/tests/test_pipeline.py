@@ -1,6 +1,7 @@
 """Tests for pipeline.py with mocked MDC client."""
 
 import os
+import threading
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -76,16 +77,16 @@ class TestBuildJobs:
 
     @patch("mdc_uploader.language.all_codes")
     def test_auto_detects_locales_sorted_by_size(self, mock_all_codes, config):
-        """Auto-detected locales are sorted smallest-first."""
+        """Auto-detected locales are sorted largest-first."""
         mock_all_codes.return_value = ["ga-IE", "en", "mt"]
 
         spec = parse_release_name(config.release_name)
         jobs = build_jobs(config, spec)
 
         assert len(jobs) == 3
-        assert jobs[0].locale == "mt"
+        assert jobs[0].locale == "en"
         assert jobs[1].locale == "ga-IE"
-        assert jobs[2].locale == "en"
+        assert jobs[2].locale == "mt"
 
     def test_explicit_locales(self, config, release_dir):
         """Explicit --locales restricts to those locales only."""
@@ -618,6 +619,33 @@ class TestGcsTempCleanup:
         assert not os.path.exists(tarball), "Tarball should be cleaned"
         assert not os.path.isdir(tmp_dir), "Temp dir should be cleaned"
 
+    @patch("mdc_uploader.pipeline.language")
+    @patch("mdc_uploader.pipeline.is_gcs_uri", return_value=True)
+    def test_streaming_forwards_part_workers_and_slots(
+        self, _mock_is_gcs, mock_lang, tmp_path
+    ) -> None:
+        """process_locale hands its part settings to stream_and_upload."""
+        job, _, _ = self._make_gcs_job(tmp_path)
+        mock_lang.find.return_value = {
+            "code": "br", "english_name": "Breton", "native_name": "Brezhoneg",
+        }
+        mock_client = MagicMock()
+        mock_client.stream_and_upload.return_value = ("sub-9", True)
+        slots = threading.BoundedSemaphore(4)
+
+        with patch("mdc_uploader.pipeline._sdk_state_path",
+                   return_value=str(tmp_path / "s" / "state.json")):
+            result = process_locale(
+                job, mock_client, dry_run=False, base_dir="gs://bucket/prefix",
+                use_streaming=True, part_workers=4, part_slots=slots,
+            )
+
+        assert result.status == "success"
+        kwargs = mock_client.stream_and_upload.call_args.kwargs
+        assert kwargs["bucket_name"] == "bucket"
+        assert kwargs["max_workers"] == 4
+        assert kwargs["part_slots"] is slots
+
     @patch("mdc_uploader.pipeline.STATE_DIR")
     @patch("mdc_uploader.pipeline.language")
     @patch("mdc_uploader.pipeline.is_gcs_uri")
@@ -728,6 +756,47 @@ class TestRunBatchConcurrency:
             jobs=jobs,
             no_stream=no_stream,
         )
+
+    @patch("mdc_uploader.pipeline.save_logs_to_storage")
+    @patch("mdc_uploader.pipeline.language")
+    @patch("mdc_uploader.pipeline.process_locale")
+    @patch("mdc_uploader.pipeline.build_jobs")
+    @patch("mdc_uploader.pipeline.is_gcs_uri", return_value=True)
+    def test_part_workers_by_size_with_one_shared_cap(
+        self, _mock_gcs, mock_build, mock_process, mock_lang, _mock_save,
+        tmp_path,
+    ) -> None:
+        """Large tarballs get --part-workers, small ones 1; all share one memory cap."""
+        mock_lang.init.return_value = None
+        config = self._make_config(tmp_path, jobs=2)
+
+        from mdc_uploader.models import UploadResult
+
+        gib = 1024**3
+        spec = parse_release_name(config.release_name)
+        mock_build.return_value = [
+            LocaleUploadJob(
+                locale=loc, release_spec=spec,
+                release_type=ReleaseType.FULL,
+                tarball_path=f"/fake/{loc}.tar.gz",
+                datasheet_path=None, file_size=size,
+            )
+            for loc, size in (("big", 20 * gib), ("edge", 10 * gib), ("small", gib))
+        ]
+        mock_process.side_effect = lambda job, *a, **kw: UploadResult(
+            locale=job.locale, status="success", size_bytes=job.file_size,
+            duration_seconds=0.1, attempts=1,
+        )
+
+        assert run_batch(config) is True
+
+        calls = {c.args[0].locale: c.kwargs for c in mock_process.call_args_list}
+        assert calls["big"]["part_workers"] == 4
+        assert calls["edge"]["part_workers"] == 4  # threshold is inclusive
+        assert calls["small"]["part_workers"] == 1
+        slots = {id(kw["part_slots"]) for kw in calls.values()}
+        assert len(slots) == 1  # one cap for the whole batch
+        assert calls["big"]["part_slots"]._value == 24  # all slots back after the batch
 
     @patch("mdc_uploader.pipeline.save_logs_to_storage")
     @patch("mdc_uploader.pipeline.language")

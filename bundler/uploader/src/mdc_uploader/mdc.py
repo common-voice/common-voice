@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import threading
 from typing import Any
 
 import datacollective.upload_utils as _dc_upload_utils
@@ -45,7 +46,7 @@ UPLOAD_PART_SIZE = 256 * 1024 * 1024
 # Parts uploaded concurrently by upload_dataset_file (the SDK's own default since 0.8). It holds
 # at most (workers + 1) parts in memory: ~1.25 GB at 256 MB parts, well inside the pod's 16 Gi
 # limit. Only the file paths use it (--no-stream, resume, new version); GCS streaming
-# (streaming.py) uploads one part at a time per locale and scales with -j instead.
+# sizes its own workers per locale (--part-workers, see config.part_workers_for).
 UPLOAD_MAX_WORKERS = 4
 
 # Fallback when MDC omits partSize. Patch the module attribute, not a from-import copy.
@@ -267,6 +268,8 @@ class MDCClient:
         submission: DatasetSubmission,
         state_path: str,
         locale: str = "",
+        max_workers: int = 1,
+        part_slots: threading.Semaphore | None = None,
     ) -> tuple[str, bool]:
         """Stream upload from GCS: draft -> stream -> metadata -> submit.
 
@@ -302,6 +305,8 @@ class MDCClient:
                 submission_id=submission_id,
                 state_path=state_path,
                 locale=locale,
+                max_workers=max_workers,
+                part_slots=part_slots,
             )
         except Exception as exc:
             _log_step_error("Step 2/4: Stream upload failed", exc, submission)

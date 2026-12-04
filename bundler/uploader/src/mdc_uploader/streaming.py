@@ -1,8 +1,13 @@
 """GCS-to-MDC direct streaming upload -- no temp files.
 
 Reads GCS blobs in part-sized chunks via range reads and PUTs each chunk
-directly to an MDC presigned URL.  Memory usage is constant at ~part_size
-(256 MB) regardless of file size.  Disk usage is zero.
+directly to an MDC presigned URL.  Disk usage is zero.
+
+Parts are read and hashed in order on the calling thread while up to
+``max_workers`` of them upload concurrently (the SDK's own design for
+``upload_dataset_file``).  Memory per locale is at most ``max_workers + 1``
+parts; an optional semaphore shared by all locales caps the parts held in
+memory across the whole batch.
 
 Resume is supported via the same UploadState format used by the SDK:
 completed part ETags are persisted after each chunk, and on retry only
@@ -18,7 +23,9 @@ from __future__ import annotations
 import hashlib
 import math
 import os
+import threading
 import time
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +41,7 @@ from datacollective.upload_utils import (
     _get_presigned_part_url,
     _load_upload_state,
     _save_upload_state,
+    _storage_session,
     _upload_part_with_retry,
 )
 from google.cloud import storage as gcs_storage  # type: ignore[import-untyped]
@@ -73,6 +81,8 @@ def stream_upload_from_gcs(
     state_path: str,
     part_size: int | None = None,
     locale: str = "",
+    max_workers: int = 1,
+    part_slots: threading.Semaphore | None = None,
 ) -> UploadState:
     """Upload a GCS blob to MDC without downloading to disk.
 
@@ -89,12 +99,20 @@ def stream_upload_from_gcs(
             after mdc.py override) when *None*.
         locale: Locale code for log tagging (e.g. "en"). When empty,
             derived from the blob filename.
+        max_workers: Parts uploaded concurrently for this file.  The next
+            part is read while they upload, so up to ``max_workers + 1``
+            parts are in memory.
+        part_slots: Optional semaphore shared by all concurrent uploads in a
+            batch; one slot is held per part in memory (from range read
+            until its upload finishes), capping memory across locales.
 
     Returns:
         Completed UploadState with checksum and all part ETags.
     """
     if part_size is None:
         part_size = _dc_upload_utils.DEFAULT_PART_SIZE
+    if max_workers < 1:
+        raise ValueError(f"max_workers must be at least 1, got {max_workers}")
 
     # Log tag: use locale if provided, otherwise extract from blob filename
     tag = locale or os.path.basename(blob_path).split(".")[0]
@@ -130,13 +148,14 @@ def stream_upload_from_gcs(
 
     logger.info(
         "STREAM",
-        "[%s] Streaming gs://%s/%s (%s, %d parts of %s)",
+        "[%s] Streaming gs://%s/%s (%s, %d parts of %s, %d in parallel)",
         tag,
         bucket_name,
         blob_path,
         format_size(file_size),
         num_parts,
         format_size(effective_part_size),
+        max_workers,
     )
     if parts_done:
         logger.info(
@@ -148,56 +167,91 @@ def stream_upload_from_gcs(
         )
 
     # -- Part loop -----------------------------------------------------------
+    # The calling thread reads and hashes every part in order (the checksum
+    # covers the whole file) and is the only one touching parts_done and the
+    # state file; worker threads only upload.
     hasher = hashlib.sha256()
     t0 = time.monotonic()
     bytes_uploaded = 0
+    # Submitted, not yet recorded: future -> (part number, chunk size)
+    pending: dict[Future[str], tuple[int, int]] = {}
 
-    for part_number in range(1, num_parts + 1):
-        start = (part_number - 1) * effective_part_size
-        end = min(start + effective_part_size, file_size)
-        chunk_len = end - start
+    def record(done: set[Future[str]]) -> None:
+        nonlocal bytes_uploaded
+        for future in done:
+            part_number, chunk_len = pending.pop(future)
+            # Re-raises the worker's exception with its original type
+            parts_done[part_number] = future.result()
+            bytes_uploaded += chunk_len
+            state.parts = _parts_list(parts_done)
+            _save_upload_state(state_file, state)
 
-        # GCS range read -- only this chunk in memory
-        chunk = blob.download_as_bytes(start=start, end=end - 1)
-        hasher.update(chunk)
+            elapsed = time.monotonic() - t0
+            speed = bytes_uploaded / elapsed if elapsed > 0 else 0
+            logger.info(
+                "STREAM",
+                "[%s] Part %d/%d done (%d/%d, %s uploaded) -- %.1f MB/s",
+                tag,
+                part_number,
+                num_parts,
+                len(parts_done),
+                num_parts,
+                format_size(bytes_uploaded),
+                speed / (1024 * 1024),
+            )
 
-        if part_number in parts_done:
-            continue
+    # Not a context manager: its __exit__ always waits for running parts.
+    executor = ThreadPoolExecutor(
+        max_workers=max_workers, thread_name_prefix=f"mdc-stream-{tag}"
+    )
+    session = _storage_session(max_workers)
+    try:
+        for part_number in range(1, num_parts + 1):
+            start = (part_number - 1) * effective_part_size
+            end = min(start + effective_part_size, file_size)
+            chunk_len = end - start
 
-        presigned = _get_presigned_part_url(
-            state.fileUploadId, part_number, state.submissionId, state.isSample
-        )
-        response = _upload_part_with_retry(presigned.url, chunk)
-        etag = _extract_etag(response)
-        parts_done[part_number] = etag
-        bytes_uploaded += chunk_len
+            # One slot per part in memory, held until its upload finishes.
+            if part_slots is not None:
+                part_slots.acquire()  # pylint: disable=consider-using-with
+            try:
+                # GCS range read -- only this chunk in memory
+                chunk = blob.download_as_bytes(start=start, end=end - 1)
+                hasher.update(chunk)
+                if part_number in parts_done:
+                    _release(part_slots)
+                    continue
+                if len(pending) >= max_workers:
+                    done, _ = wait(pending, return_when=FIRST_COMPLETED)
+                    record(done)
+                future = executor.submit(
+                    _upload_one_part, state, part_number, chunk, session
+                )
+            except BaseException:
+                _release(part_slots)
+                raise
+            # Released when the upload ends, or when it is cancelled unrun.
+            future.add_done_callback(lambda _f: _release(part_slots))
+            pending[future] = (part_number, chunk_len)
+            del chunk  # the executor now holds the only reference
 
-        # Persist state for resume
-        state.parts = [
-            UploadPart(partNumber=n, etag=e)
-            for n, e in sorted(parts_done.items())
-        ]
-        _save_upload_state(state_file, state)
-
-        elapsed = time.monotonic() - t0
-        speed = bytes_uploaded / elapsed if elapsed > 0 else 0
-        logger.info(
-            "STREAM",
-            "[%s] Part %d/%d (%s, %s uploaded) -- %.1f MB/s",
-            tag,
-            part_number,
-            num_parts,
-            format_size(chunk_len),
-            format_size(bytes_uploaded),
-            speed / (1024 * 1024),
-        )
+        while pending:
+            done, _ = wait(pending, return_when=FIRST_COMPLETED)
+            record(done)
+        executor.shutdown(wait=True)
+    except BaseException as exc:
+        # Fail fast: drop queued parts and keep finished ones for resume. On
+        # ordinary errors wait for in-flight parts so their ETags are kept;
+        # on Ctrl-C return right away.
+        executor.shutdown(wait=isinstance(exc, Exception), cancel_futures=True)
+        _record_finished(pending, parts_done, state, state_file)
+        raise
+    finally:
+        session.close()
 
     # -- Complete upload -----------------------------------------------------
     state.checksum = hasher.hexdigest()
-    state.parts = [
-        UploadPart(partNumber=n, etag=e)
-        for n, e in sorted(parts_done.items())
-    ]
+    state.parts = _parts_list(parts_done)
     _save_upload_state(state_file, state)
 
     _complete_upload(
@@ -222,6 +276,50 @@ def stream_upload_from_gcs(
     )
 
     return state
+
+
+def _upload_one_part(
+    state: UploadState, part_number: int, chunk: bytes, session: Any
+) -> str:
+    """Upload one part and return its ETag. Runs on a worker thread.
+
+    The presigned URL is requested right before the PUT: the URLs are
+    short-lived.
+    """
+    presigned = _get_presigned_part_url(
+        state.fileUploadId, part_number, state.submissionId, state.isSample
+    )
+    response = _upload_part_with_retry(presigned.url, chunk, session=session)
+    return _extract_etag(response)
+
+
+def _release(part_slots: threading.Semaphore | None) -> None:
+    if part_slots is not None:
+        part_slots.release()
+
+
+def _parts_list(parts_done: dict[int, str]) -> list[UploadPart]:
+    return [UploadPart(partNumber=n, etag=e) for n, e in sorted(parts_done.items())]
+
+
+def _record_finished(
+    pending: dict[Future[str], tuple[int, int]],
+    parts_done: dict[int, str],
+    state: UploadState,
+    state_file: Path,
+) -> None:
+    """After a failure, persist parts that still finished so resume skips them.
+
+    Never raises: the original error must propagate unchanged.
+    """
+    for future, (part_number, _) in pending.items():
+        if future.done() and not future.cancelled() and future.exception() is None:
+            parts_done[part_number] = future.result()
+    try:
+        state.parts = _parts_list(parts_done)
+        _save_upload_state(state_file, state)
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        logger.warning("STREAM", "Could not persist upload state after failure: %s", exc)
 
 
 def _load_or_resume(

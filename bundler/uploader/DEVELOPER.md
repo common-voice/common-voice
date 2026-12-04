@@ -21,7 +21,8 @@ pipeline.py ------> naming.py (release parsing, path construction)
     |               ThreadPoolExecutor (-j N concurrent workers)
     |
     +--[streaming]--> streaming.py --> GCS range reads --> MDC presigned URLs
-    |                                  (no temp files, 256 MB memory per stream)
+    |                                  (no temp files; large files upload parts in
+    |                                   parallel, shared cap on parts in memory)
     |
     +--[no-stream]--> mdc.py -------> datacollective SDK (upload_dataset_file)
     |                                  (download to temp, then upload)
@@ -111,6 +112,8 @@ GCS bucket --[range reads]--> 256 MB chunk --[presigned PUT]--> MDC storage (no 
 ```
 
 When `--base-dir` is a `gs://` URI, streaming is the default. Each tarball is read in 256 MB chunks via GCS range reads and each chunk is PUT directly to an MDC presigned URL. No temp files, no disk usage. Supports `-j N` concurrent uploads.
+
+Inside one locale, `stream_upload_from_gcs(max_workers=N)` follows the SDK's `upload_dataset_file` design: the calling thread reads and hashes parts in order (the SHA-256 covers the whole file), a thread pool uploads up to N parts at once, and only the calling thread records ETags and writes the state file. On the first failure no new parts are submitted, in-flight parts are waited for and saved, and the error is re-raised, so `--resume` skips everything that finished. `pipeline.run_batch` picks N per locale with `UploaderConfig.part_workers_for(file_size)` (`--part-workers` at or above `--part-workers-min-gb`, else 1) and passes one `BoundedSemaphore(--max-parts-in-memory)` to every locale: a slot is held from a part's range read until its upload ends or is cancelled (released by a future done-callback, so cancelled parts cannot leak slots).
 
 ### 3. gs:// URI without streaming (--no-stream fallback)
 
@@ -419,8 +422,8 @@ By default, unhandled exceptions show a single-line error message. Use `-v` for 
 
 ## Sorting Strategy
 
-**Single-pod mode** (current): locales sorted smallest-first by file size.
-Rationale: completes more locales faster, gives early feedback, and if interrupted the remaining work is concentrated in fewer files.
+**Single-pod mode** (current): locales sorted largest-first by file size.
+Rationale: with `-j N` the largest locales start together, so the batch does not end with one huge locale streaming alone (SCS 27.0: `ps` is 110.7 GB, ~74 min on one stream). Smallest-first finished more locales early but stretched the total time.
 
 **Multi-pod mode** (planned, iteration 2): largest-first via BullMQ queue so big files start processing immediately while smaller ones fill gaps.
 

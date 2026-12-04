@@ -27,6 +27,7 @@ from datacollective.upload_utils import (
     _get_presigned_part_url,
     _load_upload_state,
     _save_upload_state,
+    _storage_session,
     _upload_part_with_retry,
 )
 
@@ -45,7 +46,8 @@ CALLS: list[tuple[Callable[..., Any], tuple[Any, ...], dict[str, Any]]] = [
     (_load_upload_state, (Path("s.json"),), {}),
     (_save_upload_state, (Path("s.json"), _STATE), {}),
     (_get_presigned_part_url, ("fup", 1, "sub", False), {}),
-    (_upload_part_with_retry, ("https://presigned", b""), {}),
+    (_storage_session, (4,), {}),
+    (_upload_part_with_retry, ("https://presigned", b""), {"session": None}),
     (_extract_etag, (_STATE,), {}),
     (_complete_upload, ("fup", "uid", [], "sha", "sub", False), {}),
     # mdc_disabler/client.py

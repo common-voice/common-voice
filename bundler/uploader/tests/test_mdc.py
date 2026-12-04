@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -563,11 +564,14 @@ class TestStreamAndUpload:
         mock_update.return_value = {}
         mock_submit.return_value = {"submission": {"status": "submitted"}}
 
+        slots = threading.BoundedSemaphore(8)
         sub_id, ok = self._client().stream_and_upload(
             bucket_name="my-bucket",
             blob_path="release/test-en.tar.gz",
             submission=MagicMock(),
             state_path="/tmp/state.json",
+            max_workers=4,
+            part_slots=slots,
         )
         assert sub_id == "sub-s1"
         assert ok is True
@@ -578,6 +582,8 @@ class TestStreamAndUpload:
             submission_id="sub-s1",
             state_path="/tmp/state.json",
             locale="",
+            max_workers=4,
+            part_slots=slots,
         )
         mock_update.assert_called_once()
         mock_submit.assert_called_once()

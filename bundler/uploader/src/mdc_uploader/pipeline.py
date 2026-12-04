@@ -17,7 +17,7 @@ from mdc_uploader.gcs import (
     parse_gcs_uri,
 )
 from mdc_uploader.log import logger
-from mdc_uploader.mdc import MDCClient, OrphanedDraftError
+from mdc_uploader.mdc import UPLOAD_PART_SIZE, MDCClient, OrphanedDraftError
 from mdc_uploader.models import (
     LocaleUploadJob,
     ReleaseSpec,
@@ -116,7 +116,9 @@ def _build_jobs_gcs(  # pylint: disable=too-many-locals
             )
         )
 
-    jobs.sort(key=lambda j: j.file_size)
+    # Largest first: with -j N the big locales start together instead of finishing
+    # alone at the end (SCS 27.0: ps 110.7 GB would otherwise run solo for ~74 min).
+    jobs.sort(key=lambda j: j.file_size, reverse=True)
     return jobs
 
 
@@ -182,7 +184,9 @@ def _build_jobs_local(
             )
         )
 
-    jobs.sort(key=lambda j: j.file_size)
+    # Largest first: with -j N the big locales start together instead of finishing
+    # alone at the end (SCS 27.0: ps 110.7 GB would otherwise run solo for ~74 min).
+    jobs.sort(key=lambda j: j.file_size, reverse=True)
     return jobs
 
 
@@ -473,8 +477,14 @@ def process_locale(  # pylint: disable=too-many-return-statements,too-many-branc
     dry_run: bool,
     base_dir: str = "",
     use_streaming: bool = False,
+    part_workers: int = 1,
+    part_slots: threading.Semaphore | None = None,
 ) -> UploadResult:
-    """Process a single locale upload."""
+    """Process a single locale upload.
+
+    *part_workers* and *part_slots* apply to GCS streaming only: parallel parts
+    for this file and the batch-wide cap on parts held in memory.
+    """
     locale = job.locale
     start = time.monotonic()
     tmp_file: str | None = None  # track temp files for GCS cleanup
@@ -659,6 +669,8 @@ def process_locale(  # pylint: disable=too-many-return-statements,too-many-branc
                 submission=submission,
                 state_path=state_path,
                 locale=locale,
+                max_workers=part_workers,
+                part_slots=part_slots,
             )
         else:
             if tarball_local is None:
@@ -859,7 +871,7 @@ def run_batch(config: UploaderConfig) -> bool:
         if jobs:
             logger.info(
                 "UPLOAD",
-                "Order (smallest-first): %s (%s) -> ... -> %s (%s)",
+                "Order (largest-first): %s (%s) -> ... -> %s (%s)",
                 jobs[0].locale,
                 format_size(jobs[0].file_size),
                 jobs[-1].locale,
@@ -888,6 +900,22 @@ def run_batch(config: UploaderConfig) -> bool:
         elif not use_streaming and config.jobs > 1:
             logger.info("UPLOAD", "Parallel disabled: non-streaming mode uses temp files")
 
+        # Streaming: parallel parts for large tarballs, one memory cap for the batch.
+        part_slots = threading.BoundedSemaphore(config.max_parts_in_memory)
+        if use_streaming:
+            large = [j for j in jobs if config.part_workers_for(j.file_size) > 1]
+            logger.info(
+                "UPLOAD",
+                "Parts: %d in parallel for %d locales >= %.0f GB, 1 for the other %d; "
+                "at most %d parts (%s) in memory",
+                config.part_workers,
+                len(large),
+                config.part_workers_min_gb,
+                len(jobs) - len(large),
+                config.max_parts_in_memory,
+                format_size(config.max_parts_in_memory * UPLOAD_PART_SIZE),
+            )
+
         # Process locales
         progress = batch_progress(len(jobs))
         completed_count = 0
@@ -901,6 +929,8 @@ def run_batch(config: UploaderConfig) -> bool:
                 result = process_locale(
                     job, client, config.dry_run, config.base_dir,
                     use_streaming,
+                    part_workers=config.part_workers_for(job.file_size),
+                    part_slots=part_slots,
                 )
                 if result.status != "failed":
                     break

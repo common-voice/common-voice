@@ -11,7 +11,13 @@ from pathlib import Path
 import click
 from datacollective.upload_utils import _load_upload_state as load_upload_state
 
-from mdc_uploader.config import UploaderConfig, resolve_base_dir
+from mdc_uploader.config import (
+    DEFAULT_MAX_PARTS_IN_MEMORY,
+    DEFAULT_PART_WORKERS,
+    DEFAULT_PART_WORKERS_MIN_GB,
+    UploaderConfig,
+    resolve_base_dir,
+)
 from mdc_uploader.log import logger, setup_logging
 from mdc_uploader.models import ReleaseType
 from mdc_uploader.pipeline import run_batch
@@ -137,6 +143,29 @@ Environment variables:
     help="Disable GCS streaming; download tarballs to temp before uploading. "
     "Streaming is the default for gs:// base dirs.",
 )
+@click.option(
+    "--part-workers",
+    type=click.IntRange(min=1),
+    default=DEFAULT_PART_WORKERS,
+    show_default=True,
+    help="Parts uploaded in parallel within one locale (streaming mode), for "
+    "tarballs of at least --part-workers-min-gb. 1 = one stream per locale.",
+)
+@click.option(
+    "--part-workers-min-gb",
+    type=click.FloatRange(min=0),
+    default=DEFAULT_PART_WORKERS_MIN_GB,
+    show_default=True,
+    help="Smallest tarball (GB) that gets --part-workers; smaller ones use one stream.",
+)
+@click.option(
+    "--max-parts-in-memory",
+    type=click.IntRange(min=1),
+    default=DEFAULT_MAX_PARTS_IN_MEMORY,
+    show_default=True,
+    help="Cap on 256 MB parts held in memory across all concurrent locales "
+    "(streaming mode). 24 = 6 GB.",
+)
 def cli(
     release: str | None,
     upload_target: str,
@@ -151,6 +180,9 @@ def cli(
     verbose: bool,
     jobs: int,
     no_stream: bool,
+    part_workers: int,
+    part_workers_min_gb: float,
+    max_parts_in_memory: int,
 ) -> None:
     """Upload Common Voice release tarballs to Mozilla Data Collective (MDC) via API.
 
@@ -181,6 +213,9 @@ def cli(
             verbose=verbose,
             jobs=jobs,
             no_stream=no_stream,
+            part_workers=part_workers,
+            part_workers_min_gb=part_workers_min_gb,
+            max_parts_in_memory=max_parts_in_memory,
         )
     except click.UsageError:
         raise  # let Click format these
@@ -225,6 +260,9 @@ def _run(
     verbose: bool,
     jobs: int,
     no_stream: bool,
+    part_workers: int,
+    part_workers_min_gb: float,
+    max_parts_in_memory: int,
 ) -> None:
     """Inner logic separated for clean error handling."""
     mdc_api_url = os.environ.get("MDC_API_URL")
@@ -296,6 +334,9 @@ def _run(
             verbose=verbose,
             jobs=jobs,
             no_stream=no_stream,
+            part_workers=part_workers,
+            part_workers_min_gb=part_workers_min_gb,
+            max_parts_in_memory=max_parts_in_memory,
             mdc_api_key=mdc_api_key,
             mdc_api_url=mdc_api_url,
             resume_state_path=os.path.abspath(state_file),
@@ -325,6 +366,9 @@ def _run(
             verbose=verbose,
             jobs=jobs,
             no_stream=no_stream,
+            part_workers=part_workers,
+            part_workers_min_gb=part_workers_min_gb,
+            max_parts_in_memory=max_parts_in_memory,
             mdc_api_key=mdc_api_key,
             mdc_api_url=mdc_api_url,
             orphaned_submissions=state.get("orphaned_submissions"),
@@ -351,6 +395,9 @@ def _run(
             verbose=verbose,
             jobs=jobs,
             no_stream=no_stream,
+            part_workers=part_workers,
+            part_workers_min_gb=part_workers_min_gb,
+            max_parts_in_memory=max_parts_in_memory,
             mdc_api_key=mdc_api_key,
             mdc_api_url=mdc_api_url,
         )

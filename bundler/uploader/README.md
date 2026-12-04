@@ -11,7 +11,7 @@ For architecture and development details see [DEVELOPER.md](DEVELOPER.md).
 ## Capabilities
 
 - Can upload release tarballs for all locales to MDC in a single batch run
-- Can auto-detect available locales from the release directory (sorted smallest-first)
+- Can auto-detect available locales from the release directory (sorted largest-first)
 - Can upload specific locales only via `-l`
 - Can attach datasheet metadata to each dataset submission for display on MDC
 - Can handle full (CC0), delta (CC0), licensed (e.g. CC-BY 4.0), and variant release types
@@ -21,6 +21,7 @@ For architecture and development details see [DEVELOPER.md](DEVELOPER.md).
 - Can preview uploads without calling MDC via `--dry-run`
 - Can stream uploads directly from GCS to MDC without downloading to disk (default for `gs://` base dirs)
 - Can upload multiple locales concurrently via `-j` (default: 4 jobs, streaming mode only)
+- Can upload several parts of one large locale in parallel via `--part-workers` (default: 4 for tarballs of 10 GB or more, streaming mode only)
 - Can auto-retry failed locales up to 3 times before marking them as failed
 - Can read files from local directories or GCS buckets (`gs://` URIs)
 - Can handle 429 rate limiting with Retry-After awareness and automatic retries
@@ -133,6 +134,9 @@ Optional:
        --dry-run                               Preview without uploading
   -j,  --jobs INTEGER                          Concurrent locale uploads (default: 4, streaming only)
        --no-stream                             Disable GCS streaming; download to temp before upload
+       --part-workers INTEGER                  Parallel parts within one locale (default: 4, streaming only)
+       --part-workers-min-gb FLOAT             Smallest tarball that gets --part-workers (default: 10)
+       --max-parts-in-memory INTEGER           Cap on 256 MB parts in memory, whole batch (default: 24 = 6 GB)
        --log-file PATH                         Write log output to file (always DEBUG level)
   -v,  --verbose                               Debug logging on console + show MDC SDK output
   -h,  --help                                  Show help and exit
@@ -140,7 +144,7 @@ Optional:
 
 ### Locale auto-detection
 
-When `--locales` is omitted, the tool checks all known locales (from the Common Voice API) against the release directory and includes only those with existing tarballs. Locales are sorted smallest-first by file size.
+When `--locales` is omitted, the tool checks all known locales (from the Common Voice API) against the release directory and includes only those with existing tarballs. Locales are sorted largest-first by file size, so with `-j N` the big locales start together instead of finishing one by one at the end of the batch.
 
 ### 429 Rate Limiting
 
@@ -155,10 +159,12 @@ When MDC returns a 429 response, the tool:
 
 When `--base-dir` is a `gs://` URI, streaming is enabled by default. Instead of downloading each tarball to a temp file before uploading, the tool reads 256 MB chunks directly from GCS and uploads each chunk to MDC via presigned URLs. This eliminates the multi-hour download phase for large files (85-100 GB) and enables concurrent uploads.
 
-- Memory: ~256 MB per concurrent job (constant regardless of file size)
+- Parallel parts: tarballs of at least `--part-workers-min-gb` (default 10 GB) upload `--part-workers` parts at once (default 4); smaller ones use one stream. Parts are still read and hashed in order, so resume and the checksum are unchanged
+- Memory: up to `workers + 1` parts of 256 MB per locale (the next part is read while the others upload), capped for the whole batch by `--max-parts-in-memory` (default 24 = 6 GB)
 - Disk: zero (no temp files)
-- Progress: logged per chunk
+- Progress: logged per finished part, with the locale's average MB/s; the batch log names the parallel-part locales
 - Resume: supported via the same state file format as non-streaming mode
+- Each part costs one MDC API call for its presigned URL: ask MDC to lift the hourly rate limit for the upload day
 
 Use `--no-stream` to fall back to the download-to-temp path. Concurrency (`-j`) is only available in streaming mode -- non-streaming mode runs sequentially to avoid disk exhaustion.
 
@@ -214,6 +220,12 @@ mdc-upload -r cv-corpus-25.0-2026-03-09 --base-dir gs://common-voice-bundler -ut
 
 # Sequential (disable concurrency)
 mdc-upload -r cv-corpus-25.0-2026-03-09 --base-dir gs://common-voice-bundler -ut prod -j 1
+
+# One large locale alone: 8 parts at once
+mdc-upload -r cv-corpus-25.0-2026-03-09 --base-dir gs://common-voice-bundler -ut prod -l ps --part-workers 8
+
+# One upload stream per locale, whatever the size
+mdc-upload -r cv-corpus-25.0-2026-03-09 --base-dir gs://common-voice-bundler -ut prod --part-workers 1
 
 # Disable streaming entirely (download to temp, sequential only)
 mdc-upload -r cv-corpus-25.0-2026-03-09 --base-dir gs://common-voice-bundler -ut prod --no-stream
