@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Upload Common Voice release tarballs to Mozilla Data Collective"
 readme = "README.md"
 license = { text = "MPL-2.0" }
-requires-python = ">=3.12"
+requires-python = ">=3.13"
 dependencies = [
     "datacollective==0.8.1",
     "click>=8.1,<9.0",
@@ -51,7 +51,7 @@ max-locals = 20
 max-attributes = 12
 
 [tool.ruff]
-target-version = "py312"
+target-version = "py313"
 line-length = 100
 extend-exclude = ["typings"]
 
@@ -59,7 +59,7 @@ extend-exclude = ["typings"]
 select = ["E", "F", "I", "W", "UP"]
 
 [tool.mypy]
-python_version = "3.12"
+python_version = "3.13"
 strict = true
 warn_return_any = true
 warn_unused_configs = true

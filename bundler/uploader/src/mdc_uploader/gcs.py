@@ -35,7 +35,7 @@ def parse_gcs_uri(uri: str) -> tuple[str, str]:
 def gcs_temp_download(
     gcs_uri: str,
     blob_path: str,
-) -> Generator[str, None, None]:
+) -> Generator[str]:
     """Download a GCS blob to a temp file and yield the local path.
 
     Cleans up the temp file on exit.
