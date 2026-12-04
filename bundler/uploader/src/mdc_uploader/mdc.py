@@ -37,7 +37,7 @@ from mdc_uploader.constants import (
 )
 from mdc_uploader.log import logger
 from mdc_uploader.models import ReleaseSpec
-from mdc_uploader.streaming import stream_upload_from_gcs
+from mdc_uploader.streaming import PartUploadError, stream_upload_from_gcs
 
 # 256 MB multipart parts. Passed explicitly to upload_dataset_file because its part_size
 # default is bound at SDK import time, so the patch below only reaches the streaming path.
@@ -105,6 +105,8 @@ def _extract_response_detail(exc: Exception) -> tuple[int | None, str | None]:
     raises requests.HTTPError with the full Response attached as exc.response.
     This lets us capture the server's error detail without coupling to SDK internals.
     """
+    if isinstance(exc, PartUploadError):  # kept as plain values: the response holds the part
+        return exc.status_code, exc.response_body
     resp = getattr(exc, "response", None)
     if resp is None:
         return None, None

@@ -20,12 +20,15 @@ Pinned to a fixed version in pyproject.toml; verify signatures on bump.
 
 from __future__ import annotations
 
+import gc
 import hashlib
 import math
 import os
+import sys
 import threading
 import time
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +51,39 @@ from google.cloud import storage as gcs_storage  # type: ignore[import-untyped]
 
 from mdc_uploader.log import logger
 from mdc_uploader.progress import format_size
+
+
+class PartUploadError(RuntimeError):
+    """A part's PUT failed.
+
+    Keeps the error's text and the storage response's status and body as plain
+    values, never the error itself: that holds the part's buffer (in its request,
+    its frames, and reference cycles among them).
+    """
+
+    def __init__(
+        self,
+        part_number: int,
+        message: str,
+        status_code: int | None = None,
+        response_body: str | None = None,
+    ) -> None:
+        super().__init__(f"Part {part_number} upload failed: {message}")
+        self.part_number = part_number
+        self.status_code = status_code
+        self.response_body = response_body
+
+    @classmethod
+    def from_error(cls, part_number: int, exc: Exception) -> PartUploadError:
+        response = getattr(exc, "response", None)
+        status = getattr(response, "status_code", None)
+        body = getattr(response, "text", None)
+        return cls(
+            part_number,
+            f"{type(exc).__name__}: {exc}",
+            status if isinstance(status, int) else None,
+            body if isinstance(body, str) and body else None,
+        )
 
 
 def _initiate_upload_raw(
@@ -104,7 +140,7 @@ def stream_upload_from_gcs(
             parts are in memory.
         part_slots: Optional semaphore shared by all concurrent uploads in a
             batch; one slot is held per part in memory (from range read
-            until its upload finishes), capping memory across locales.
+            until its buffer is gone), capping memory across locales.
 
     Returns:
         Completed UploadState with checksum and all part ETags.
@@ -180,7 +216,8 @@ def stream_upload_from_gcs(
         nonlocal bytes_uploaded
         for future in done:
             part_number, chunk_len = pending.pop(future)
-            # Re-raises the worker's exception with its original type
+            # Re-raises the worker's error: PartUploadError for a failed PUT,
+            # else as raised (e.g. an auth error requesting the part's URL)
             parts_done[part_number] = future.result()
             bytes_uploaded += chunk_len
             state.parts = _parts_list(parts_done)
@@ -211,29 +248,32 @@ def stream_upload_from_gcs(
             end = min(start + effective_part_size, file_size)
             chunk_len = end - start
 
-            # One slot per part in memory, held until its upload finishes.
+            # One slot per part buffer, taken before the read. The buffer lives
+            # only in its parcel; whoever ends the part empties the parcel, then
+            # frees the slot (_free_part): here for a part not handed off (resumed
+            # as done, or an error first), else the done-callback, which runs once
+            # the worker has emptied the parcel, or once the part is cancelled unrun.
             if part_slots is not None:
                 part_slots.acquire()  # pylint: disable=consider-using-with
+            parcel: list[bytes] = []
+            handed_off = False
             try:
                 # GCS range read -- only this chunk in memory
-                chunk = blob.download_as_bytes(start=start, end=end - 1)
-                hasher.update(chunk)
-                if part_number in parts_done:
-                    _release(part_slots)
-                    continue
-                if len(pending) >= max_workers:
-                    done, _ = wait(pending, return_when=FIRST_COMPLETED)
-                    record(done)
-                future = executor.submit(
-                    _upload_one_part, state, part_number, chunk, session
-                )
-            except BaseException:
-                _release(part_slots)
-                raise
-            # Released when the upload ends, or when it is cancelled unrun.
-            future.add_done_callback(lambda _f: _release(part_slots))
-            pending[future] = (part_number, chunk_len)
-            del chunk  # the executor now holds the only reference
+                parcel.append(blob.download_as_bytes(start=start, end=end - 1))
+                hasher.update(parcel[0])
+                if part_number not in parts_done:
+                    if len(pending) >= max_workers:
+                        done, _ = wait(pending, return_when=FIRST_COMPLETED)
+                        record(done)
+                    future = executor.submit(
+                        _upload_one_part, state, part_number, parcel, session
+                    )
+                    handed_off = True
+                    future.add_done_callback(partial(_free_part, parcel, part_slots))
+                    pending[future] = (part_number, chunk_len)
+            finally:
+                if not handed_off:
+                    _free_part(parcel, part_slots)
 
         while pending:
             done, _ = wait(pending, return_when=FIRST_COMPLETED)
@@ -279,21 +319,57 @@ def stream_upload_from_gcs(
 
 
 def _upload_one_part(
-    state: UploadState, part_number: int, chunk: bytes, session: Any
+    state: UploadState, part_number: int, parcel: list[bytes], session: Any
 ) -> str:
     """Upload one part and return its ETag. Runs on a worker thread.
 
-    The presigned URL is requested right before the PUT: the URLs are
-    short-lived.
+    The worker owns the part's buffer from the hand-off on (``parcel`` is
+    left empty) and returns or raises only once nothing else holds it, so the
+    done-callback that frees the part's slot runs after the buffer is gone.
+    A failed PUT is raised as PartUploadError. The presigned URL is requested
+    right before the PUT: the URLs are short-lived.
     """
-    presigned = _get_presigned_part_url(
-        state.fileUploadId, part_number, state.submissionId, state.isSample
-    )
-    response = _upload_part_with_retry(presigned.url, chunk, session=session)
-    return _extract_etag(response)
+    try:
+        presigned = _get_presigned_part_url(
+            state.fileUploadId, part_number, state.submissionId, state.isSample
+        )
+        buffer = parcel.pop()
+    finally:
+        parcel.clear()
+    sole_owner = sys.getrefcount(buffer)  # this frame's reference only
+    failure: PartUploadError | None = None
+    try:
+        etag = _extract_etag(_upload_part_with_retry(presigned.url, buffer, session=session))
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        failure = PartUploadError.from_error(part_number, exc)
+    finally:
+        # Whatever the outcome, the PUT may leave the buffer held: an error
+        # holds it (hence PartUploadError), and after a connection error the
+        # SDK's retry loop keeps that error in its own frame -- a reference
+        # cycle that outlives the call even when a later attempt succeeds.
+        # Only the cycle collector frees it; run it only when needed.
+        if sys.getrefcount(buffer) > sole_owner:
+            gc.collect()
+            if sys.getrefcount(buffer) > sole_owner:
+                logger.warning(
+                    "STREAM",
+                    "Part %d: buffer still referenced after its upload; "
+                    "parts in memory may exceed their bound",
+                    part_number,
+                )
+        del buffer
+    if failure is not None:
+        raise failure
+    return etag
 
 
-def _release(part_slots: threading.Semaphore | None) -> None:
+def _free_part(
+    parcel: list[bytes],
+    part_slots: threading.Semaphore | None,
+    _future: Future[str] | None = None,
+) -> None:
+    """End a part: drop its buffer, then free its slot."""
+    parcel.clear()
     if part_slots is not None:
         part_slots.release()
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import gc
 import hashlib
 import json
 import threading
@@ -10,8 +12,12 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+from requests import Response
+from requests.exceptions import HTTPError
 
+from mdc_uploader.mdc import _extract_response_detail
 from mdc_uploader.streaming import (
+    PartUploadError,
     _initiate_upload_raw,
     _load_or_resume,
     stream_upload_from_gcs,
@@ -349,6 +355,86 @@ class _CountingSlots(threading.BoundedSemaphore):
         super().release(n)
 
 
+class _PartBuffers:
+    """Part buffers that report when they are freed.
+
+    ``bytes`` takes no weak reference; a subclass with ``__del__`` does the job
+    (CPython frees on the last reference). Install with ``blob.download_as_bytes.side_effect``.
+    """
+
+    def __init__(self, data: bytes, part_size: int) -> None:
+        self.alive: set[int] = set()
+        tracker = self
+
+        class _Buf(bytes):
+            part = 0
+
+            def __del__(self) -> None:
+                tracker.alive.discard(self.part)
+
+        def download(start: int, end: int) -> bytes:
+            buf = _Buf(data[start:end + 1])
+            buf.part = start // part_size + 1
+            tracker.alive.add(buf.part)
+            return buf
+
+        self.download = download
+
+
+class _BufferBoundSlots(_CountingSlots):
+    """Checks the cap's promise at every slot freed, on any thread: no more part
+    buffers alive than slots still held. A slot freed while its buffer lives
+    is recorded as a breach: (slots still held, parts alive).
+    """
+
+    def __init__(self, value: int, buffers: _PartBuffers) -> None:
+        super().__init__(value)
+        self.buffers = buffers
+        self.breaches: list[tuple[int, set[int]]] = []
+
+    def release(self, n: int = 1) -> None:
+        with self._lock:
+            self.held -= n
+            alive = set(self.buffers.alive)
+            if len(alive) > self.held:
+                self.breaches.append((self.held, alive))
+        threading.BoundedSemaphore.release(self, n)
+
+
+def _put_succeeding_after_retry_like_the_sdk(url, payload, max_retries=3, session=None):
+    """Succeeds on its 2nd attempt, as the SDK's PUT does after a dropped connection:
+    the 1st attempt's error stays in its frame (``last_exc``), so the payload is held
+    in a reference cycle after a success too."""
+    last_exc = None
+    for attempt in range(1, max_retries + 1):
+        try:
+            if attempt == 1:
+                raise ConnectionError("connection reset")
+            return MagicMock(etag=f"etag-{url.rsplit('/', 1)[1]}")
+        except ConnectionError as exc:
+            last_exc = exc
+    raise RuntimeError("unreachable") from last_exc
+
+
+def _put_rejected_by_storage(url, payload, max_retries=3, session=None):
+    """A PUT the storage refuses: requests.HTTPError carrying the response."""
+    response = Response()
+    response.status_code = 403
+    response._content = b"<Error><Code>SignatureDoesNotMatch</Code></Error>"
+    raise HTTPError("403 Client Error: Forbidden", response=response)
+
+
+def _put_failing_like_the_sdk(url, payload, max_retries=3, session=None):
+    """Fails as the SDK's PUT does after a refused connection: its frame keeps the
+    last error (frame -> error -> traceback -> frame), so the payload is held in
+    a reference cycle that only the cycle collector frees."""
+    try:
+        raise ConnectionError("connection refused")
+    except ConnectionError as exc:
+        last_exc = exc
+    raise RuntimeError(f"Failed to upload part after {max_retries} attempts") from last_exc
+
+
 class TestParallelParts:
     """max_workers > 1: parts upload concurrently, read and hashed in order."""
 
@@ -373,9 +459,14 @@ class TestParallelParts:
 
         blob.download_as_bytes = MagicMock(side_effect=download)
 
+        # A plain function, not a mock: a mock's call records would keep every
+        # payload alive, which the worker (rightly) reports against the memory cap.
+        put_urls: list[str] = []
+
         def put(url, chunk, max_retries=3, session=None):
             part = int(url.rsplit("/", 1)[1])
             with lock:
+                put_urls.append(url)
                 live["now"] += 1
                 live["peak"] = max(live["peak"], live["now"])
             try:
@@ -393,18 +484,20 @@ class TestParallelParts:
             patch("mdc_uploader.streaming._ensure_part_size_is_valid", autospec=True),
             patch("mdc_uploader.streaming._initiate_upload_raw") as init,
             patch("mdc_uploader.streaming._get_presigned_part_url", autospec=True) as presigned,
-            patch("mdc_uploader.streaming._upload_part_with_retry", autospec=True) as put_mock,
+            patch("mdc_uploader.streaming._upload_part_with_retry", new=put),
             patch("mdc_uploader.streaming._extract_etag", autospec=True) as etag,
             patch("mdc_uploader.streaming._complete_upload", autospec=True) as complete,
+            # Last in, so a test's own patches are undone before the ones above.
+            contextlib.ExitStack() as stack,
         ):
             gcs.Client.return_value.bucket.return_value.blob.return_value = blob
             init.return_value = {"fileUploadId": "fup-p", "uploadId": "uid-p",
                                  "partSize": self.PART}
             presigned.side_effect = lambda fid, n, sid, sample: MagicMock(url=f"http://p/{n}")
-            put_mock.side_effect = put
             etag.side_effect = lambda response: response.etag
             yield {
-                "data": data, "live": live, "fail_part": fail_part, "put": put_mock,
+                "data": data, "blob": blob, "live": live, "fail_part": fail_part,
+                "put_urls": put_urls, "stack": stack,
                 "complete": complete, "state_path": str(tmp_path / "state.json"),
             }
 
@@ -417,7 +510,7 @@ class TestParallelParts:
     def test_uploads_concurrently_and_completes_in_order(self, env) -> None:
         state = self._run(env, max_workers=4)
 
-        assert env["put"].call_count == 11
+        assert len(env["put_urls"]) == 11
         assert 2 <= env["live"]["peak"] <= 4
         # Checksum covers the whole file in order, whatever order parts finished in.
         assert state.checksum == hashlib.sha256(env["data"]).hexdigest()
@@ -474,10 +567,132 @@ class TestParallelParts:
         slots = _CountingSlots(8)
         state = self._run(env, max_workers=4, part_slots=slots)
 
-        uploaded = sorted(int(c.args[0].rsplit("/", 1)[1]) for c in env["put"].call_args_list)
+        uploaded = sorted(int(url.rsplit("/", 1)[1]) for url in env["put_urls"])
         assert uploaded == [3, 4, 6, 7, 8, 9, 10, 11]
         assert state.checksum == hashlib.sha256(env["data"]).hexdigest()
         assert slots.held == 0
+
+    def _write_state(self, env, done: list[int]) -> None:
+        Path(env["state_path"]).write_text(json.dumps({
+            "submissionId": "sub-p", "fileUploadId": "fup-p", "uploadId": "uid-p",
+            "fileSize": len(env["data"]), "partSize": self.PART,
+            "filename": "xx.tar.gz", "mimeType": "application/gzip",
+            "parts": [{"partNumber": n, "etag": f"etag-{n}"} for n in done],
+            "checksum": None,
+        }))
+
+    def _bound_slots(self, env, value: int, put=None) -> _BufferBoundSlots:
+        """Tracked part buffers behind a breach-checking cap; ``put`` replaces the
+        fixture's PUT (a plain function too, for the same reason)."""
+        buffers = _PartBuffers(env["data"], self.PART)
+        env["blob"].download_as_bytes.side_effect = buffers.download
+        if put is not None:
+            env["stack"].enter_context(
+                patch("mdc_uploader.streaming._upload_part_with_retry", new=put)
+            )
+        return _BufferBoundSlots(value, buffers)
+
+    def test_uploaded_part_buffer_is_freed_before_its_slot(self, env) -> None:
+        """A handed-off part's slot goes back only once the worker has let go of
+        its buffer -- not when the upload's future completes, which is while the
+        executor still holds the work item and its arguments."""
+        slots = self._bound_slots(env, 4)
+
+        state = self._run(env, max_workers=3, part_slots=slots)
+
+        assert slots.breaches == []
+        assert slots.held == 0
+        assert len(state.parts) == 11
+
+    def test_resumed_part_buffer_is_freed_before_its_slot(self, env) -> None:
+        """A part already uploaded is read and hashed only: its buffer must be gone
+        before its slot is, or the next read holds two parts against a one-part cap."""
+        self._write_state(env, list(range(1, 11)))  # only part 11 left to upload
+        slots = self._bound_slots(env, 1)
+
+        state = self._run(env, max_workers=1, part_slots=slots)
+
+        assert slots.breaches == []
+        assert slots.held == 0
+        assert state.checksum == hashlib.sha256(env["data"]).hexdigest()
+
+    def test_error_frees_read_ahead_buffer_before_its_slot(self, env) -> None:
+        """Part 1 fails while part 2 is read ahead: part 2's slot goes back to the
+        batch only after its buffer is gone -- the error path then waits on
+        in-flight uploads, so a live buffer there would outlast its slot."""
+        env["fail_part"]["n"] = 1
+        slots = self._bound_slots(env, 4)
+
+        with pytest.raises(RuntimeError, match="part 1"):
+            self._run(env, max_workers=1, part_slots=slots)
+
+        assert slots.breaches == []
+        assert slots.held == 0
+
+    def test_retried_part_buffer_is_freed_before_its_slot(self, env) -> None:
+        """A PUT that succeeds after the SDK's own retry leaves the payload in a
+        reference cycle: the worker must see that and free it before returning.
+        The cycle collector is off, so only the upload code can free it."""
+        slots = self._bound_slots(env, 4, put=_put_succeeding_after_retry_like_the_sdk)
+        was_enabled = gc.isenabled()
+        gc.disable()
+        try:
+            state = self._run(env, max_workers=3, part_slots=slots)
+        finally:
+            if was_enabled:
+                gc.enable()
+
+        assert slots.breaches == []
+        assert slots.held == 0
+        assert len(state.parts) == 11
+
+    def test_collects_only_when_something_else_holds_the_buffer(self, env) -> None:
+        """A clean PUT drops its payload by itself: no collection, which would pause
+        every upload thread."""
+        slots = self._bound_slots(env, 4)
+        with patch.object(gc, "collect", wraps=gc.collect) as collect:
+            self._run(env, max_workers=3, part_slots=slots)
+
+        collect.assert_not_called()
+        assert slots.breaches == []
+
+    def test_storage_refusal_keeps_status_and_body(self, env) -> None:
+        """The PUT's error holds the buffer, so it never leaves the worker; its status
+        and body do, for the Step 2/4 log line."""
+        slots = self._bound_slots(env, 4, put=_put_rejected_by_storage)
+
+        with pytest.raises(PartUploadError) as raised:
+            self._run(env, max_workers=1, part_slots=slots)
+
+        err = raised.value
+        assert (err.part_number, err.status_code) == (1, 403)
+        assert err.response_body == "<Error><Code>SignatureDoesNotMatch</Code></Error>"
+        assert str(err) == "Part 1 upload failed: HTTPError: 403 Client Error: Forbidden"
+        assert _extract_response_detail(err) == (403, err.response_body)
+        assert err.__cause__ is None and err.__context__ is None
+        assert slots.breaches == []
+
+    def test_failed_part_buffer_is_freed_before_its_slot(self, env) -> None:
+        """A failed PUT's error holds the payload, here in a reference cycle as
+        the SDK leaves it: neither the error nor the cycle may keep the buffer
+        alive once the part's slot is freed. The cycle collector is off, so only
+        the upload code itself can free it."""
+        slots = self._bound_slots(env, 4, put=_put_failing_like_the_sdk)
+        was_enabled = gc.isenabled()
+        gc.disable()
+        try:
+            with pytest.raises(RuntimeError) as raised:
+                self._run(env, max_workers=1, part_slots=slots)
+        finally:
+            if was_enabled:
+                gc.enable()
+
+        assert slots.breaches == []
+        assert slots.held == 0
+        # Only the error's text leaves the worker; it still says what failed.
+        assert str(raised.value) == (
+            "Part 1 upload failed: RuntimeError: Failed to upload part after 3 attempts"
+        )
 
     def test_rejects_zero_workers(self, env) -> None:
         with pytest.raises(ValueError, match="max_workers"):
