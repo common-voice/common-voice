@@ -19,6 +19,8 @@ from datacollective import (
     update_submission,
     upload_dataset_file,
 )
+from google.api_core.exceptions import Forbidden as GCSForbidden
+from google.api_core.exceptions import NotFound as GCSNotFound
 from tenacity import (
     RetryCallState,
     retry,
@@ -85,10 +87,14 @@ def is_permanent_error(exc: BaseException) -> bool:
     builtin FileNotFoundError and 410 as its subclass ResourceRemovedError (dataset or
     submission gone) -- the URL in their message can hold ids like ``cm503...``, so they
     are told apart by type, before classify_error's text fallback. The builtins also
-    cover local file errors (EACCES, ENOENT), which a retry cannot fix either. Every
-    retry layer asks this: classify_error (per call) and the batch loop.
+    cover local file errors (EACCES, ENOENT): a tarball that is not there. GCS raises
+    its own types for the same two cases, a missing or refused object. Every retry
+    layer asks this: classify_error (per call) and the batch loop.
     """
-    return isinstance(exc, (AuthenticationError, PermissionError, FileNotFoundError))
+    return isinstance(
+        exc,
+        (AuthenticationError, PermissionError, FileNotFoundError, GCSNotFound, GCSForbidden),
+    )
 
 
 def _wait_for_retry(retry_state: RetryCallState) -> float:

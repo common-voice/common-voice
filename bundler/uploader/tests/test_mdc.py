@@ -8,6 +8,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 from datacollective import AuthenticationError, Visibility
 from datacollective.errors import ResourceRemovedError
+from google.api_core.exceptions import Forbidden as GCSForbidden
+from google.api_core.exceptions import NotFound as GCSNotFound
 from requests import Response
 from requests.exceptions import HTTPError
 
@@ -70,8 +72,11 @@ class TestWrapException:
             # 404 / 410: the URL in the message holds ids, which can contain "503".
             FileNotFoundError("Resource not found: POST https://m/api/submissions/cm503xk0000000001"),
             ResourceRemovedError("Resource no longer available: GET https://m/api/datasets/cm502q0000000001"),
+            # GCS raises its own types for a missing or refused object (bucket paths hold dates).
+            GCSNotFound("GET https://storage.googleapis.com/b/cv-corpus-25.0-2026-03-09/x"),
+            GCSForbidden("GET https://storage.googleapis.com/b/x: 503 upstream, access denied"),
         ],
-        ids=["401", "403", "404", "410"],
+        ids=["401", "403", "404", "410", "gcs-404", "gcs-403"],
     )
     def test_errors_a_retry_cannot_help_are_never_retried(self, exc: Exception) -> None:
         """Returned unchanged, before the keyword fallback."""

@@ -22,7 +22,7 @@ For architecture and development details see [DEVELOPER.md](DEVELOPER.md).
 - Can stream uploads directly from GCS to MDC without downloading to disk (default for `gs://` base dirs)
 - Can upload multiple locales concurrently via `-j` (default: 4 jobs, streaming mode only)
 - Can upload several parts of one large locale in parallel via `--part-workers` (default: 4 for tarballs of 10 GB or more, streaming mode only)
-- Can auto-retry failed locales up to 3 times before marking them as failed (not when a retry cannot help: the API key or its access is refused, the dataset or submission is gone, or a draft was left behind)
+- Can auto-retry failed locales up to 3 times before marking them as failed (not when a retry cannot help: the API key or its access is refused, the tarball, dataset or submission is missing, or a draft was left behind)
 - Can read files from local directories or GCS buckets (`gs://` URIs)
 - Can handle 429 rate limiting with Retry-After awareness and automatic retries
 - Can recover orphaned drafts on retry -- if upload succeeded but metadata update failed, `--retry-failed` skips re-upload and resumes from step 3
