@@ -24,7 +24,7 @@
     "minimatch": ">=10.2.1"
   },
   "dependencies": {
-    "@google-cloud/storage": "^7.19.0",
+    "@google-cloud/storage": "^8.4.0",
     "bullmq": "^5.81.6",
     "commander": "^14.0.3",
     "csv-parse": "^6.2.1",
