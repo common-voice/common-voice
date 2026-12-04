@@ -16,7 +16,7 @@
       "matchFileNames": ["bundler/uploader/pyproject.toml"],
       "automerge": false,
       "prBodyNotes": [
-        "Regenerate `bundler/uploader/requirements.lock` and `requirements-dev.lock` with the command in each file's header, then run `pytest`, `mypy src/` and `ruff check .` in `bundler/uploader`. For `datacollective`, also update `typings/datacollective/` and check `tests/test_sdk_contract.py`: we call private SDK functions."
+        "Regenerate `bundler/uploader/requirements.lock`, `requirements-dev.lock` and then the image's `bundler/python/requirements.lock` with the command in each file's header, then run `pytest`, `mypy src/` and `ruff check .` in `bundler/uploader`. For `datacollective`, also update `typings/datacollective/` and check `tests/test_sdk_contract.py`: we call private SDK functions."
       ]
     }
   ]

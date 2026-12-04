@@ -1,0 +1,9 @@
+# The bundler image's Python environment (/opt/venv): CorporaCreator, the MDC uploader at the
+# versions its own lock pins (the ones its CI tests), and the build backends both packages
+# are built with (--no-build-isolation). Regenerate requirements.lock with the command in its
+# header, from this folder.
+-r corporacreator.txt
+-c ../uploader/requirements.lock
+mdc-uploader @ ../uploader
+setuptools>=77
+wheel

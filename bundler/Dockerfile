@@ -7,10 +7,9 @@ RUN apt-get update && apt-get install -y \
     git curl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# Python virtual environment
+# Python virtual environment (the venv's own pip; every package comes from python/requirements.lock)
 RUN python3 -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
-RUN pip install --upgrade pip setuptools wheel
 
 WORKDIR /build
 
@@ -20,25 +19,20 @@ ENV PATH="/root/.cargo/bin:$PATH"
 RUN git clone --depth 1 -b release-v1.0.0 \
         https://github.com/common-voice/mp3-duration-reporter.git && \
     cd mp3-duration-reporter && \
-    cargo install --path . --root /usr/local && \
+    cargo install --locked --path . --root /usr/local && \
     cd .. && rm -rf mp3-duration-reporter
 
-# CorporaCreator into the virtual environment
-# v1.5.0: rewritten with polars (replaces pandas+swifter), fixes OOM on large datasets
-RUN git clone --depth 1 -b release-v1.5.0 \
-        https://github.com/common-voice/CorporaCreator.git && \
-    cd CorporaCreator && \
-    pip install . && \
-    cd .. && rm -rf CorporaCreator
-
-# MDC Uploader into the virtual environment: its dependencies from the hash-checked lock,
-# then the package itself without resolving again. pip check covers CorporaCreator's
-# packages too, since both share /opt/venv.
+# CorporaCreator (v1.5.0: polars, fixes OOM on large datasets) and the MDC Uploader into the
+# virtual environment. Every package, build backends included, comes from one hash-checked
+# lock; the two packages are then built from source with those backends, resolving nothing
+# (CorporaCreator at the commit in python/corporacreator.txt).
+COPY python/ /tmp/python/
 COPY uploader/ /tmp/uploader/
-RUN pip install --no-cache-dir --require-hashes -r /tmp/uploader/requirements.lock \
-    && pip install --no-cache-dir --no-deps /tmp/uploader/ \
+RUN pip install --no-cache-dir --require-hashes -r /tmp/python/requirements.lock \
+    && pip install --no-cache-dir --no-deps --no-build-isolation \
+        -r /tmp/python/corporacreator.txt /tmp/uploader/ \
     && pip check \
-    && rm -rf /tmp/uploader/
+    && rm -rf /tmp/python/ /tmp/uploader/
 
 # Node.js application
 WORKDIR /home/node/code

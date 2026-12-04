@@ -10,10 +10,12 @@
 !src
 !queries
 
-# Uploader: pip install from its hashed lock (README.md is the package readme)
+# Python: the image venv's hashed lock and CorporaCreator's pin; the uploader is built from
+# source (README.md is the package readme)
+!python/requirements.lock
+!python/corporacreator.txt
 !uploader/pyproject.toml
 !uploader/README.md
-!uploader/requirements.lock
 !uploader/src
 
 # Never, even inside an allowed folder

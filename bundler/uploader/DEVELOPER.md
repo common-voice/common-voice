@@ -464,11 +464,14 @@ pip install --no-deps -e .
 
 ### Dependency locks
 
-`requirements.lock` (runtime, used by the Dockerfile) and `requirements-dev.lock` (runtime + dev
-tools, used for local setup and CI) pin every package with hashes, for Linux / Python 3.13. After
-changing dependencies in `pyproject.toml`, regenerate both with the command in each file's header
-(needs [uv](https://docs.astral.sh/uv/)), then rebuild the image: its `pip check` also covers
-CorporaCreator, which shares `/opt/venv`.
+`requirements.lock` (runtime, for a local install) and `requirements-dev.lock` (runtime + dev
+tools, used for local setup and CI) pin every package with hashes, for Linux / Python 3.13. The
+image has its own lock, `bundler/python/requirements.lock`: the whole `/opt/venv` it shares with
+CorporaCreator (pinned by commit in `bundler/python/corporacreator.txt`), constrained to the
+versions `requirements.lock` pins, plus the build backends both packages are built with. After
+changing dependencies in `pyproject.toml`, regenerate all three with the command in each file's
+header (needs [uv](https://docs.astral.sh/uv/); this lock first, the image lock last, from its
+folder), then rebuild the image: its `pip check` covers both packages.
 
 ### Run Tests
 
@@ -613,12 +616,14 @@ The shell wrapper is the primary entry point in both container and local environ
 
 ### Dockerfile additions
 
-The Dockerfile installs the uploader into the venv at `/opt/venv` (shared with CorporaCreator):
-locked dependencies first, hash-checked, then the package itself without re-resolving:
+The Dockerfile installs the uploader into the venv at `/opt/venv` (shared with CorporaCreator).
+Every package, the build backends included, comes from the image's hash-checked lock; then both
+packages are built from source with those backends, resolving and fetching nothing else:
 
 ```dockerfile
-RUN pip install --no-cache-dir --require-hashes -r /tmp/uploader/requirements.lock \
-    && pip install --no-cache-dir --no-deps /tmp/uploader/ \
+RUN pip install --no-cache-dir --require-hashes -r /tmp/python/requirements.lock \
+    && pip install --no-cache-dir --no-deps --no-build-isolation \
+        -r /tmp/python/corporacreator.txt /tmp/uploader/ \
     && pip check
 ```
 
