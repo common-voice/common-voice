@@ -2,7 +2,7 @@
 
 Source of truth: Common Voice languagedata API.
 Stores full LanguageData entries (mirrors common/language.ts).
-Extras appended for locales missing from the API (el-CY, ms-MY, pt-BR).
+Extras appended for locales missing from the API (el-CY, ms-MY, pt-BR, ts-MZ).
 
 Usage:
     language.init()
@@ -55,6 +55,15 @@ class LanguageRegistry:
             code="pt-BR",
             native_name="português brasileiro",
             english_name="Brazilian Portuguese",
+            text_direction="LTR",
+            variants=[],
+            predefined_accents=[],
+        ),
+        "ts-MZ": LanguageData(
+            id=0,
+            code="ts-MZ",
+            native_name="Xichangana",
+            english_name="Xichangana",
             text_direction="LTR",
             variants=[],
             predefined_accents=[],

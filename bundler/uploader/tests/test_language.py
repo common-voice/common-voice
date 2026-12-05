@@ -77,7 +77,7 @@ class TestLanguageRegistryInit:
 
     @patch("mdc_uploader.language.httpx.Client")
     def test_extras_appended(self, mock_client_cls: MagicMock) -> None:
-        """Extras (el-CY, ms-MY, pt-BR) are appended after API fetch."""
+        """Extras (el-CY, ms-MY, pt-BR, ts-MZ) are appended after API fetch."""
         _mock_api(
             mock_client_cls,
             [
@@ -94,6 +94,8 @@ class TestLanguageRegistryInit:
         assert ms["english_name"] == "Bahasa Malay"
         pt = reg.find("pt-BR")
         assert pt["english_name"] == "Brazilian Portuguese"
+        ts = reg.find("ts-MZ")
+        assert ts["english_name"] == "Xichangana"
 
     @patch("mdc_uploader.language.httpx.Client")
     def test_extras_dont_override_api(self, mock_client_cls: MagicMock) -> None:

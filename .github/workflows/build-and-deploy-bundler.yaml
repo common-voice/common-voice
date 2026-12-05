@@ -88,7 +88,7 @@ jobs:
     name: Build and Push Bundler Image
     needs: [test, uploader_test]
     # Both test jobs must pass or be skipped (run_tests=false)
-    if: ${{ always() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     runs-on: ubuntu-latest
     environment: build
     permissions:
