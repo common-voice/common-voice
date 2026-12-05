@@ -72,7 +72,7 @@ Environment variables:
     type=str,
     default=None,
     help="Space-separated locale codes to upload. When omitted, all locales are "
-    "auto-detected from the release directory and sorted smallest-first.",
+    "auto-detected from the release directory. Uploads start largest-first.",
 )
 @click.option(
     "-rt",
