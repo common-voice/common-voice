@@ -202,7 +202,7 @@ Additionally, `_preserve_sdk_state_local()` copies SDK state from next to the ta
 `language.py` uses a `LanguageRegistry` class to resolve locale codes to English/native name pairs.
 
 1. Fetches all locales from `commonvoice.mozilla.org/api/v1/languagedata`
-2. Appends hardcoded extras for locales missing from the API (el-CY, ms-MY, pt-BR)
+2. Appends hardcoded extras for locales missing from the API (el-CY, ms-MY, pt-BR, ts-MZ)
 3. API entries take priority -- extras only fill gaps
 4. All locales are kept regardless of `is_contributable` flag (SPS locales may have `is_contributable=0`)
 5. API failure is fatal -- language names are required for correct MDC metadata
