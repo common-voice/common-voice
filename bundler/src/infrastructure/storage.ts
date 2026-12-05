@@ -1,8 +1,19 @@
 import { Storage } from '@google-cloud/storage'
 import { taskEither as TE } from 'fp-ts'
+import { setMaxListeners } from 'node:events'
+import { buffer } from 'node:stream/consumers'
 import { Readable } from 'stream'
 import { getEnvironment, getStorageLocalEndpoint } from '../config'
 import { logger } from './logger'
+
+// Each GCS download puts 12 'error' and 11 'close' listeners on its HTTP response body,
+// over Node's default of 10, so every download would print a MaxListenersExceededWarning.
+// The body has two readers: teeny-request pipes it into a stream that @google-cloud/storage
+// only drains, and storage pipes it again through its checksum validator. The count is
+// fixed per download, not a leak. teeny-request emits that body as the 'response' event,
+// so the limit is raised on it alone; every other emitter keeps Node's default.
+// Re-check with storage.test.ts after upgrading @google-cloud/storage or teeny-request.
+const RESPONSE_MAX_LISTENERS = 16
 
 export type Metadata = { size: string; crc32c: string }
 
@@ -87,15 +98,22 @@ const getMetadata =
     )
   }
 
+// file.download() reads this same stream, but gives no access to its 'response' event.
+const openReadStream = (storage: Storage, bucket: string, path: string): Readable =>
+  storage
+    .bucket(bucket)
+    .file(path)
+    .createReadStream()
+    .on('response', (res: unknown) => {
+      if (res instanceof Readable) setMaxListeners(RESPONSE_MAX_LISTENERS, res)
+    })
+
 const downloadFile =
   (storage: Storage) =>
   (bucket: string) =>
   (path: string): TE.TaskEither<Error, Buffer> => {
     return TE.tryCatch(
-      async () => {
-        const [buffer] = await storage.bucket(bucket).file(path).download()
-        return buffer
-      },
+      () => buffer(openReadStream(storage, bucket, path)),
       (err: unknown) => Error(String(err)),
     )
   }
@@ -104,7 +122,7 @@ const streamDownloadFile =
   (storage: Storage) =>
   (bucket: string) =>
   (path: string): Readable => {
-    return storage.bucket(bucket).file(path).createReadStream()
+    return openReadStream(storage, bucket, path)
   }
 
 const fileExists =
