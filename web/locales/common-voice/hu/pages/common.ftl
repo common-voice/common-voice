@@ -239,6 +239,7 @@ vot = Vót
 wep = Vesztfáliai
 wes = Kameruni pidzsin
 wo = Volof
+wuu = Vu kínai
 xh = Xhosza
 yi = Jiddis
 yo = Joruba
