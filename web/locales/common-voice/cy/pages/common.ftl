@@ -435,6 +435,7 @@ wbl = Wakhi
 wep = Westffalieg
 wes = Pidgin Cameroon
 wo = Wolof
+wuu = Wu Tsieineaidd
 xdq = Kaitag
 xh = Xhosa
 xhe = Ketrani
