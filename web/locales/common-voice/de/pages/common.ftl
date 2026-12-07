@@ -435,6 +435,7 @@ wbl = Wakhi
 wep = Westfälisch
 wes = Kameruner Pidgin
 wo = Wolof
+wuu = Wu-Chinesisch
 xdq = Kaitag
 xh = Xhosa
 xhe = Ketrani
