@@ -435,6 +435,7 @@ wbl = Wakhi
 wep = Westfalšćina
 wes = Kameruński pidgin
 wo = Wolof
+wuu = Chinšćina Wu
 xdq = Kaitagšćina
 xh = Xhosa
 xhe = Ketrani
