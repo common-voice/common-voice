@@ -435,6 +435,7 @@ wbl = Wakhi
 wep = Vestfálčina
 wes = Kamerunská lámaná čínština
 wo = Volofčina
+wuu = Čínština Wu
 xdq = Kaitag
 xh = Xhoština
 xhe = Ketrani
