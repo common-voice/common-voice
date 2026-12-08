@@ -15,6 +15,7 @@ import { cleanCacheDir } from '../infrastructure/cleanCacheDir'
 const RERUN: Record<string, (locale: string) => string> = {
   processLocale: locale => `-l ${locale}`,
   processVariants: locale => `-t variants -l ${locale}`,
+  generateStatistics: locale => `-t statistics -l ${locale}`,
 }
 
 /**

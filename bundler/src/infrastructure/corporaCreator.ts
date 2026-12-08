@@ -142,9 +142,10 @@ const runCorporaCreatorPromise = (locale: string, releaseDirPath: string) =>
       if (all.length > MAX_STDERR) stderrCut = true
       stderrBuf = all.slice(-MAX_STDERR)
     })
-    // A cut buffer starts inside a line: drop that fragment when a whole line follows it.
+    // A cut buffer starts inside a line: drop that fragment up to the first
+    // line end, '\n' or '\r' (progress output ends its lines with '\r').
     const keptStderrLines = () =>
-      stderrLines(stderrCut ? stderrBuf.slice(stderrBuf.indexOf('\n') + 1) : stderrBuf)
+      stderrLines(stderrCut ? stderrBuf.slice(stderrBuf.search(/[\r\n]/) + 1) : stderrBuf)
 
     const stderrLS = isLive
       ? createLineStream(line => {

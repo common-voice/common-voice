@@ -142,6 +142,18 @@ describe('processLocale: one row for every build that ends', () => {
     expect(order(flushReleaseLogs)).toBeLessThan(order(redisClient.hdel))
   })
 
+  it('writes one error row and removes its entry when setting the entry\'s expiry fails after the claim', async () => {
+    ;(redisClient.expire as jest.Mock).mockRejectedValueOnce(new Error('READONLY'))
+
+    await expect(processLocale(job)).rejects.toThrow('READONLY')
+
+    expect(flushReleaseLogs).toHaveBeenCalledTimes(1)
+    expect(flushReleaseLogs).toHaveBeenCalledWith(expect.objectContaining({ locale: 'rw' }), {
+      error: 'Error: READONLY',
+    })
+    expect(redisClient.hdel).toHaveBeenCalledWith(expect.stringContaining('cv-corpus-test'), 'rw')
+  })
+
   it('removes the processing entry even when writing the row fails', async () => {
     ;(flushReleaseLogs as jest.Mock).mockRejectedValueOnce(new Error('Redis is down'))
 

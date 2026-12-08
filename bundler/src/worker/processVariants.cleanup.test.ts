@@ -197,6 +197,18 @@ describe('processVariants: what a variant leaves behind', () => {
     expect(outcomesOfVariant()).toEqual([{ error: expect.stringMatching(/^Failed to reconstruct clips\.tsv: .+/) }])
   })
 
+  it('records every variant as an error with the reason when the old clips.tsv cannot be removed', async () => {
+    ;(extractTar as jest.Mock).mockImplementation((_file: string, outDir: string) => async () => {
+      writeFullRelease(outDir)
+      fs.mkdirSync(path.join(outDir, RELEASE, 'cy', 'clips.tsv'))
+      return E.right(undefined)
+    })
+
+    await runVariants()
+
+    expect(outcomesOfVariant()).toEqual([{ error: expect.stringMatching(/^Failed to reconstruct clips\.tsv: .+/) }])
+  })
+
   it('records a variant whose step throws as an error with the reason', async () => {
     ;(corporaCreatorPipeline as jest.Mock).mockImplementation(() => {
       throw new Error('spawn ENOMEM')

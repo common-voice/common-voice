@@ -40,6 +40,15 @@ describe('logFailedJob', () => {
     )
   })
 
+  it('names a failed statistics job with the statistics rerun', () => {
+    logFailedJob(job('generateStatistics', { locale: 'ca' }), new Error('job stalled more than allowable limit'))
+
+    expect(error).toHaveBeenCalledWith(
+      'WORKER',
+      '[ca] generateStatistics failed: job stalled more than allowable limit. Once no job of this release is running, rerun it with -t statistics -l ca',
+    )
+  })
+
   it('logs a failed job of any other kind with its reason', () => {
     logFailedJob(job('init', { languages: [] }), new Error('Redis is down'))
     logFailedJob(undefined, new Error('job stalled more than allowable limit'))

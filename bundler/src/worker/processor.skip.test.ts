@@ -99,4 +99,18 @@ describe('processLocale: a language another pod holds', () => {
     expect(redisClient.hset).toHaveBeenCalledWith(expect.stringContaining('cv-corpus-test'), 'en', expect.any(String))
     expect(runFetchAllClipsForLocale).toHaveBeenCalled()
   })
+
+  it('writes an error row and removes the entry when taking over a stale entry fails', async () => {
+    jest.spyOn(logger, 'warn').mockImplementation(() => undefined)
+    entryAge(PROCESSING_STALE_MS + 1_000)
+    ;(redisClient.hset as jest.Mock).mockRejectedValueOnce(new Error('READONLY'))
+
+    await expect(processLocale(job)).rejects.toThrow('READONLY')
+
+    expect(flushReleaseLogs).toHaveBeenCalledWith(expect.objectContaining({ locale: 'en' }), {
+      error: 'Error: READONLY',
+    })
+    expect(redisClient.hdel).toHaveBeenCalledWith(expect.stringContaining('cv-corpus-test'), 'en')
+    expect(runFetchAllClipsForLocale).not.toHaveBeenCalled()
+  })
 })

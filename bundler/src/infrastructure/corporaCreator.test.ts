@@ -77,6 +77,18 @@ describe.each<Verbosity>(['normal', 'verbose'])('corporaCreatorPipeline (%s)', v
     }
   })
 
+  // Progress output ends its lines with '\r': the cut fragment ends at the first one.
+  it('keeps the last stderr line after more than 64 KB of carriage-return progress', async () => {
+    ;(spawn as jest.Mock).mockReturnValue(
+      fakeProcess(1, null, `${'progress\r'.repeat(10_000)}ValueError: the real cause\n`),
+    )
+    const result = await run()
+    expect(result._tag).toBe('Left')
+    if (result._tag === 'Left') {
+      expect(result.left.message).toBe('create-corpora exited with code 1: ValueError: the real cause')
+    }
+  })
+
   it('keeps a character whole when stderr splits it across two chunks', async () => {
     const line = Buffer.from('ValueError: caf\u00e9\n')
     const cut = line.indexOf(0xa9) // the second byte of the two-byte e-acute

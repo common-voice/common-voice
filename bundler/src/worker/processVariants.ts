@@ -378,12 +378,12 @@ const reconstructClipsTsv = (
   // an earlier pipeline run (e.g. the full release that produced the tarball)
   // would survive tar extraction (clips.tsv is excluded from the tarball) and
   // the CC output rows would be appended to it, doubling the entries.
-  if (fs.existsSync(clipsTsvPath)) {
-    fs.rmSync(clipsTsvPath)
-  }
-
+  // Inside the TaskEither, so a failed removal is a Left like the rest.
   return pipe(
-    TE.Do,
+    TE.tryCatch(
+      () => fs.promises.rm(clipsTsvPath, { force: true }),
+      reason => (reason instanceof Error ? reason : Error(String(reason))),
+    ),
     TE.chain(() => concatFiles(filepaths[0], clipsTsvPath)),
     TE.chain(() =>
       concatFiles(filepaths[1], clipsTsvPath, { skipFirstLine: true }),
