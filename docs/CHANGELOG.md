@@ -33,11 +33,22 @@
 
 ### Changes merged after current release
 
+- Fix: Bundler release correctness: count votes once and up to the cut-off, never fail a language silently; recompute clip states after deleted votes by [@moz-bozden](https://github.com/moz-bozden) in [#5596](https://github.com/common-voice/common-voice/pull/5596)
+- Fix: Bundler download warnings, uploader `ts-MZ` locale, and workflow fixes by [@moz-bozden](https://github.com/moz-bozden) in [#5593](https://github.com/common-voice/common-voice/pull/5593)
+- Chore: Update bundler and uploader dependencies, and fine-tune uploads by [@moz-bozden](https://github.com/moz-bozden) in [#5591](https://github.com/common-voice/common-voice/pull/5591)
+
 #### Data Changes after current release
+
+- Welcome to new language Wu Chinese (`wuu`)
 
 #### Spontaneous Speech Changes after current release
 
+- Bundler: Fix empty corpus file headers and the `--until` cut-off by [@moz-bozden](https://github.com/moz-bozden) in [#571](https://github.com/common-voice/spontaneous-speech/pull/571)
+- Chore: Update bundler and post-process-corpus dependencies by [@moz-bozden](https://github.com/moz-bozden) in [#570](https://github.com/common-voice/spontaneous-speech/pull/570)
+
 ##### SS Data Changes after current release
+
+- Add Nyungwe (`nyu`) questions by [@moz-acfort](https://github.com/moz-acfort) in [#569](https://github.com/common-voice/spontaneous-speech/pull/569)
 
 ---
 
