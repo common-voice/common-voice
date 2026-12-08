@@ -35,7 +35,7 @@ const replaceWhitespaces = () =>
 const fetchSentences =
   (validated: boolean) =>
   (releaseDirPath: string) =>
-  (locale: string, license?: string) =>
+  (locale: string, until: string, license?: string) =>
     TE.tryCatch(async () => {
       const queryFile = validated
         ? 'getValidatedSentences.sql'
@@ -49,7 +49,14 @@ const fetchSentences =
         fs.readFileSync(path.join(getQueriesDir(), queryFile), {
           encoding: 'utf-8',
         }),
-        [locale, license || null, license || null, license || null],
+        [
+          // The unvalidated query bounds the sentence votes first, then the sentences
+          ...(validated ? [until] : [until, until]),
+          locale,
+          license || null,
+          license || null,
+          license || null,
+        ],
       )
 
       const writeStream = fs.createWriteStream(
@@ -85,11 +92,15 @@ export const runFetchSentencesForLocale = (): RTE.ReaderTaskEither<
 > => {
   return pipe(
     RTE.ask<AppEnv>(),
-    RTE.chainTaskEitherK(({ locale, releaseDirPath, license }) =>
+    RTE.chainTaskEitherK(({ locale, releaseDirPath, until, license }) =>
       pipe(
         TE.Do,
-        TE.chain(() => fetchSentences(true)(releaseDirPath)(locale, license)),
-        TE.chain(() => fetchSentences(false)(releaseDirPath)(locale, license)),
+        TE.chain(() =>
+          fetchSentences(true)(releaseDirPath)(locale, until, license),
+        ),
+        TE.chain(() =>
+          fetchSentences(false)(releaseDirPath)(locale, until, license),
+        ),
       ),
     ),
   )

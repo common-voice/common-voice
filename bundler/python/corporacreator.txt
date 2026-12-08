@@ -1,5 +1,5 @@
-# CorporaCreator for the bundler image, pinned to the commit of its release-v1.5.0 tag (a tag
+# CorporaCreator for the bundler image, pinned to the commit of its release-v1.5.1 tag (a tag
 # can move, a commit cannot). Read by requirements.in (its dependencies, locked) and by the
 # Dockerfile (the package itself, built with --no-deps). Change the commit, then regenerate
 # requirements.lock.
-corporacreator @ git+https://github.com/common-voice/CorporaCreator@23a4d9b92225aa1f2f0618676f61a10b9506db7d
+corporacreator @ git+https://github.com/common-voice/CorporaCreator@67169fc54713380c8b1d5d4298defaca43811cf2

@@ -9,19 +9,20 @@ For usage and CLI reference see [README.md](README.md).
 
 For each locale the processing pipeline runs these steps:
 
-1. Checks the minority-language rule (< 5 unique speakers -> age/gender redacted)
-2. Fetches MP3 clips -- streams previous-release and delta tarballs from GCS directly through `tar -xzf -` into the working directory (tarballs never land on disk), then prunes GDPR-deleted clips via a shell `sort`+`comm` pass against the DB query, with individual GCS download as a fallback for missing clips
-3. Measures total audio duration via the `mp3-duration-reporter` binary
-4. Filters problem clips -- clips exceeding 30 s are excluded; clips below 500 ms or between 17-30 s are flagged as warnings but kept
-5. Runs CorporaCreator (Python) to split clips into `train / dev / test` sets
-6. Writes reported and validated sentences TSVs
-7. Generates a datasheet (`README.md`) for the locale
-8. Compresses all locale files into a `.tar.gz` and streams it directly to GCS (no local tarball)
-9. Streams a metadata-only `.tar.gz` archive directly to GCS
-10. Calculates and uploads per-locale stats JSON
-11. Cleans up temporary files
-12. Flushes the process log and problem-clip report to Redis; GCS snapshots are uploaded every 10 completed locales and at the end of the run
-13. On the final locale: cleans up all release-scoped Redis keys and drains the BullMQ queue
+1. Fetches MP3 clips -- streams previous-release and delta tarballs from GCS directly through `tar -xzf -` into the working directory (tarballs never land on disk), then prunes GDPR-deleted clips via a shell `sort`+`comm` pass against the DB query. Each clip still missing on disk is then downloaded from GCS, except one the previous release's problem-clip file excludes for a reason found in the audio (`TOO_SMALL`, `TOO_LONG`, `DURATION_ZERO`) that today's limit still gives from its logged value: it keeps that reason without a request
+2. Measures total audio duration via the `mp3-duration-reporter` binary
+3. Filters problem clips -- clips of 0 ms or exceeding 30 s are excluded; clips below 500 ms or between 17-30 s are flagged as warnings but kept
+4. Uploads the archive's problem-clip file (full builds), which the next full build reads; a failed upload fails the locale before anything of it is published
+5. Applies the rule of five to the archive's final `clips.tsv` (full, delta or variant): with fewer than 5 unique speakers, `age` and `gender` are left empty
+6. Runs CorporaCreator (Python) to split clips into `train / dev / test` sets
+7. Writes reported and validated sentences TSVs
+8. Generates a datasheet (`README.md`) for the locale
+9. Compresses all locale files into a `.tar.gz` and streams it directly to GCS (no local tarball)
+10. Streams a metadata-only `.tar.gz` archive directly to GCS
+11. Calculates and uploads per-locale stats JSON
+12. Cleans up temporary files
+13. Pushes the problem-clip rows (full builds) and the process log to Redis; GCS snapshots are uploaded every 10 completed locales and at the end of the run
+14. On the final locale: cleans up all release-scoped Redis keys and drains the BullMQ queue
 
 ---
 
@@ -89,7 +90,7 @@ All logs and stats are already persisted in GCS at this point. Redis keys have a
 
 ## Variant releases
 
-Variant releases produce one tarball per (locale, variant) combination. Requires a completed `full` release -- the bundler downloads the full tarball (derived from `-r`), filters clips by the `variant` column, runs CorporaCreator on each subset, and uploads to a `-variants` GCS directory. Dispatches one BullMQ job per locale (not per variant) -- each job loops over the locale's variants internally.
+Variant releases produce one tarball per (locale, variant) combination. Requires a completed `full` release -- the bundler downloads the full tarball (derived from `-r`), filters clips by the `variant` column, runs CorporaCreator on each subset, and uploads to a `-variants` GCS directory. The full archive has already been through the problem-clip filter, so a variant writes no problem-clip file or report, and its process-log row counts no problem clips: the full release's problem-clip file and report hold them. Dispatches one BullMQ job per locale (not per variant) -- each job loops over the locale's variants internally.
 
 ---
 
@@ -106,14 +107,14 @@ bundler/
 │   │   ├── datasheets.ts     # DATASHEETS_BASE_URL, Modality, modality-key mapping
 │   │   └── redisKeys.ts      # Redis key builders (scripted: namespace)
 │   ├── core/                 # Domain logic
-│   │   ├── clips.ts          # Clip fetch (stream-extract + GDPR prune), TSV streaming, minority-language filter
+│   │   ├── clips.ts          # Clip fetch (stream-extract + GDPR prune, GCS for missing clips), TSV streaming
 │   │   ├── compress.ts       # tar.gz streaming to GCS and filename helpers
 │   │   ├── datasheets.ts     # Datasheet generation from cv-datasheets templates
 │   │   ├── metadata.ts       # Metadata-only archive
-│   │   ├── problemClips.ts   # Problem-clip duration filter + Redis push
+│   │   ├── problemClips.ts   # Problem-clip exclusion rules, duration filter, per-archive file, Redis push
 │   │   ├── releaseLogger.ts  # Per-locale process log, GCS flush via Redis
 │   │   ├── reportedSentences.ts
-│   │   ├── ruleOfFive.ts     # Minority-language check (< 5 speakers)
+│   │   ├── ruleOfFive.ts     # Rule of five: < 5 speakers in an archive -> age/gender empty
 │   │   ├── sentences.ts      # Validated / unvalidated sentence TSVs
 │   │   ├── localeData.ts     # Shared locale data extraction (clips, sentences, buckets, durations)
 │   │   ├── stats.ts          # Per-locale statistics JSON (reads from localeData)
@@ -172,6 +173,9 @@ cv-corpus-25.0-2026-03-06/
 │   ├── cv-datasheet-25.0-2026-03-06-tr.md
 │   └── ...
 └── logs/
+    ├── problem-clips/
+    │   ├── en.tsv                          # one archive's problem clips; the next full build keeps their reasons
+    │   └── ...                             # header only when there are none; a licensed archive's is <release>-licensed/logs/problem-clips/en-<sanitised licence>.tsv
     ├── problem-clips-20260322T143005.tsv   # clips excluded or flagged during processing
     └── process-log-20260322T143005.tsv     # one row per locale: duration, clip count, speed, status
 ```
@@ -193,7 +197,6 @@ cv-corpus-25.0-2026-03-06-variants/
 │   ├── cv-metadata-25.0-2026-03-06-cy-southwes.tar.gz
 │   └── ...
 └── logs/
-    ├── problem-clips-20260322T143005.tsv
     └── process-log-20260322T143005.tsv
 ```
 
@@ -249,16 +252,24 @@ npx jest src/core/datasheets.e2e.test.ts        # e2e (skipped in CI; requires n
 | `src/core/datasheets.test.ts`                  | Template filling, replacement map, table builders, dangling header cleanup                      |
 | `src/core/datasheets.e2e.test.ts`              | Full pipeline with live GitHub data (skipped in CI)                                             |
 | `src/core/localeData.test.ts`                  | Clips.tsv scanning, sentence file scanning, locale data orchestration, source filtering         |
+| `src/core/locales.test.ts`                     | Delta selection: a language (or licence) with a new clip only                                   |
 | `src/core/metadata.test.ts`                    | Metadata archive helpers                                                                        |
-| `src/core/problemClips.test.ts`                | Duration filter classification, clips.tsv rewrite, Redis push, TTL                              |
+| `src/core/problemClipCarry.test.ts`            | Missing clips: the previous release's reasons kept, the rest asked from GCS; the size limit's edge |
+| `src/core/problemClips.test.ts`                | Duration filter classification, clips.tsv rewrite, problem-clip file upload and bucket, Redis push, TTL, carried reasons judged by today's limits |
 | `src/core/releaseLogger.test.ts`               | Process-log row format, GCS flush triggers, Redis key routing, progress throttle, error swallow |
+| `src/core/ruleOfFive.test.ts`                  | Rule of five: speaker count, age/gender emptied under 5, after the problem-clip filter, a missing column refused |
+| `src/core/sentences.test.ts`                   | Sentence queries: every bind in order (unlicensed and licensed), each domain once and ordered, a sentence's variant from its lowest metadata id that has one |
 | `src/core/stats.test.ts`                       | `unitToHours` conversion, `buildLocale` mapping from `LocaleReleaseData`                        |
 | `src/core/utils.test.ts`                       | `countLinesInFile`, `unitToHours`, `formatDuration`, `renderBar`, `formatCompact`, `formatEta`  |
 | `src/infrastructure/datasheetsFetcher.test.ts` | Local file loading, modality mapping, error recovery                                            |
 | `src/infrastructure/lineStream.test.ts`        | Partial-line buffering, multi-chunk assembly, flush, empty-line skipping                        |
 | `src/infrastructure/logger.test.ts`            | `applyVerbosity` log-level mapping, `getVerbosity` state, output suppression/promotion          |
 | `src/worker/processor.test.ts`                 | Job environment derivation, `uploadPath` precomputation, `--force`/`--verbosity` passthrough    |
-| `src/worker/processVariants.test.ts`           | Variant clip/duration filtering, env derivation, locale column rewriting                        |
+| `src/worker/processor.ruleOfFive.test.ts`      | Rule of five through `processLocale`, as CorporaCreator reads `clips.tsv`                       |
+| `src/worker/processor.problemClips.test.ts`    | The problem-clip file uploaded before CorporaCreator; a failed upload fails the locale first    |
+| `src/worker/processVariants.test.ts`           | Variant clip/duration filtering (columns by name), env derivation, locale column rewriting      |
+| `src/worker/processVariants.ruleOfFive.test.ts` | Rule of five per variant archive; a failed rule skips the variant as an error                  |
+| `src/worker/processVariants.cleanup.test.ts`   | A variant writes no problem-clip file or rows; its working directory is removed when it is done, skipped or failed (kept after a failure on a local run) |
 
 ---
 
