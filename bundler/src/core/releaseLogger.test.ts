@@ -7,6 +7,7 @@ jest.mock('../infrastructure/queue')
 jest.mock('../config', () => ({
   ...jest.requireActual('../config'),
   RELEASE_LOG_FINAL_UPLOAD_RETRY_MS: 0,
+  RELEASE_LOG_ROW_RETRY_MS: 0,
 }))
 
 import { redisClient } from '../infrastructure/redis'
@@ -224,8 +225,38 @@ describe('flushReleaseLogs', () => {
     expect(held.some(commands => ['rpush', 'hset', 'hlen'].every(c => commands.includes(c)))).toBe(true)
   })
 
+  const credits = () => mockRedis.hset.mock.calls.filter(c => c[0] === 'scripted:clips:credited:cv-corpus-25.0-2026-03-06')
+
+  // Without the row the run never counts the tarball, and never ends.
+  it('retries a MULTI that fails, and records the row and the outcome once Redis answers', async () => {
+    mockMulti.mockImplementationOnce(() => {
+      throw new Error('Connection is closed.')
+    })
+    const warn = jest.spyOn(logger, 'warn')
+
+    await flushReleaseLogs(makeEnv({ clipCount: 7 }), 'success')
+
+    expect(mockMulti).toHaveBeenCalledTimes(2)
+    expect(mockRedis.rpush).toHaveBeenCalledTimes(1)
+    expect(mockRedis.hset).toHaveBeenCalledWith(
+      'scripted:logged:cv-corpus-25.0-2026-03-06',
+      'cv-corpus-25.0-2026-03-06/cv-corpus-25.0-2026-03-06-en.tar.gz',
+      'success',
+    )
+    expect(credits()).toHaveLength(1)
+    expect(warn.mock.calls.some(c => c.join(' ').includes('attempt 1 of 3'))).toBe(true)
+    warn.mockRestore()
+  })
+
+  // A MULTI that answers with this.
+  const multiAnswering = (replies: unknown) => () => {
+    const chain: Record<string, unknown> = { exec: async () => replies }
+    for (const command of ['rpush', 'hget', 'hset', 'hlen', 'expire']) chain[command] = () => chain
+    return chain
+  }
+
   // Without its replies the outcome is unknown: counting it could end the run
-  // early, so the flush stops and logs why.
+  // early, so the flush stops, after its retries, and logs why.
   it.each([
     ['aborted', null, 'aborted'],
     [
@@ -233,23 +264,18 @@ describe('flushReleaseLogs', () => {
       [[null, 1], [null, null], [new Error('WRONGTYPE'), null], [null, 1], [null, 1], [null, 1], [null, 1]],
       'WRONGTYPE',
     ],
-  ])('counts nothing and logs the failure when the MULTI is %s', async (_, replies, reason) => {
-    mockMulti.mockImplementationOnce(() => {
-      const chain: Record<string, unknown> = { exec: async () => replies }
-      for (const command of ['rpush', 'hget', 'hset', 'hlen', 'expire']) chain[command] = () => chain
-      return chain
-    })
+  ])('counts nothing and logs the failure when the MULTI is %s three times', async (_, replies, reason) => {
+    for (let i = 0; i < 3; i++) mockMulti.mockImplementationOnce(multiAnswering(replies))
     const error = jest.spyOn(logger, 'error')
 
     await flushReleaseLogs(makeEnv({ clipCount: 7 }), 'success')
 
-    expect(mockRedis.incrby).not.toHaveBeenCalled()
+    expect(mockMulti).toHaveBeenCalledTimes(3)
+    expect(credits()).toHaveLength(0)
     const lines = error.mock.calls.map(c => c.join(' '))
     expect(lines.some(l => l.includes('Failed to flush release logs') && l.includes(reason))).toBe(true)
     error.mockRestore()
   })
-
-  const credits = () => mockRedis.hset.mock.calls.filter(c => c[0] === 'scripted:clips:credited:cv-corpus-25.0-2026-03-06')
 
   // A skipped or failed job may already have counted the clips: the success
   // sets its count in their place, so a 7-clip tarball counts 7, not 14.

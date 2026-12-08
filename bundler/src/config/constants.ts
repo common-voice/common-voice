@@ -162,6 +162,14 @@ export const RELEASE_LOG_FLUSH_MAX_AGE_MS = 10 * 60 * 1000
 export const RELEASE_LOG_KEY_TTL_SEC = TimeUnitsSec.DAY
 
 /**
+ * Attempts at writing a tarball's process-log row and outcome (one MULTI), and
+ * the wait before each retry. The Redis client has retried the command
+ * already; without the row the run never counts the tarball, and never ends.
+ */
+export const RELEASE_LOG_ROW_ATTEMPTS = 3
+export const RELEASE_LOG_ROW_RETRY_MS = 30_000 // 30 s
+
+/**
  * Attempts at the end-of-run upload of a group's log snapshots, and the wait
  * before each retry. No later job retries them: the run's last group
  * deletes the keys after this upload.

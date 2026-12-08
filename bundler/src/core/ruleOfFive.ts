@@ -21,28 +21,32 @@ const GENDER_COL_IDX = TSV_COLUMNS.indexOf('gender')
  * whole, never a slice of it: the full or delta archive counts every speaker
  * in its own clips.tsv, and a variant counts only in its own variant archive,
  * so a variant spoken by fewer than five people keeps age and gender in the
- * full archive of a language with five or more speakers. The file is rewritten
- * to a temporary file and renamed over it. Returns true when the columns were
- * blanked.
+ * full archive of a language with five or more speakers. The count stops, and
+ * the file is closed, at `minimumSpeakers`: the answer cannot change after it.
+ * The file is rewritten to a temporary file and renamed over it. Returns true
+ * when the columns were blanked.
  */
 export const blankDemographicsBelowMinimum = async (
   clipsTsv: string,
   minimumSpeakers: number,
 ): Promise<boolean> => {
   const speakers = new Set<string>()
+  const input = fs.createReadStream(clipsTsv, { encoding: 'utf-8' })
   let isHeader = true
-  for await (const line of createInterface({
-    input: fs.createReadStream(clipsTsv, { encoding: 'utf-8' }),
-    crlfDelay: Infinity,
-  })) {
-    if (isHeader) {
-      isHeader = false
-      continue
+  try {
+    for await (const line of createInterface({ input, crlfDelay: Infinity })) {
+      if (isHeader) {
+        isHeader = false
+        continue
+      }
+      if (!line.trim()) continue
+      speakers.add(line.split('\t')[CLIENT_ID_COL_IDX])
+      if (speakers.size >= minimumSpeakers) return false
     }
-    if (!line.trim()) continue
-    speakers.add(line.split('\t')[CLIENT_ID_COL_IDX])
+  } finally {
+    // Leaving the loop closes the line reader, not the file.
+    input.destroy()
   }
-  if (speakers.size >= minimumSpeakers) return false
 
   await rewriteLines(clipsTsv, (line, index) => {
     if (index === 0 || !line.trim()) return line

@@ -315,6 +315,55 @@ describe('processLocale: a language that is not forced', () => {
   })
 })
 
+// A Redis or bucket call before the build fails: the job fails, and its row
+// keeps the run's count whole.
+describe('processLocale: a failure before the build', () => {
+  it('writes an error row and fails the job when the done-set check fails', async () => {
+    asMock(redisClient.sismember).mockRejectedValueOnce(new Error('Connection is closed.'))
+
+    await expect(processLocale(notForced)).rejects.toThrow('Connection is closed.')
+
+    expect(firstStep).not.toHaveBeenCalled()
+    expect(flush).toHaveBeenCalledTimes(1)
+    const [env, status] = flush.mock.calls[0] as [AppEnv, string]
+    expect(status).toBe('error')
+    expect(env.errorMessage).toContain('before the build')
+    expect(env.errorMessage).toContain('Connection is closed.')
+  })
+
+  it('writes an error row when recording an archive found in the bucket fails', async () => {
+    asMock(doesFileExistInBucket).mockReturnValue(() => TE.right(true))
+    asMock(redisClient.sadd).mockRejectedValueOnce(new Error('Connection is closed.'))
+
+    await expect(processLocale(notForced)).rejects.toThrow('Connection is closed.')
+
+    expect(flush).toHaveBeenCalledWith(expect.anything(), 'error')
+  })
+
+  it('releases its own entry and writes the error row when the claim\'s TTL cannot be set', async () => {
+    asMock(redisClient.expire).mockRejectedValueOnce(new Error('Connection is closed.'))
+
+    await expect(processLocale(job)).rejects.toThrow('Connection is closed.')
+
+    expect(firstStep).not.toHaveBeenCalled()
+    // Its own heartbeat would hide the language from the row and from a copy.
+    expect(hash(PROCESSING).has('rw')).toBe(false)
+    expect(flush).toHaveBeenCalledWith(expect.anything(), 'error')
+  })
+
+  it('fails the job and logs when the error row cannot be written either', async () => {
+    asMock(redisClient.sismember).mockRejectedValueOnce(new Error('Connection is closed.'))
+    asMock(redisClient.hget).mockRejectedValueOnce(new Error('Connection is closed.'))
+    const error = jest.spyOn(logger, 'error')
+
+    await expect(processLocale(notForced)).rejects.toThrow('Connection is closed.')
+
+    expect(flush).not.toHaveBeenCalled()
+    expect(error.mock.calls.some(c => c.join(' ').includes('Could not record the failure'))).toBe(true)
+    error.mockRestore()
+  })
+})
+
 describe('processLocale: the processing timer', () => {
   const START = new Date('2025-12-02T10:00:00Z').getTime()
 
@@ -516,6 +565,40 @@ describe('processLocale: a job whose language is already claimed', () => {
     expect(ended).toBe(true)
     expect(firstStep).not.toHaveBeenCalled()
     expect(flush).not.toHaveBeenCalled()
+  })
+
+  it('writes no row and leaves the owner\'s entry when a call fails while the owner keeps its heartbeat', async () => {
+    ownerBeats()
+
+    const outcome = processLocale(redispatched, 'token').then(
+      () => 'resolved',
+      (err: Error) => err.message,
+    )
+    await jest.advanceTimersByTimeAsync(OWNER_POLL_INTERVAL_MS / 2)
+    asMock(redisClient.hget).mockRejectedValueOnce(new Error('Connection is closed.'))
+    await jest.advanceTimersByTimeAsync(OWNER_POLL_INTERVAL_MS)
+
+    expect(await outcome).toBe('Connection is closed.')
+    // The owner writes the row; this job's row would end the run before it.
+    expect(flush).not.toHaveBeenCalled()
+    expect(hash(PROCESSING).has('rw')).toBe(true)
+  })
+
+  it('writes the error row when a call fails while it waits on a heartbeat older than the lock', async () => {
+    hash(PROCESSING).set('rw', String(START - (BULLMQ_LOCK_DURATION_MS + 60_000)))
+
+    const outcome = processLocale(redispatched, 'token').then(
+      () => 'resolved',
+      (err: Error) => err.message,
+    )
+    await jest.advanceTimersByTimeAsync(OWNER_POLL_INTERVAL_MS / 2)
+    asMock(redisClient.hget).mockRejectedValueOnce(new Error('Connection is closed.'))
+    await jest.advanceTimersByTimeAsync(OWNER_POLL_INTERVAL_MS)
+
+    expect(await outcome).toBe('Connection is closed.')
+    expect(flush).toHaveBeenCalledWith(expect.anything(), 'error')
+    // Not its entry: a copy still waiting on the dead heartbeat takes over.
+    expect(hash(PROCESSING).has('rw')).toBe(true)
   })
 
   it('warns when its own lock cannot be renewed while it waits', async () => {

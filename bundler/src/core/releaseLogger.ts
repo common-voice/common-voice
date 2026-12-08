@@ -8,6 +8,8 @@ import {
   RELEASE_LOG_FLUSH_MAX_AGE_MS,
   RELEASE_LOG_KEPT_TTL_SEC,
   RELEASE_LOG_KEY_TTL_SEC,
+  RELEASE_LOG_ROW_ATTEMPTS,
+  RELEASE_LOG_ROW_RETRY_MS,
   TimeUnitsMs,
   TimeUnitsSec,
   redisKeys,
@@ -86,6 +88,53 @@ export const hasOutcome = async (env: AppEnv): Promise<boolean> =>
   (await redisClient.hget(redisKeys.logged(env.releaseName), env.uploadPath)) !== null
 
 /**
+ * Pushes the row and sets the tarball's outcome in one MULTI, and returns its
+ * replies: the earlier outcome, whether this one is new, the count. Tries
+ * RELEASE_LOG_ROW_ATTEMPTS times, RELEASE_LOG_ROW_RETRY_MS apart: the MULTI
+ * runs whole or not at all, so a retry adds no second row, unless Redis ran
+ * it and its reply was lost.
+ */
+const writeRow = async (
+  env: AppEnv,
+  logRow: string,
+  status: string,
+): Promise<{ previous: string | null; isNewOutcome: boolean; count: number }> => {
+  const { locale, releaseName } = env
+  const logKey = redisKeys.processLog(releaseName)
+  const loggedKey = redisKeys.logged(releaseName)
+  for (let attempt = 1; ; attempt++) {
+    try {
+      // The run's total keeps its TTL while the run writes rows (an absent
+      // total is not created again).
+      const replies = await redisClient
+        .multi()
+        .rpush(logKey, logRow)
+        .hget(loggedKey, env.uploadPath)
+        .hset(loggedKey, env.uploadPath, status)
+        .hlen(loggedKey)
+        .expire(logKey, RELEASE_LOG_KEY_TTL_SEC)
+        .expire(loggedKey, RELEASE_LOG_KEY_TTL_SEC)
+        .expire(redisKeys.localeTotal(releaseName), RELEASE_LOG_KEY_TTL_SEC)
+        .exec()
+      if (!replies) throw new Error('the process-log MULTI was aborted')
+      for (const [err] of replies) if (err) throw err
+      return {
+        previous: replies[1][1] as string | null,
+        isNewOutcome: Number(replies[2][1]) === 1,
+        count: Number(replies[3][1]),
+      }
+    } catch (err) {
+      if (attempt >= RELEASE_LOG_ROW_ATTEMPTS) throw err
+      logger.warn(
+        'RELEASE-LOGGER',
+        `[${locale}] Could not write the ${status} row of ${env.uploadPath} (attempt ${attempt} of ${RELEASE_LOG_ROW_ATTEMPTS}), retrying: ${String(err)}`,
+      )
+      await new Promise(resolve => setTimeout(resolve, RELEASE_LOG_ROW_RETRY_MS))
+    }
+  }
+}
+
+/**
  * Called at the end of every locale job (success, error, or skipped).
  *
  * 1. In one MULTI: pushes a process-log row to the Redis list
@@ -93,7 +142,8 @@ export const hasOutcome = async (env: AppEnv): Promise<boolean> =>
  *    the tarball's outcome in the `logged` hash (field = tarball path, value =
  *    status) and reads the hash's length. The run counts tarballs, not rows:
  *    the count is that length, and a later outcome for the same tarball
- *    replaces the earlier one without counting it again.
+ *    replaces the earlier one without counting it again. A failed MULTI is
+ *    retried (writeRow): without the row the run never ends.
  * 2. Credits the tarball's clips at its first outcome, and again when a
  *    success replaces it: the credit is set, not added, so a tarball counts
  *    once in the progress.
@@ -127,24 +177,11 @@ export const flushReleaseLogs = async (
     //    together, so neither exists without the other.
     const logKey = redisKeys.processLog(releaseName)
     const loggedKey = redisKeys.logged(releaseName)
-    const logRow = buildProcessLogRow(env, finishTimestamp, status)
-    //    The run's total keeps its TTL while the run writes rows (an absent
-    //    total is not created again).
-    const replies = await redisClient
-      .multi()
-      .rpush(logKey, logRow)
-      .hget(loggedKey, env.uploadPath)
-      .hset(loggedKey, env.uploadPath, status)
-      .hlen(loggedKey)
-      .expire(logKey, RELEASE_LOG_KEY_TTL_SEC)
-      .expire(loggedKey, RELEASE_LOG_KEY_TTL_SEC)
-      .expire(redisKeys.localeTotal(releaseName), RELEASE_LOG_KEY_TTL_SEC)
-      .exec()
-    if (!replies) throw new Error('the process-log MULTI was aborted')
-    for (const [err] of replies) if (err) throw err
-    const previous = replies[1][1] as string | null
-    const isNewOutcome = Number(replies[2][1]) === 1
-    const count = Number(replies[3][1])
+    const { previous, isNewOutcome, count } = await writeRow(
+      env,
+      buildProcessLogRow(env, finishTimestamp, status),
+      status,
+    )
     if (!isNewOutcome) {
       logger.info(
         'RELEASE-LOGGER',

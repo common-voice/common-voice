@@ -259,7 +259,8 @@ const renewLock = async (job: Job<ProcessLocaleJob>, token: string, locale: stri
  * outcome -> 'done' (an error outcome fails this job, still without a row);
  * no outcome and the run has ended (its total is gone) -> 'ended'; no outcome
  * in an open run -> this job claims the language with HSETNX and returns
- * 'claimed', or keeps waiting when another pod claims it first. Returns
+ * 'claimed' (the caller sets the key's TTL), or keeps waiting when another
+ * pod claims it first. Returns
  * 'stale' once the heartbeat is older than PROCESSING_STALE_MS (the pod has
  * stopped). Keeps this job's own lock, and never touches the other pod's
  * heartbeat.
@@ -281,10 +282,7 @@ const waitForOwner = async (
       }
       if (status !== null) return 'done'
       if (!(await redisClient.exists(redisKeys.localeTotal(env.releaseName)))) return 'ended'
-      if (await redisClient.hsetnx(processingKey, member, String(Date.now()))) {
-        await redisClient.expire(processingKey, RELEASE_LOG_KEY_TTL_SEC)
-        return 'claimed'
-      }
+      if (await redisClient.hsetnx(processingKey, member, String(Date.now()))) return 'claimed'
     } else if (age >= PROCESSING_STALE_MS) {
       return 'stale'
     } else if (polls === 0) {
@@ -298,14 +296,50 @@ const waitForOwner = async (
   }
 }
 
+/**
+ * Writes an error row for a language this job did not build, unless the
+ * tarball has an outcome, or a pod still keeps its heartbeat: a live pod beats
+ * every LOCK_EXTEND_INTERVAL_MS, so a heartbeat younger than the lock duration
+ * means that pod writes the row. Returns whether it wrote one.
+ */
+const writeErrorRowUnlessHeld = async (env: AppEnv, member: string, message: string): Promise<boolean> => {
+  if (await hasOutcome(env)) return false
+  const age = await heartbeatAge(redisKeys.processing(env.releaseName), member)
+  if (age !== null && age < BULLMQ_LOCK_DURATION_MS) return false
+  env.errorMessage = message
+  logger.error('PROCESSOR', `[${env.locale}] FAILED: ${message}`)
+  await flushReleaseLogs(env, 'error')
+  return true
+}
+
+/**
+ * Records a failure before the build (a Redis or bucket call of the skip, the
+ * claim or the wait for another pod): the job fails, and without a row the run
+ * would never count the language. Releases the processing entry when this job
+ * holds it, so a waiting copy can take the language, then writes the error
+ * row as writeErrorRowUnlessHeld does: never over another pod's outcome, never
+ * while another pod builds it. A failure to record is logged.
+ */
+const recordFailureBeforeBuild = async (
+  env: AppEnv,
+  member: string,
+  ownsEntry: boolean,
+  failure: Error,
+): Promise<void> => {
+  try {
+    if (ownsEntry) await redisClient.hdel(redisKeys.processing(env.releaseName), member)
+    await writeErrorRowUnlessHeld(env, member, `Failed before the build: ${String(failure)}`)
+  } catch (err) {
+    logger.error('PROCESSOR', `[${env.locale}] Could not record the failure of ${env.uploadPath}: ${String(err)}`)
+  }
+}
 
 /**
  * Writes the error row for a language whose job BullMQ failed itself after it
  * stalled twice (the pods running it stopped), as the processor never ran to
  * write one. Called from the worker's 'failed' event. Writes nothing when the
- * tarball has an outcome, or while a pod still keeps its heartbeat: a live pod
- * beats every LOCK_EXTEND_INTERVAL_MS, so a heartbeat younger than the lock
- * duration means that pod writes the row. Leaves the processing entry in
+ * tarball has an outcome, or while a pod still keeps its heartbeat
+ * (writeErrorRowUnlessHeld). Leaves the processing entry in
  * place: a copy still waiting on the dead heartbeat takes over at
  * PROCESSING_STALE_MS, and its outcome replaces the error (the error row
  * stays in the process log).
@@ -313,15 +347,8 @@ const waitForOwner = async (
 export const recordStallFailure = async (job: Job<ProcessLocaleJob>, err: Error): Promise<void> => {
   if (job.name !== 'processLocale' || err.message !== STALL_LIMIT_REASON) return
   const env = deriveJobEnv(job.data, getTmpDir())
-  if (await hasOutcome(env)) return
   const member = env.license ? `${env.locale}|${env.license}` : env.locale
-  const processingKey = redisKeys.processing(env.releaseName)
-  const age = await heartbeatAge(processingKey, member)
-  if (age !== null && age < BULLMQ_LOCK_DURATION_MS) return
-
-  env.errorMessage = `${STALL_LIMIT_REASON}: the pods running it stopped twice`
-  logger.error('PROCESSOR', `[${env.locale}] FAILED: ${env.errorMessage}`)
-  await flushReleaseLogs(env, 'error')
+  await writeErrorRowUnlessHeld(env, member, `${STALL_LIMIT_REASON}: the pods running it stopped twice`)
 }
 
 export const processLocale = async (job: Job<ProcessLocaleJob>, token?: string) => {
@@ -335,73 +362,87 @@ export const processLocale = async (job: Job<ProcessLocaleJob>, token?: string) 
   // same locale are tracked independently (e.g. "en|CC-BY 4.0" vs "en").
   const doneMember = env.license ? `${locale}|${env.license}` : locale
 
-  // --force bypasses both the Redis done-SET and GCS existence checks,
-  // re-creating the release from scratch and overwriting any existing archive.
-  if (!env.force) {
-    // Fast-path: Redis done SET (~1 ms). Skips the GCS round-trip entirely.
-    const isDoneInRedis =
-      (await redisClient.sismember(redisKeys.done(releaseName), doneMember)) > 0
-
-    if (isDoneInRedis) {
-      logger.info('PROCESSOR', `[${locale}] Release ${uploadPath} exists already, skipping`)
-      if (await hasOutcome(env)) return
-      env.clipCount = job.data.expectedClipCount ?? 0
-      await flushReleaseLogs(env, 'skipped')
-      return
-    }
-
-    // Authoritative check: GCS file existence. Backfill the done SET so future
-    // checks use the fast path.
-    const releaseExistsAlready = await pipe(
-      doesFileExistInBucket(getDatasetBundlerBucketName())(uploadPath),
-      TE.getOrElse(() => T.of(false)),
-    )()
-
-    if (releaseExistsAlready) {
-      await redisClient.sadd(redisKeys.done(releaseName), doneMember)
-      await redisClient.expire(redisKeys.done(releaseName), RELEASE_LOG_KEY_TTL_SEC)
-      logger.info('PROCESSOR', `[${locale}] Release ${uploadPath} exists already, skipping`)
-      if (await hasOutcome(env)) return
-      env.clipCount = job.data.expectedClipCount ?? 0
-      await flushReleaseLogs(env, 'skipped')
-      return
-    }
-  }
-
   // Guard against duplicate processing from BullMQ stall re-dispatch.
   // Uses a HASH (locale -> heartbeat timestamp). HSETNX is atomic for the
   // common case (first claim).
   const processingKey = redisKeys.processing(releaseName)
+  // Whether this job holds the processing entry (its heartbeat is in it).
+  let ownsEntry = false
 
-  const claimed = await redisClient.hsetnx(processingKey, doneMember, String(Date.now()))
-  await redisClient.expire(processingKey, RELEASE_LOG_KEY_TTL_SEC)
+  // A failure before the build is recorded here: the build's own failures
+  // are recorded below.
+  try {
+    // --force bypasses both the Redis done-SET and GCS existence checks,
+    // re-creating the release from scratch and overwriting any existing archive.
+    if (!env.force) {
+      // Fast-path: Redis done SET (~1 ms). Skips the GCS round-trip entirely.
+      const isDoneInRedis =
+        (await redisClient.sismember(redisKeys.done(releaseName), doneMember)) > 0
 
-  if (!claimed) {
-    // BullMQ re-dispatched this job: the pod that holds the language died, or
-    // Redis evicted its lock while it still runs. Wait for its heartbeat to tell.
-    const owner = await waitForOwner(job, token, processingKey, doneMember, env)
-    if (owner === 'done') {
-      // The owner recorded the tarball's outcome.
-      logger.info('PROCESSOR', `[${locale}] The pod that held it has finished, ending`)
-      return
+      if (isDoneInRedis) {
+        logger.info('PROCESSOR', `[${locale}] Release ${uploadPath} exists already, skipping`)
+        if (await hasOutcome(env)) return
+        env.clipCount = job.data.expectedClipCount ?? 0
+        await flushReleaseLogs(env, 'skipped')
+        return
+      }
+
+      // Authoritative check: GCS file existence. Backfill the done SET so future
+      // checks use the fast path.
+      const releaseExistsAlready = await pipe(
+        doesFileExistInBucket(getDatasetBundlerBucketName())(uploadPath),
+        TE.getOrElse(() => T.of(false)),
+      )()
+
+      if (releaseExistsAlready) {
+        await redisClient.sadd(redisKeys.done(releaseName), doneMember)
+        await redisClient.expire(redisKeys.done(releaseName), RELEASE_LOG_KEY_TTL_SEC)
+        logger.info('PROCESSOR', `[${locale}] Release ${uploadPath} exists already, skipping`)
+        if (await hasOutcome(env)) return
+        env.clipCount = job.data.expectedClipCount ?? 0
+        await flushReleaseLogs(env, 'skipped')
+        return
+      }
     }
-    if (owner === 'ended') {
-      // The run's end-of-run cleanup has run: nothing is left to build for it.
-      logger.info('PROCESSOR', `[${locale}] The run has ended while this job waited, ending`)
-      return
+
+    const claimed = await redisClient.hsetnx(processingKey, doneMember, String(Date.now()))
+    ownsEntry = claimed === 1
+    await redisClient.expire(processingKey, RELEASE_LOG_KEY_TTL_SEC)
+
+    if (!claimed) {
+      // BullMQ re-dispatched this job: the pod that holds the language died, or
+      // Redis evicted its lock while it still runs. Wait for its heartbeat to tell.
+      const owner = await waitForOwner(job, token, processingKey, doneMember, env)
+      if (owner === 'done') {
+        // The owner recorded the tarball's outcome.
+        logger.info('PROCESSOR', `[${locale}] The pod that held it has finished, ending`)
+        return
+      }
+      if (owner === 'ended') {
+        // The run's end-of-run cleanup has run: nothing is left to build for it.
+        logger.info('PROCESSOR', `[${locale}] The run has ended while this job waited, ending`)
+        return
+      }
+      if (owner === 'claimed') {
+        ownsEntry = true
+        await redisClient.expire(processingKey, RELEASE_LOG_KEY_TTL_SEC)
+        logger.info('PROCESSOR', `[${locale}] The processing entry is gone with no outcome recorded -- building it here`)
+      } else {
+        // Stale -- take over. Should the stopped pod come back and record its
+        // outcome first, this job's outcome replaces it without a second count.
+        logger.warn(
+          'PROCESSOR',
+          `[${locale}] No heartbeat for ${PROCESSING_STALE_MS / 1000}s -- taking over from a stopped pod`,
+        )
+        await redisClient.hset(processingKey, doneMember, String(Date.now()))
+        ownsEntry = true
+        await redisClient.expire(processingKey, RELEASE_LOG_KEY_TTL_SEC)
+      }
     }
-    if (owner === 'claimed') {
-      logger.info('PROCESSOR', `[${locale}] The processing entry is gone with no outcome recorded -- building it here`)
-    } else {
-      // Stale -- take over. Should the stopped pod come back and record its
-      // outcome first, this job's outcome replaces it without a second count.
-      logger.warn(
-        'PROCESSOR',
-        `[${locale}] No heartbeat for ${PROCESSING_STALE_MS / 1000}s -- taking over from a stopped pod`,
-      )
-      await redisClient.hset(processingKey, doneMember, String(Date.now()))
-      await redisClient.expire(processingKey, RELEASE_LOG_KEY_TTL_SEC)
-    }
+  } catch (err) {
+    const failure = err instanceof Error ? err : Error(String(err))
+    await recordFailureBeforeBuild(env, doneMember, ownsEntry, failure)
+    throw failure
   }
 
   // Timer-based lock extension + processing heartbeat: covers all pipeline

@@ -109,6 +109,33 @@ describe('blankDemographicsBelowMinimum', () => {
     expect(demographics(file)).toEqual(Array(5).fill(['', '']))
   })
 
+  // A language with a million clips is read only up to its fifth speaker.
+  it('stops reading at the minimum number of speakers and closes the file', async () => {
+    const file = writeSpeakers(5)
+    // Well past the first read of the file (64 KiB).
+    const rest = Array.from({ length: 20_000 }, (_, i) => clipRow(`late${i}`, `l${i}.mp3`))
+    fs.appendFileSync(file, rest.join('\n') + '\n', 'utf-8')
+    const opened: fs.ReadStream[] = []
+    // The module itself: its namespace import cannot be spied on.
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const fsModule: typeof fs = require('node:fs')
+    const createReadStream = fsModule.createReadStream
+    const spy = jest
+      .spyOn(fsModule, 'createReadStream')
+      .mockImplementation(((...args: Parameters<typeof createReadStream>) => {
+        const stream = createReadStream(...args)
+        opened.push(stream)
+        return stream
+      }) as typeof createReadStream)
+
+    expect(await blankDemographicsBelowMinimum(file, 5)).toBe(false)
+    spy.mockRestore()
+
+    expect(opened).toHaveLength(1)
+    expect(opened[0].bytesRead).toBeLessThan(fs.statSync(file).size)
+    expect(opened[0].destroyed).toBe(true)
+  })
+
   it('leaves a header-only file as it is', async () => {
     const file = path.join(tmpDir, 'clips.tsv')
     fs.writeFileSync(file, CLIPS_HEADER + '\n', 'utf-8')
