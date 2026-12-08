@@ -3,6 +3,11 @@ import * as path from 'node:path'
 jest.mock('../infrastructure/redis')
 jest.mock('../infrastructure/storage')
 jest.mock('../infrastructure/queue')
+// The final upload's retries do not wait in a test.
+jest.mock('../config', () => ({
+  ...jest.requireActual('../config'),
+  RELEASE_LOG_FINAL_UPLOAD_RETRY_MS: 0,
+}))
 
 import { redisClient } from '../infrastructure/redis'
 import { logger } from '../infrastructure/logger'
@@ -166,13 +171,19 @@ describe('flushReleaseLogs', () => {
     mockRedis.hset.mockClear()
     mockRedis.hlen.mockClear()
     mockRedis.hgetall.mockClear()
+    mockRedis.hvals.mockClear()
+    mockRedis.hget.mockClear()
     mockRedis.del.mockClear()
     mockRedis.decr.mockClear()
     mockMulti.mockClear()
     // Default: the tarball's first outcome in this run.
     mockRedis.hset.mockResolvedValue(1)
     mockRedis.hgetall.mockResolvedValue({})
+    mockRedis.hvals.mockResolvedValue([])
+    mockRedis.hget.mockResolvedValue(null)
+    mockRedis.decr.mockResolvedValue(1)
     mockUploadTE.mockClear()
+    mockUploadTE.mockResolvedValue({ _tag: 'Right' as const, right: undefined })
     mockUploadFn.mockClear()
     mockPathFn.mockClear()
     // Default: count = 1, total = 100 -> no flush
@@ -238,17 +249,41 @@ describe('flushReleaseLogs', () => {
     error.mockRestore()
   })
 
-  it('adds the clips when a success replaces an error, and not when it replaces a success', async () => {
-    mockRedis.hset.mockResolvedValueOnce(0)
-    mockRedis.hget.mockResolvedValueOnce('error')
-    await flushReleaseLogs(makeEnv({ clipCount: 7 }), 'success')
-    expect(mockRedis.incrby).toHaveBeenCalledWith('scripted:clips:count:cv-corpus-25.0-2026-03-06', 7)
+  const credits = () => mockRedis.hset.mock.calls.filter(c => c[0] === 'scripted:clips:credited:cv-corpus-25.0-2026-03-06')
 
-    mockRedis.incrby.mockClear()
+  // A skipped or failed job may already have counted the clips: the success
+  // sets its count in their place, so a 7-clip tarball counts 7, not 14.
+  it('sets the clips of a success that replaces an error or a skip, and leaves a success\'s as they are', async () => {
+    for (const previous of ['error', 'skipped']) {
+      mockRedis.hset.mockClear()
+      mockRedis.hset.mockResolvedValueOnce(0)
+      mockRedis.hget.mockResolvedValueOnce(previous)
+      await flushReleaseLogs(makeEnv({ clipCount: 7 }), 'success')
+      expect(credits()).toEqual([['scripted:clips:credited:cv-corpus-25.0-2026-03-06', 'cv-corpus-25.0-2026-03-06/cv-corpus-25.0-2026-03-06-en.tar.gz', 7]])
+    }
+
+    mockRedis.hset.mockClear()
     mockRedis.hset.mockResolvedValueOnce(0)
     mockRedis.hget.mockResolvedValueOnce('success')
     await flushReleaseLogs(makeEnv({ clipCount: 7 }), 'success')
-    expect(mockRedis.incrby).not.toHaveBeenCalled()
+    expect(credits()).toEqual([])
+  })
+
+  it('keeps the credit of a success that an error replaces', async () => {
+    mockRedis.hset.mockResolvedValueOnce(0)
+    mockRedis.hget.mockResolvedValueOnce('success')
+    await flushReleaseLogs(makeEnv({ clipCount: 7 }), 'error')
+    expect(credits()).toEqual([])
+  })
+
+  it('shows as progress the sum of the tarballs\' credited clips', async () => {
+    mockRedis.hvals.mockResolvedValue(['7', '3', '40'])
+    const info = jest.spyOn(logger, 'info')
+    await flushReleaseLogs(makeEnv(), 'success')
+    const lines = info.mock.calls.map(c => c.join(' '))
+    info.mockRestore()
+    expect(mockRedis.hvals).toHaveBeenCalledWith('scripted:clips:credited:cv-corpus-25.0-2026-03-06')
+    expect(lines.some(l => l.includes('| 50/100 clips |'))).toBe(true)
   })
 
   // A run longer than the key TTL would otherwise lose its total and never end.
@@ -258,12 +293,10 @@ describe('flushReleaseLogs', () => {
     expect(held).toContainEqual(['expire', ['scripted:jobs:total:cv-corpus-25.0-2026-03-06', expect.any(Number)]])
   })
 
-  it('increments the clips counter by env.clipCount', async () => {
-    await flushReleaseLogs(makeEnv({ clipCount: 4200 }), 'success')
-    expect(mockRedis.incrby).toHaveBeenCalledWith(
-      'scripted:clips:count:cv-corpus-25.0-2026-03-06',
-      4200,
-    )
+  it('credits the clips of a tarball\'s first outcome', async () => {
+    await flushReleaseLogs(makeEnv({ clipCount: 4200 }), 'skipped')
+    expect(credits()).toEqual([['scripted:clips:credited:cv-corpus-25.0-2026-03-06', 'cv-corpus-25.0-2026-03-06/cv-corpus-25.0-2026-03-06-en.tar.gz', 4200]])
+    expect(mockRedis.incrby).not.toHaveBeenCalled()
   })
 
   it('does not upload to GCS when count is below flush interval and not at total', async () => {
@@ -397,22 +430,27 @@ describe('flushReleaseLogs', () => {
     await flushReleaseLogs(makeEnv({ clipCount: 50 }), 'success')
 
     expect(mockRedis.rpush).toHaveBeenCalledTimes(1)
-    expect(mockRedis.incrby).not.toHaveBeenCalled()
+    expect(credits()).toEqual([])
   })
 
-  it('ends the run only for a new outcome: a replaced one that meets the total does not', async () => {
+  // The group may have ended already (a selective --force rerun in
+  // --license-mode both): no later job of it would upload the row.
+  it('uploads a replaced outcome at once, and does not end the group with it', async () => {
     mockRedis.hset.mockResolvedValue(0)
+    mockRedis.hget.mockResolvedValue('error')
     mockRedis.hlen.mockResolvedValue(5)
     mockRedis.get.mockImplementation(async (key) => {
       if (key.includes('last-flush')) return new Date().toISOString()
       if (key.includes('time:start')) return TIME_START
       return '5'
     })
+    mockRedis.lrange.mockResolvedValue(['row1'])
 
     await flushReleaseLogs(makeEnv(), 'success')
 
-    expect(mockUploadFn).not.toHaveBeenCalled()
+    expect(mockPathFn).toHaveBeenCalledWith(`cv-corpus-25.0-2026-03-06/logs/process-log-${RUN_TS}.tsv`)
     expect(mockRedis.decr).not.toHaveBeenCalled()
+    expect(mockRedis.del).not.toHaveBeenCalled()
   })
 
   describe('an upload that fails leaves the flush time unset, so the next job retries', () => {
@@ -517,6 +555,78 @@ describe('flushReleaseLogs', () => {
       const deleted = mockRedis.del.mock.calls.flat()
       expect(deleted).toContain(`scripted:logged:${REL}`)
       expect(deleted).toContain(`scripted:logged:${REL}-licensed`)
+    })
+  })
+
+  // No later job retries the final upload: the last group deletes the keys
+  // after it, so a failed one must not take the logs with it.
+  describe('the end of a group', () => {
+    const REL = 'cv-corpus-25.0-2026-03-06'
+    const failed = { _tag: 'Left', left: new Error('storage down') } as never
+    const logLists = (name: string) => [`scripted:log:problem-clips:${name}`, `scripted:log:process:${name}`]
+    const endGroup = async (remaining: number) => {
+      mockRedis.hlen.mockResolvedValue(5)
+      mockRedis.decr.mockResolvedValue(remaining)
+      mockRedis.get.mockImplementation(async (key) => {
+        if (key.includes('last-flush')) return new Date().toISOString()
+        if (key.includes('time:start')) return TIME_START
+        return '5'
+      })
+      mockRedis.lrange.mockResolvedValue(['row1'])
+      const error = jest.spyOn(logger, 'error')
+      await flushReleaseLogs(makeEnv(), 'success')
+      const lines = error.mock.calls.map(c => c.join(' '))
+      error.mockRestore()
+      return lines
+    }
+    const deleted = () => mockRedis.del.mock.calls.flat()
+    const uploadedPaths = () => mockPathFn.mock.calls.map(c => (c as unknown[])[0])
+
+    beforeEach(() => mockRedis.expire.mockClear())
+
+    it('the last group uploads every group\'s logs, then deletes them with the run keys', async () => {
+      await endGroup(0)
+      expect(uploadedPaths()).toEqual(expect.arrayContaining([
+        `${REL}/logs/process-log-${RUN_TS}.tsv`,
+        `${REL}-licensed/logs/process-log-${RUN_TS}.tsv`,
+        `${REL}-licensed/logs/problem-clips-${RUN_TS}.tsv`,
+      ]))
+      for (const name of [REL, `${REL}-licensed`]) {
+        expect(deleted()).toEqual(expect.arrayContaining([...logLists(name), `scripted:logged:${name}`]))
+      }
+    })
+
+    it('retries a failed final upload, and deletes the logs once it succeeds', async () => {
+      mockUploadTE.mockResolvedValueOnce(failed)
+      const errors = await endGroup(0)
+      expect(uploadedPaths().filter(p => p === `${REL}/logs/problem-clips-${RUN_TS}.tsv`)).toHaveLength(2)
+      expect(deleted()).toEqual(expect.arrayContaining(logLists(REL)))
+      expect(errors).toEqual([])
+    })
+
+    it('keeps every log list, for a week, when a final upload fails three times', async () => {
+      mockUploadTE.mockResolvedValue(failed)
+      const errors = await endGroup(0)
+
+      expect(uploadedPaths().filter(p => p === `${REL}/logs/process-log-${RUN_TS}.tsv`)).toHaveLength(3)
+      for (const name of [REL, `${REL}-licensed`, `${REL}-variants`]) {
+        for (const key of logLists(name)) {
+          expect(deleted()).not.toContain(key)
+          expect(mockRedis.expire).toHaveBeenCalledWith(key, 7 * 24 * 3600)
+        }
+        expect(deleted()).toContain(`scripted:logged:${name}`)
+      }
+      expect(errors.some(l => l.includes('Final log upload failed 3 times'))).toBe(true)
+      expect(errors.some(l => l.includes('Kept the release\'s log lists'))).toBe(true)
+    })
+
+    it('a group that is not the last uploads its own logs and deletes nothing', async () => {
+      await endGroup(1)
+      expect(uploadedPaths()).toEqual([
+        `${REL}/logs/problem-clips-${RUN_TS}.tsv`,
+        `${REL}/logs/process-log-${RUN_TS}.tsv`,
+      ])
+      expect(mockRedis.del).not.toHaveBeenCalled()
     })
   })
 

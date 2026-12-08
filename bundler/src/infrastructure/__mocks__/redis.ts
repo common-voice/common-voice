@@ -25,6 +25,7 @@ const stubs = {
   hkeys:   jest.fn(async () => [] as string[]),
   hlen:    jest.fn(async () => 1),
   hgetall: jest.fn(async () => ({}) as Record<string, string>),
+  hvals:   jest.fn(async () => [] as string[]),
   decr:    jest.fn(async () => 1),
 }
 

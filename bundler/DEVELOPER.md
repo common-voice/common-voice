@@ -44,7 +44,9 @@ After the pipeline completes (success or failure), the locale is removed from th
 
 ### Run progress: one outcome per tarball
 
-The process log records every event; the run counts tarballs. `flushReleaseLogs` runs one MULTI: `RPUSH` the row, read the tarball's earlier outcome, `HSET scripted:logged:<release> <tarball path> <status>`, `HLEN`, and refresh the TTL of the log, the HASH and the run's total. The run's progress count is the `HLEN`. A later outcome for the same tarball (a pod that took over from one that came back, a waiter that took over after the stall row, a selective `--force` re-run) replaces the earlier one and is not counted again; its row stays in the log. The clip counter grows for a tarball's first outcome, and when a `success` replaces an earlier outcome that was not one. The final flush, the FINISHED summary and the end-of-run cleanup fire only when the call created the tarball's outcome and the `HLEN` equals the run's total: one call sees that.
+The process log records every event; the run counts tarballs. `flushReleaseLogs` runs one MULTI: `RPUSH` the row, read the tarball's earlier outcome, `HSET scripted:logged:<release> <tarball path> <status>`, `HLEN`, and refresh the TTL of the log, the HASH and the run's total. The run's progress count is the `HLEN`. A later outcome for the same tarball (a pod that took over from one that came back, a waiter that took over after the stall row, a selective `--force` re-run) replaces the earlier one and is not counted again; its row stays in the log, and a snapshot is uploaded at once, as the group may have ended already. Each tarball's clips are set in `scripted:clips:credited:<release>` at its first outcome, and again when a `success` replaces an earlier outcome that was not one: set, not added, so a tarball counts once, and the clip progress is the sum of the HASH. The FINISHED summary, the group's final upload and the end-of-run cleanup fire only when the call created the tarball's outcome and the `HLEN` equals the run's total: one call sees that.
+
+The final upload is tried 3 times, 30 s apart (`RELEASE_LOG_FINAL_UPLOAD_ATTEMPTS`, `RELEASE_LOG_FINAL_UPLOAD_RETRY_MS`): no later job retries it. A group that is not the last uploads its own logs; the last group uploads every group's (base, `-licensed`, `-variants`) before the cleanup, so a group whose final upload failed, or that had an outcome replaced since, is uploaded again. Should an upload still fail, the cleanup deletes the run's other keys and keeps the two log lists for a week (`RELEASE_LOG_KEPT_TTL_SEC`): they hold the rows of every run, so the next run of the release uploads them with its own.
 
 Known limits:
 
@@ -61,6 +63,8 @@ When a pod crashes mid-processing:
 3. **Total recovery time: ~20 min after the last heartbeat.** No manual intervention or `--force` needed.
 
 BullMQ fails a job itself after it stalled twice (`maxStalledCount` 1), without running it again, so the processor never writes that job's row. The worker's `failed` handler (`recordStallFailure`) writes the `error` row instead, unless the tarball has an outcome already or a pod still beats for it: a live pod beats every 5 min, so a heartbeat younger than the lock duration (`BULLMQ_LOCK_DURATION_MS`, 10 min) means that pod writes the row. This happens when the pod that took over stops too, or when a copy that waits on a dead heartbeat has its own lock evicted. The handler leaves the processing entry in place, so a copy still waiting takes over at 20 min and its outcome replaces the `error`. The exception: when that `error` is the run's last outcome, it ends the run, and the waiting copy then ends without building. The locale is reported failed and needs a rerun.
+
+A variant job keeps no heartbeat. When BullMQ fails a stalled `processVariants` job, `recordVariantStallFailure` writes an `error` row for each of its variants that has no outcome, so the run still reaches its total; should a pod still build a variant, its outcome replaces the `error`.
 
 When all pods are restarted (intentional kill), the same mechanism applies -- stale entries are taken over once new workers pick up the re-dispatched jobs. To start a completely fresh run instead, use `--force`.
 
@@ -283,7 +287,7 @@ npx jest src/core/datasheets.e2e.test.ts        # e2e (skipped in CI; requires n
 | `src/core/problemClipBaseline.test.ts`         | Previous release's problem-clip reasons reused for missing clips, per-locale log upload         |
 | `src/core/problemClips.test.ts`                | Duration filter classification, clips.tsv rewrite, Redis push, TTL                              |
 | `src/core/pruneOrphanClips.test.ts`            | Orphan clips deleted against the DB query TSV; empty and missing clip directories               |
-| `src/core/releaseLogger.test.ts`               | Row format, flush triggers, one outcome per tarball, failed uploads, FINISHED scopes, cleanup   |
+| `src/core/releaseLogger.test.ts`               | Row format, flush triggers, one outcome per tarball, clip credits, final upload retries, FINISHED scopes, cleanup |
 | `src/core/reportedSentences.test.ts`           | reported.tsv with tabs and newlines flattened; connection closed, dropped on a failed stream    |
 | `src/core/ruleOfFive.test.ts`                  | Rule of five on a clips.tsv: under 5 speakers blanked, after the problem filter, full and delta |
 | `src/core/sentences.test.ts`                   | Ordered domain lists in both sentence queries; header-only files; connection closed or dropped  |
@@ -299,7 +303,7 @@ npx jest src/core/datasheets.e2e.test.ts        # e2e (skipped in CI; requires n
 | `src/infrastructure/storage.test.ts`           | GCS downloads: clips and streams intact, no listener warning, no global limit change            |
 | `src/worker/processLocale.test.ts`             | Success/skip/error rows, wait/takeover/claim/run end, duplicates, stall row, lock renew, steps  |
 | `src/worker/processor.test.ts`                 | Job environment derivation, `uploadPath` precomputation, `--force`/`--verbosity` passthrough    |
-| `src/worker/processVariants.test.ts`           | Variant filtering, env derivation, locale rewrite, write errors, error messages, demographics   |
+| `src/worker/processVariants.test.ts`           | Variant filtering, env derivation, locale rewrite, write errors, error messages, demographics, stall rows |
 
 ---
 
@@ -350,10 +354,10 @@ All keys use the `scripted:` prefix (see `config/redisKeys.ts`). `{rel}` is the 
 | `scripted:log:process:{rel}`       | LIST | TSV rows for the process-log report                        |
 | `scripted:log:problem-clips:{rel}` | LIST | TSV rows for the problem-clips report                      |
 | `scripted:jobs:total:{rel}`        | STR  | Tarballs scheduled this run; its presence marks it open (its TTL is refreshed with every row, so a run with no row for 24 h reads as ended) |
-| `scripted:clips:count:{rel}`       | STR  | Cumulative clips processed                                 |
+| `scripted:clips:credited:{rel}`    | HASH | Clips each tarball counts for in the progress (field = tarball path, value = clip count) |
 | `scripted:clips:total:{rel}`       | STR  | Total expected clips                                       |
 | `scripted:time:start:{rel}`        | STR  | ISO 8601 timestamp of the start of the run (set by the init job each time it adds jobs) |
 | `scripted:log:last-flush:{rel}`    | STR  | ISO 8601 timestamp of the last GCS log flush               |
 | `scripted:pending-groups:{base}`   | STR  | Groups still running (e.g. 2 for `--license-mode both`)    |
 
-All keys have a 24-hour TTL (`RELEASE_LOG_KEY_TTL_SEC`) as a safety net. They are explicitly deleted after a successful run completes.
+All keys have a 24-hour TTL (`RELEASE_LOG_KEY_TTL_SEC`) as a safety net. They are explicitly deleted after a successful run completes; when the final log upload failed, the two log lists are kept for a week.

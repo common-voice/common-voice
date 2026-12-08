@@ -20,9 +20,15 @@ export const redisKeys = {
    */
   localeTotal: (releaseName: string) =>
     `${REDIS_PREFIX}:jobs:total:${releaseName}`,
-  /** Counter -- cumulative clips processed across completed jobs. */
-  clipsCount: (releaseName: string) =>
-    `${REDIS_PREFIX}:clips:count:${releaseName}`,
+  /**
+   * HASH of the clips each tarball of this run counts for in the progress
+   * (field = the tarball path, value = its clip count). Set at the tarball's
+   * first outcome and again when a success replaces it, so a tarball counts
+   * once; the progress is the sum of its values. Reset with the run's
+   * counters, deleted at the end of the run.
+   */
+  clipsCredited: (releaseName: string) =>
+    `${REDIS_PREFIX}:clips:credited:${releaseName}`,
   /** Total expected clips of the run's tarballs (SET by the init job, 0 when none). */
   clipsTotal: (releaseName: string) =>
     `${REDIS_PREFIX}:clips:total:${releaseName}`,

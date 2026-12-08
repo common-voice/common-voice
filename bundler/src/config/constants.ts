@@ -48,6 +48,12 @@ export const PROCESSING_STALE_MS = 2 * BULLMQ_LOCK_DURATION_MS // 20 min
  */
 export const OWNER_POLL_INTERVAL_MS = 60_000 // 1 min
 
+/**
+ * The reason BullMQ gives a job it fails itself after the job stalled too
+ * often (recordStallFailure, recordVariantStallFailure).
+ */
+export const STALL_LIMIT_REASON = 'job stalled more than allowable limit'
+
 // ---------------------------------------------------------------------------
 // Redlock settings
 // ---------------------------------------------------------------------------
@@ -154,3 +160,17 @@ export const RELEASE_LOG_FLUSH_MAX_AGE_MS = 10 * 60 * 1000
  * so 24 h gives ample headroom for restarts while keeping Redis lean.
  */
 export const RELEASE_LOG_KEY_TTL_SEC = TimeUnitsSec.DAY
+
+/**
+ * Attempts at the end-of-run upload of a group's log snapshots, and the wait
+ * before each retry. No later job retries them: the run's last group
+ * deletes the keys after this upload.
+ */
+export const RELEASE_LOG_FINAL_UPLOAD_ATTEMPTS = 3
+export const RELEASE_LOG_FINAL_UPLOAD_RETRY_MS = 30_000 // 30 s
+
+/**
+ * TTL of the two log lists when the end-of-run upload failed and the cleanup
+ * kept them: the next run of the release uploads them with its own rows.
+ */
+export const RELEASE_LOG_KEPT_TTL_SEC = TimeUnitsSec.WEEK

@@ -2,7 +2,7 @@ import { Worker } from 'bullmq'
 import { io as IO, taskEither as TE } from 'fp-ts'
 import { pipe, constVoid } from 'fp-ts/lib/function'
 import { processLocale, recordStallFailure } from './processor'
-import { processVariants } from './processVariants'
+import { processVariants, recordVariantStallFailure } from './processVariants'
 import { addJobsToReleaseQueue, cleanStaleJobs, removeJobsForLocales } from '../infrastructure/queue'
 import { BULLMQ_LOCK_DURATION_MS, getRedisUrl, redisKeys } from '../config'
 import { generateStatistics } from './generateStatistics'
@@ -179,15 +179,18 @@ export const createWorker: IO.IO<void> = () => {
     logger.error('WORKER', `Unexpected error: ${err?.stack ?? msg}`)
   })
 
-  // Every failed job reaches this handler; recordStallFailure acts only on a
-  // processLocale job that BullMQ failed itself after it stalled twice, without
-  // running it, and writes the language's error row unless the row exists or a
-  // pod still beats for it, so the run still counts the language. It keeps the
-  // processing entry: a copy that waits on the dead heartbeat takes over, and
-  // its outcome replaces the error.
+  // Every failed job reaches this handler; each recorder acts only on a job
+  // that BullMQ failed itself after it stalled twice, without running it, so
+  // the run still counts its tarballs. recordStallFailure takes a
+  // processLocale job and writes the language's error row unless the row
+  // exists or a pod still beats for it; it keeps the processing entry: a copy
+  // that waits on the dead heartbeat takes over, and its outcome replaces the
+  // error. recordVariantStallFailure takes a processVariants job and writes an
+  // error row for each variant with no outcome.
   worker.on('failed', (job, err) => {
     if (!job) return
-    recordStallFailure(job, err).catch(e =>
+    const record = job.name === 'processVariants' ? recordVariantStallFailure : recordStallFailure
+    record(job, err).catch(e =>
       logger.error('WORKER', `[${job.data?.locale}] Could not record a stalled job: ${String(e)}`),
     )
   })

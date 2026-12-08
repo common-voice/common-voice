@@ -14,6 +14,7 @@ import {
   getTmpDir,
   RELEASE_LOG_KEY_TTL_SEC,
   redisKeys,
+  STALL_LIMIT_REASON,
 } from '../config'
 import { generateTarFilename } from '../core/compress'
 import { doesFileExistInBucket, streamDownloadFileFromBucket } from '../infrastructure/storage'
@@ -307,6 +308,26 @@ const reconstructClipsTsv = (
       concatFiles(filepaths[2], clipsTsvPath, { skipFirstLine: true }),
     ),
   )
+}
+
+/**
+ * Writes an error row for each variant of a job that BullMQ failed itself
+ * after it stalled twice (the pods running it stopped), as processVariants
+ * never ran to write them. Called from the worker's 'failed' event. A variant
+ * with an outcome keeps it. A variant job keeps no heartbeat: should a pod
+ * still build a variant, its outcome replaces the error (the error row stays
+ * in the process log).
+ */
+export const recordVariantStallFailure = async (
+  job: Job<ProcessLocaleJob>,
+  err: Error,
+): Promise<void> => {
+  if (job.name !== 'processVariants' || err.message !== STALL_LIMIT_REASON) return
+  const { locale, variants } = job.data
+  if (!variants || variants.length === 0) return
+  const failure = `${STALL_LIMIT_REASON}: the pods running it stopped twice`
+  logger.error('VARIANTS', `[${locale}] FAILED: ${failure}`)
+  await flushVariantErrors(job.data, variants, getTmpDir(), failure)
 }
 
 // ---------------------------------------------------------------------------

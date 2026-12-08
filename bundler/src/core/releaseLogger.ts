@@ -2,10 +2,14 @@ import { uploadToBucket } from '../infrastructure/storage'
 import { redisClient } from '../infrastructure/redis'
 import {
   getDatasetBundlerBucketName,
+  RELEASE_LOG_FINAL_UPLOAD_ATTEMPTS,
+  RELEASE_LOG_FINAL_UPLOAD_RETRY_MS,
   RELEASE_LOG_FLUSH_INTERVAL,
   RELEASE_LOG_FLUSH_MAX_AGE_MS,
+  RELEASE_LOG_KEPT_TTL_SEC,
   RELEASE_LOG_KEY_TTL_SEC,
   TimeUnitsMs,
+  TimeUnitsSec,
   redisKeys,
 } from '../config'
 import { drainQueue } from '../infrastructure/queue'
@@ -90,20 +94,23 @@ export const hasOutcome = async (env: AppEnv): Promise<boolean> =>
  *    status) and reads the hash's length. The run counts tarballs, not rows:
  *    the count is that length, and a later outcome for the same tarball
  *    replaces the earlier one without counting it again.
- * 2. Increments the clip counter for a tarball's first outcome, and when a
- *    success replaces an outcome that was not one.
+ * 2. Credits the tarball's clips at its first outcome, and again when a
+ *    success replaces it: the credit is set, not added, so a tarball counts
+ *    once in the progress.
  * 3. Emits a two-line progress summary for every completed job.
- * 4. Every `RELEASE_LOG_FLUSH_INTERVAL` tarballs, when the count reaches the
- *    total stored by the init job, and when the last snapshot is older than
+ * 4. Every `RELEASE_LOG_FLUSH_INTERVAL` tarballs, when an outcome replaces
+ *    an earlier one, and when the last snapshot is older than
  *    `RELEASE_LOG_FLUSH_MAX_AGE_MS`, uploads snapshots of both lists to GCS:
  *      `<releaseName>/logs/problem-clips-<runTs>.tsv`
  *      `<releaseName>/logs/process-log-<runTs>.tsv`
  *    where `<runTs>` is a compact UTC timestamp derived from `timeStart`
  *    (e.g. `20260322T143000`), ensuring batch re-runs don't overwrite each other.
+ * 5. When the count reaches the total stored by the init job: the summary, the
+ *    group's final upload, and in the run's last group the end-of-run cleanup.
  *
- * The final flush, the summary and the end-of-run cleanup fire only when this
- * call created the tarball's outcome and the count equals the total: HSET in a
- * MULTI is atomic, so exactly one pod sees that -- no distributed lock needed.
+ * The end of a group fires only when this call created the tarball's outcome
+ * and the count equals the total: HSET in a MULTI is atomic, so exactly one
+ * pod sees that -- no distributed lock needed.
  *
  * Errors are swallowed and logged -- log failures must never fail a locale job.
  */
@@ -145,26 +152,27 @@ export const flushReleaseLogs = async (
       )
     }
 
-    // 2. Add the tarball's clips once: at its first outcome, or when a later
-    //    success replaces an outcome that was not one.
-    const clipsCountKey = redisKeys.clipsCount(releaseName)
+    // 2. Credit the tarball's clips: at its first outcome, or when a success
+    //    replaces it. A skipped or failed job may already have counted clips;
+    //    the success sets its own count in their place.
+    const creditedKey = redisKeys.clipsCredited(releaseName)
     if (isNewOutcome || (status === 'success' && previous !== 'success')) {
-      await redisClient.incrby(clipsCountKey, env.clipCount)
-      await redisClient.expire(clipsCountKey, RELEASE_LOG_KEY_TTL_SEC)
+      await redisClient.hset(creditedKey, env.uploadPath, env.clipCount)
+      await redisClient.expire(creditedKey, RELEASE_LOG_KEY_TTL_SEC)
     }
 
     // 3. Read totals for progress display.
-    const [totalStr, clipsTotalStr, clipsDoneStr, timeStartStr] =
+    const [totalStr, clipsTotalStr, credited, timeStartStr] =
       await Promise.all([
         redisClient.get(redisKeys.localeTotal(releaseName)),
         redisClient.get(redisKeys.clipsTotal(releaseName)),
-        redisClient.get(redisKeys.clipsCount(releaseName)),
+        redisClient.hvals(creditedKey),
         redisClient.get(redisKeys.timeStart(releaseName)),
       ])
 
     const total = parseInt(totalStr ?? '0')
     const clipsTotal = parseInt(clipsTotalStr ?? '0')
-    const clipsDone = parseInt(clipsDoneStr ?? '0')
+    const clipsDone = credited.reduce((sum, n) => sum + (parseInt(n) || 0), 0)
 
     // 4. Emit progress lines (every job).
     {
@@ -195,117 +203,79 @@ export const flushReleaseLogs = async (
     }
 
     // 5. Determine whether to flush to GCS.
-    //    Flush on: every N jobs, final job, OR if >10 min since last flush
-    //    (large locales like en/ca can take 1h+, don't wait for count threshold).
-    //    A replaced outcome leaves the count where it was: it never ends the run.
+    //    Flush on: every N jobs, a replaced outcome, OR if >10 min since last
+    //    flush (large locales like en/ca can take 1h+, don't wait for count
+    //    threshold). A replaced outcome leaves the count where it was: it
+    //    never ends the group, but its row is uploaded at once, as the group
+    //    may have ended already and no later job of it would upload the row.
     const isFinal = isNewOutcome && total > 0 && count === total
-    const isCountTrigger = isNewOutcome && count % RELEASE_LOG_FLUSH_INTERVAL === 0
-    let isTimeTrigger = false
-    if (!isFinal && !isCountTrigger) {
-      const lastFlushStr = await redisClient.get(redisKeys.lastFlush(releaseName))
-      const lastFlushMs = lastFlushStr ? new Date(lastFlushStr).getTime() : 0
-      isTimeTrigger = Date.now() - lastFlushMs > RELEASE_LOG_FLUSH_MAX_AGE_MS
-    }
-    if (!isFinal && !isCountTrigger && !isTimeTrigger) return
-
-    // 6. Build unique log filename suffix from run start time.
     const runTs = formatRunTimestamp(timeStartStr)
-
-    // 7. Flush problem-clips snapshot to GCS (only when the list is non-empty).
-    let uploadsOk = true
-    const pcRows = await redisClient.lrange(redisKeys.problemClips(releaseName), 0, -1)
-    if (pcRows.length > 0) {
-      const pcTsv = [PROBLEM_CLIPS_HEADER, ...pcRows].join('\n') + '\n'
-      const pcResult = await uploadToDatasetBucket(
-        `${releaseName}/logs/problem-clips-${runTs}.tsv`,
-      )(Buffer.from(pcTsv, 'utf-8'))()
-      if (pcResult._tag === 'Right') {
-        logger.info(
-          'RELEASE-LOGGER',
-          `[${releaseName}] Flushed ${pcRows.length} problem-clip row(s) to GCS`,
-        )
-      } else {
-        uploadsOk = false
-        logger.warn(
-          'RELEASE-LOGGER',
-          `[${releaseName}] Failed to flush problem-clips: ${String(pcResult.left)}`,
-        )
+    if (!isFinal) {
+      const isCountTrigger = isNewOutcome && count % RELEASE_LOG_FLUSH_INTERVAL === 0
+      let isTimeTrigger = false
+      if (isNewOutcome && !isCountTrigger) {
+        const lastFlushStr = await redisClient.get(redisKeys.lastFlush(releaseName))
+        const lastFlushMs = lastFlushStr ? new Date(lastFlushStr).getTime() : 0
+        isTimeTrigger = Date.now() - lastFlushMs > RELEASE_LOG_FLUSH_MAX_AGE_MS
       }
+      if (!isNewOutcome || isCountTrigger || isTimeTrigger) {
+        await uploadSnapshots(releaseName, runTs)
+      }
+      return
     }
 
-    // 8. Flush process-log snapshot to GCS.
+    // 6. The group's end: print the FINISHED summary.
     const logRows = await redisClient.lrange(logKey, 0, -1)
-    const logTsv = [PROCESS_LOG_HEADER, ...logRows].join('\n') + '\n'
-    const logResult = await uploadToDatasetBucket(
-      `${releaseName}/logs/process-log-${runTs}.tsv`,
-    )(Buffer.from(logTsv, 'utf-8'))()
-    if (logResult._tag === 'Right') {
-      logger.info(
-        'RELEASE-LOGGER',
-        `[${releaseName}] Flushed ${logRows.length} process-log row(s) to GCS`,
+    const elapsedMs = timeStartStr
+      ? new Date(finishTimestamp).getTime() - new Date(timeStartStr).getTime()
+      : 0
+
+    // This run's counts: one outcome per tarball of the run.
+    const outcomes = Object.values(await redisClient.hgetall(loggedKey))
+    const okCount = outcomes.filter(s => s === 'success').length
+    const errCount = outcomes.filter(s => s === 'error').length
+    const skipCount = outcomes.filter(s => s === 'skipped').length
+
+    logger.info('', '== == == == == == == == == == == == == == == == == == ==')
+    logger.info(
+      'FINISHED',
+      `${releaseName} | ${total} tarball(s) this run | ${formatCompact(clipsDone)} clips`,
+    )
+    logger.info(
+      'FINISHED',
+      `this run: processed: ${okCount} | skipped: ${skipCount} | errors: ${errCount} | duration: ${formatEta(elapsedMs)}`,
+    )
+    // The release's state: the last row of each tarball over every run.
+    const failed = failedLocales(logRows)
+    if (failed.length > 0) {
+      logger.error(
+        'FINISHED',
+        `${releaseName} | release state, last row per tarball: ${failed.length} failed: ${failed.join(', ')}`,
       )
+    }
+    logger.info('', '== == == == == == == == == == == == == == == == == == ==')
+
+    // 7. The group's final upload, then the end-of-run cleanup, gated on the
+    //    pending groups counter. In --license-mode both, there are 2 groups
+    //    (base + licensed) with independent counters. A group that is not
+    //    the last uploads its own logs; the last one uploads every group's,
+    //    so a group whose final upload failed, or that had an outcome
+    //    replaced since, is uploaded again before the cleanup deletes the
+    //    keys. Should an upload still fail, the cleanup keeps the log lists.
+    const baseRelease = toBaseReleaseName(releaseName)
+    const remaining = await redisClient.decr(redisKeys.pendingGroups(baseRelease))
+
+    if (remaining <= 0) {
+      // Last group done -- upload every group's logs, then clean up.
+      const uploaded = await uploadAllGroupsFinal(releaseName)
+      await cleanupRedisKeys(releaseName, { keepLogs: !uploaded })
+      await drainQueue()
     } else {
-      uploadsOk = false
-      logger.warn(
+      await uploadSnapshotsFinal(releaseName)
+      logger.info(
         'RELEASE-LOGGER',
-        `[${releaseName}] Failed to flush process-log: ${String(logResult.left)}`,
+        `[${releaseName}] Group finished, ${remaining} group(s) still running -- deferring cleanup`,
       )
-    }
-
-    // Record the flush time only after both uploads succeeded, so that a
-    // failed upload is retried by the next job's time trigger.
-    if (uploadsOk) {
-      await redisClient.set(redisKeys.lastFlush(releaseName), new Date().toISOString())
-      await redisClient.expire(redisKeys.lastFlush(releaseName), RELEASE_LOG_KEY_TTL_SEC)
-    }
-
-    // 9. Print FINISHED summary when all jobs are done.
-    if (isFinal) {
-      const elapsedMs = timeStartStr
-        ? new Date(finishTimestamp).getTime() - new Date(timeStartStr).getTime()
-        : 0
-
-      // This run's counts: one outcome per tarball of the run.
-      const outcomes = Object.values(await redisClient.hgetall(loggedKey))
-      const okCount = outcomes.filter(s => s === 'success').length
-      const errCount = outcomes.filter(s => s === 'error').length
-      const skipCount = outcomes.filter(s => s === 'skipped').length
-
-      logger.info('', '== == == == == == == == == == == == == == == == == == ==')
-      logger.info(
-        'FINISHED',
-        `${releaseName} | ${total} tarball(s) this run | ${formatCompact(clipsDone)} clips`,
-      )
-      logger.info(
-        'FINISHED',
-        `this run: processed: ${okCount} | skipped: ${skipCount} | errors: ${errCount} | duration: ${formatEta(elapsedMs)}`,
-      )
-      // The release's state: the last row of each tarball over every run.
-      const failed = failedLocales(logRows)
-      if (failed.length > 0) {
-        logger.error(
-          'FINISHED',
-          `${releaseName} | release state, last row per tarball: ${failed.length} failed: ${failed.join(', ')}`,
-        )
-      }
-      logger.info('', '== == == == == == == == == == == == == == == == == == ==')
-
-      // 10. End-of-run cleanup, gated on pending groups counter.
-      //    In --license-mode both, there are 2 groups (base + licensed) with
-      //    independent counters. Only the last group to finish runs cleanup.
-      const baseRelease = toBaseReleaseName(releaseName)
-      const remaining = await redisClient.decr(redisKeys.pendingGroups(baseRelease))
-
-      if (remaining <= 0) {
-        // Last group done -- safe to clean up everything.
-        await cleanupRedisKeys(releaseName)
-        await drainQueue()
-      } else {
-        logger.info(
-          'RELEASE-LOGGER',
-          `[${releaseName}] Group finished, ${remaining} group(s) still running -- deferring cleanup`,
-        )
-      }
     }
   } catch (err) {
     logger.error(
@@ -384,6 +354,88 @@ const allReleaseNameVariants = (name: string): string[] => {
 }
 
 // ---------------------------------------------------------------------------
+// Snapshot uploads
+// ---------------------------------------------------------------------------
+
+/**
+ * Uploads snapshots of a group's two lists to GCS, each only when it holds a
+ * row, and records the flush time when every upload succeeded. A failed upload
+ * leaves the flush time as it was, so the next job's time trigger retries it.
+ * Returns whether every upload succeeded.
+ */
+const uploadSnapshots = async (
+  name: string,
+  runTs: string,
+  verb: 'Flushed' | 'Force-flushed' = 'Flushed',
+): Promise<boolean> => {
+  let ok = true
+  let uploaded = false
+  const lists = [
+    ['problem-clip', 'problem-clips', redisKeys.problemClips(name), PROBLEM_CLIPS_HEADER],
+    ['process-log', 'process-log', redisKeys.processLog(name), PROCESS_LOG_HEADER],
+  ] as const
+  for (const [label, file, key, header] of lists) {
+    const rows = await redisClient.lrange(key, 0, -1)
+    if (rows.length === 0) continue
+    const tsv = [header, ...rows].join('\n') + '\n'
+    const result = await uploadToDatasetBucket(`${name}/logs/${file}-${runTs}.tsv`)(
+      Buffer.from(tsv, 'utf-8'),
+    )()
+    if (result._tag === 'Right') {
+      uploaded = true
+      logger.info('RELEASE-LOGGER', `[${name}] ${verb} ${rows.length} ${label} row(s) to GCS`)
+    } else {
+      ok = false
+      logger.warn(
+        'RELEASE-LOGGER',
+        `[${name}] Failed to ${verb === 'Flushed' ? 'flush' : 'force-flush'} ${file}: ${String(result.left)}`,
+      )
+    }
+  }
+  if (ok && uploaded) {
+    await redisClient.set(redisKeys.lastFlush(name), new Date().toISOString())
+    await redisClient.expire(redisKeys.lastFlush(name), RELEASE_LOG_KEY_TTL_SEC)
+  }
+  return ok
+}
+
+/**
+ * A group's final upload: no later job of the group retries it, so it tries
+ * RELEASE_LOG_FINAL_UPLOAD_ATTEMPTS times, RELEASE_LOG_FINAL_UPLOAD_RETRY_MS
+ * apart. Returns whether it succeeded.
+ */
+const uploadSnapshotsFinal = async (name: string): Promise<boolean> => {
+  const runTs = formatRunTimestamp(await redisClient.get(redisKeys.timeStart(name)))
+  for (let attempt = 1; attempt <= RELEASE_LOG_FINAL_UPLOAD_ATTEMPTS; attempt++) {
+    if (await uploadSnapshots(name, runTs)) return true
+    if (attempt < RELEASE_LOG_FINAL_UPLOAD_ATTEMPTS) {
+      logger.warn(
+        'RELEASE-LOGGER',
+        `[${name}] Final log upload failed (attempt ${attempt} of ${RELEASE_LOG_FINAL_UPLOAD_ATTEMPTS}), retrying`,
+      )
+      await new Promise(resolve => setTimeout(resolve, RELEASE_LOG_FINAL_UPLOAD_RETRY_MS))
+    }
+  }
+  logger.error(
+    'RELEASE-LOGGER',
+    `[${name}] Final log upload failed ${RELEASE_LOG_FINAL_UPLOAD_ATTEMPTS} times`,
+  )
+  return false
+}
+
+/**
+ * The run's last group: the final upload of every group's logs (base,
+ * licensed, variants). Returns whether every group's upload succeeded.
+ */
+const uploadAllGroupsFinal = async (releaseName: string): Promise<boolean> => {
+  let ok = true
+  for (const name of allReleaseNameVariants(releaseName)) {
+    if (!(await uploadSnapshotsFinal(name))) ok = false
+  }
+  return ok
+}
+
+// ---------------------------------------------------------------------------
 // Force-flush logs to GCS (standalone, called before --force obliteration)
 // ---------------------------------------------------------------------------
 
@@ -394,50 +446,10 @@ const allReleaseNameVariants = (name: string): string[] => {
  * Errors are swallowed -- best-effort, must not block the new run.
  */
 export const forceFlushLogs = async (releaseName: string): Promise<void> => {
-  const names = allReleaseNameVariants(releaseName)
-
-  for (const name of names) {
+  for (const name of allReleaseNameVariants(releaseName)) {
     try {
-      const timeStartStr = await redisClient.get(redisKeys.timeStart(name))
-      const runTs = formatRunTimestamp(timeStartStr)
-
-      const pcRows = await redisClient.lrange(redisKeys.problemClips(name), 0, -1)
-      if (pcRows.length > 0) {
-        const pcTsv = [PROBLEM_CLIPS_HEADER, ...pcRows].join('\n') + '\n'
-        const pcResult = await uploadToDatasetBucket(
-          `${name}/logs/problem-clips-${runTs}.tsv`,
-        )(Buffer.from(pcTsv, 'utf-8'))()
-        if (pcResult._tag === 'Right') {
-          logger.info(
-            'RELEASE-LOGGER',
-            `[${name}] Force-flushed ${pcRows.length} problem-clip row(s) to GCS`,
-          )
-        } else {
-          logger.warn(
-            'RELEASE-LOGGER',
-            `[${name}] Failed to force-flush problem-clips: ${String(pcResult.left)}`,
-          )
-        }
-      }
-
-      const logRows = await redisClient.lrange(redisKeys.processLog(name), 0, -1)
-      if (logRows.length > 0) {
-        const logTsv = [PROCESS_LOG_HEADER, ...logRows].join('\n') + '\n'
-        const logResult = await uploadToDatasetBucket(
-          `${name}/logs/process-log-${runTs}.tsv`,
-        )(Buffer.from(logTsv, 'utf-8'))()
-        if (logResult._tag === 'Right') {
-          logger.info(
-            'RELEASE-LOGGER',
-            `[${name}] Force-flushed ${logRows.length} process-log row(s) to GCS`,
-          )
-        } else {
-          logger.warn(
-            'RELEASE-LOGGER',
-            `[${name}] Failed to force-flush process-log: ${String(logResult.left)}`,
-          )
-        }
-      }
+      const runTs = formatRunTimestamp(await redisClient.get(redisKeys.timeStart(name)))
+      await uploadSnapshots(name, runTs, 'Force-flushed')
     } catch (err) {
       logger.warn(
         'RELEASE-LOGGER',
@@ -453,20 +465,25 @@ export const forceFlushLogs = async (releaseName: string): Promise<void> => {
 
 /**
  * Deletes all release-scoped Redis keys for the given release name.
- * Called once after a successful full run (all jobs completed).
+ * Called once, by the run's last group, after its final uploads.
  * Also cleans up keys for licensed/variant sub-releases that share
- * the same base release name.
+ * the same base release name. With keepLogs (a final upload failed) it keeps
+ * the two log lists, for RELEASE_LOG_KEPT_TTL_SEC: they keep the rows of
+ * every run, so the next run of the release uploads them with its own.
  */
-const cleanupRedisKeys = async (releaseName: string): Promise<void> => {
+const cleanupRedisKeys = async (
+  releaseName: string,
+  { keepLogs }: { keepLogs: boolean },
+): Promise<void> => {
   const names = allReleaseNameVariants(releaseName)
 
   let deleted = 0
   for (const name of names) {
+    const logLists = [redisKeys.problemClips(name), redisKeys.processLog(name)]
     const keys = [
-      redisKeys.problemClips(name),
-      redisKeys.processLog(name),
+      ...(keepLogs ? [] : logLists),
       redisKeys.localeTotal(name),
-      redisKeys.clipsCount(name),
+      redisKeys.clipsCredited(name),
       redisKeys.clipsTotal(name),
       redisKeys.timeStart(name),
       redisKeys.done(name),
@@ -476,6 +493,9 @@ const cleanupRedisKeys = async (releaseName: string): Promise<void> => {
     ]
     const result = await redisClient.del(...keys)
     deleted += result
+    if (keepLogs) {
+      for (const key of logLists) await redisClient.expire(key, RELEASE_LOG_KEPT_TTL_SEC)
+    }
   }
 
   // Clean up the pending-groups counter (keyed by base name).
@@ -483,5 +503,11 @@ const cleanupRedisKeys = async (releaseName: string): Promise<void> => {
 
   if (deleted > 0) {
     logger.info('RELEASE-LOGGER', `Cleaned up ${deleted} Redis key(s) (end-of-run)`)
+  }
+  if (keepLogs) {
+    logger.error(
+      'RELEASE-LOGGER',
+      `[${toBaseReleaseName(releaseName)}] Kept the release's log lists in Redis for ${RELEASE_LOG_KEPT_TTL_SEC / TimeUnitsSec.DAY} days: the next run of the release uploads them`,
+    )
   }
 }

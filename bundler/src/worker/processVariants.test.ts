@@ -49,6 +49,7 @@ import {
   deriveVariantEnv,
   rewriteLocaleColumn,
   processVariants,
+  recordVariantStallFailure,
 } from './processVariants'
 import { TSV_COLUMNS } from '../core/clips'
 import { flushReleaseLogs, hasOutcome } from '../core/releaseLogger'
@@ -398,6 +399,53 @@ describe('processVariants failures', () => {
     const envs = errorEnvs()
     expect(envs).toHaveLength(1)
     expect(envs[0].uploadPath).toContain('-northwes')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// recordVariantStallFailure: a variant job BullMQ failed after two stalls
+// ---------------------------------------------------------------------------
+
+describe('recordVariantStallFailure', () => {
+  const stallLimit = new Error('job stalled more than allowable limit')
+  const stalled = { name: 'processVariants', data: makeJob() } as Job<ProcessLocaleJob>
+  const errorEnvs = () =>
+    (flushReleaseLogs as jest.Mock).mock.calls
+      .filter(([, status]) => status === 'error')
+      .map(([env]) => env as AppEnv)
+
+  beforeEach(() => (flushReleaseLogs as jest.Mock).mockClear())
+
+  it('writes an error row for each variant, with its clip count, so the run reaches its total', async () => {
+    await recordVariantStallFailure(stalled, stallLimit)
+
+    const envs = errorEnvs()
+    expect(envs.map(e => e.uploadPath)).toEqual([
+      expect.stringContaining('-southwes'),
+      expect.stringContaining('-northwes'),
+    ])
+    expect(envs.map(e => e.clipCount)).toEqual([100, 50])
+    for (const env of envs) expect(env.errorMessage).toContain('stalled more than allowable limit')
+  })
+
+  it('writes no error row for a variant that already has an outcome in this run', async () => {
+    ;(hasOutcome as jest.Mock).mockImplementation(async (env: AppEnv) => env.uploadPath.includes('-southwes'))
+    await recordVariantStallFailure(stalled, stallLimit)
+    ;(hasOutcome as jest.Mock).mockImplementation(async () => false)
+
+    const envs = errorEnvs()
+    expect(envs).toHaveLength(1)
+    expect(envs[0].uploadPath).toContain('-northwes')
+  })
+
+  it('ignores a failure that is not the stall limit', async () => {
+    await recordVariantStallFailure(stalled, new Error('query failed'))
+    expect(flushReleaseLogs).not.toHaveBeenCalled()
+  })
+
+  it('ignores a job that is not a variant job', async () => {
+    await recordVariantStallFailure({ ...stalled, name: 'processLocale' } as Job<ProcessLocaleJob>, stallLimit)
+    expect(flushReleaseLogs).not.toHaveBeenCalled()
   })
 })
 

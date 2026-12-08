@@ -41,6 +41,7 @@ import {
   PROCESSING_STALE_MS,
   RELEASE_LOG_KEY_TTL_SEC,
   redisKeys,
+  STALL_LIMIT_REASON,
 } from '../config'
 import { runFetchSentencesForLocale } from '../core/sentences'
 import { fetchLocaleMetadata } from '../core/locales'
@@ -297,8 +298,6 @@ const waitForOwner = async (
   }
 }
 
-/** The reason BullMQ gives a job it fails itself after the job stalled too often. */
-const STALL_LIMIT_REASON = 'job stalled more than allowable limit'
 
 /**
  * Writes the error row for a language whose job BullMQ failed itself after it

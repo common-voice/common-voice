@@ -435,8 +435,7 @@ export const addJobsToReleaseQueue = (settings: Settings) =>
           // Reset counters so progress starts from 0 for this run. The run's
           // count is the number of tarball outcomes in the logged hash, so
           // the outcomes of earlier runs go.
-          await redisClient.set(redisKeys.clipsCount(name), 0)
-          await redisClient.expire(redisKeys.clipsCount(name), RELEASE_LOG_KEY_TTL_SEC)
+          await redisClient.del(redisKeys.clipsCredited(name))
           await redisClient.del(redisKeys.logged(name))
           // Reset start time so ETA reflects this run, not a stale previous one.
           await redisClient.set(redisKeys.timeStart(name), new Date().toISOString())

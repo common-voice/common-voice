@@ -28,9 +28,9 @@ describe('redisKeys', () => {
     )
   })
 
-  it('clipsCount includes release name', () => {
-    expect(redisKeys.clipsCount(RELEASE)).toBe(
-      `scripted:clips:count:${RELEASE}`,
+  it('clipsCredited includes release name', () => {
+    expect(redisKeys.clipsCredited(RELEASE)).toBe(
+      `scripted:clips:credited:${RELEASE}`,
     )
   })
 
