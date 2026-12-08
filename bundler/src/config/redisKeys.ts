@@ -14,19 +14,19 @@ export const redisKeys = {
   /** List of serialised TSV rows for the process-log report. */
   processLog: (releaseName: string) =>
     `${REDIS_PREFIX}:log:process:${releaseName}`,
-  /** Counter -- number of locale jobs completed (incremented by each pod). */
-  localeCount: (releaseName: string) =>
-    `${REDIS_PREFIX}:jobs:count:${releaseName}`,
-  /** Total locale jobs scheduled (accumulated with INCRBY across batches). */
+  /**
+   * Total tarballs scheduled for this run (SET by the init job). Its presence
+   * also marks the run as open: the end-of-run cleanup deletes it.
+   */
   localeTotal: (releaseName: string) =>
     `${REDIS_PREFIX}:jobs:total:${releaseName}`,
   /** Counter -- cumulative clips processed across completed jobs. */
   clipsCount: (releaseName: string) =>
     `${REDIS_PREFIX}:clips:count:${releaseName}`,
-  /** Total expected clips (accumulated with INCRBY from init query results). */
+  /** Total expected clips of the run's tarballs (SET by the init job, 0 when none). */
   clipsTotal: (releaseName: string) =>
     `${REDIS_PREFIX}:clips:total:${releaseName}`,
-  /** ISO 8601 timestamp of the first init job (SET NX -- never overwritten). */
+  /** ISO 8601 timestamp of the start of the run (SET by the init job each time it adds jobs). */
   timeStart: (releaseName: string) =>
     `${REDIS_PREFIX}:time:start:${releaseName}`,
   /**
@@ -35,15 +35,27 @@ export const redisKeys = {
    */
   done: (releaseName: string) => `${REDIS_PREFIX}:done:${releaseName}`,
   /**
-   * HASH of locale identifiers currently being processed (field = locale,
-   * value = start timestamp in ms). Guards against duplicate processing when
-   * BullMQ re-dispatches a job after its lock key is evicted by Redis LRU.
-   * Stale entries (older than PROCESSING_STALE_MS) are automatically
-   * reclaimed by the next pod that picks up the re-dispatched job.
-   * Cleared by the init handler on each new run.
+   * HASH of locale identifiers currently being processed (field = "locale" or
+   * "locale|license", value = heartbeat in ms, refreshed every
+   * LOCK_EXTEND_INTERVAL_MS by the pod that builds the language). Guards
+   * against duplicate processing when BullMQ re-dispatches a job: the new copy
+   * waits while the heartbeat is fresh, takes over once it is older than
+   * PROCESSING_STALE_MS, and claims the language with HSETNX when the entry is
+   * gone, the tarball has no outcome and the run is still open. Deleted by a
+   * normal or full --force init and at the end of the run; selective --force
+   * removes the targeted fields only.
    */
   processing: (releaseName: string) =>
     `${REDIS_PREFIX}:processing:${releaseName}`,
+  /**
+   * HASH of this run's outcomes, one per tarball (field = the tarball path,
+   * value = the status of its latest row). flushReleaseLogs sets it in the
+   * same MULTI as the row; its length is the run's progress count, compared
+   * with localeTotal. Tells a waiting, skipping or stalled job whether the
+   * tarball has an outcome. Reset with the run's counters, deleted at the end
+   * of the run.
+   */
+  logged: (releaseName: string) => `${REDIS_PREFIX}:logged:${releaseName}`,
   /** ISO 8601 timestamp of the last GCS log flush. */
   lastFlush: (releaseName: string) =>
     `${REDIS_PREFIX}:log:last-flush:${releaseName}`,

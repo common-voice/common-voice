@@ -1,7 +1,7 @@
 import { Worker } from 'bullmq'
 import { io as IO, taskEither as TE } from 'fp-ts'
 import { pipe, constVoid } from 'fp-ts/lib/function'
-import { processLocale } from './processor'
+import { processLocale, recordStallFailure } from './processor'
 import { processVariants } from './processVariants'
 import { addJobsToReleaseQueue, cleanStaleJobs, removeJobsForLocales } from '../infrastructure/queue'
 import { BULLMQ_LOCK_DURATION_MS, getRedisUrl, redisKeys } from '../config'
@@ -58,12 +58,13 @@ export const createWorker: IO.IO<void> = () => {
             // Flush partial-run logs to GCS before destroying them.
             await forceFlushLogs(s.releaseName)
 
-            // Clear all Redis state (done + processing) for the release.
+            // Clear all Redis state (done + processing + logged rows) for the release.
             for (const name of releaseNames) {
               const doneCleared = await redisClient.del(redisKeys.done(name))
               const procCleared = await redisClient.del(redisKeys.processing(name))
-              if (doneCleared > 0 || procCleared > 0) {
-                logger.info('WORKER', `Cleared done + processing for "${name}" (--force)`)
+              const loggedCleared = await redisClient.del(redisKeys.logged(name))
+              if (doneCleared > 0 || procCleared > 0 || loggedCleared > 0) {
+                logger.info('WORKER', `Cleared done + processing + logged for "${name}" (--force)`)
               }
             }
 
@@ -97,13 +98,17 @@ export const createWorker: IO.IO<void> = () => {
                 await redisClient.hdel(redisKeys.processing(name), ...procToRemove)
                 logger.info('WORKER', `Removed ${procToRemove.length} processing entry/entries from "${name}"`)
               }
+              // The logged HASH stays: a re-done tarball's outcome replaces
+              // its earlier one without counting it again.
             }
 
             // Remove BullMQ jobs for targeted locales only.
             await removeJobsForLocales(s.releaseName, s.languages)
           } else {
             // -- Normal (no force): clear processing HASH for crash recovery,
-            //    clean completed/failed jobs for deterministic ID reuse --
+            //    clean completed/failed jobs for deterministic ID reuse.
+            //    The logged HASH is reset with the run's counters when the
+            //    jobs are added (addJobsToReleaseQueue) --
             for (const name of releaseNames) {
               const cleared = await redisClient.del(redisKeys.processing(name))
               if (cleared > 0) {
@@ -146,8 +151,12 @@ export const createWorker: IO.IO<void> = () => {
       //
       // Redis uses allkeys-lru eviction, which can evict BullMQ lock keys and
       // trigger false stall re-dispatches. Correctness is handled by the
-      // processing HASH guard in processor.ts (stale entries are reclaimed),
-      // so re-dispatches are either harmless skips or crash recovery.
+      // processing HASH guard in processor.ts: a re-dispatched job waits while
+      // the pod holding its language keeps a heartbeat, ends when that pod has
+      // recorded the tarball's outcome (the logged HASH), claims the language
+      // when the entry is gone with no outcome while the run is open, and
+      // takes over once the heartbeat is stale (crash recovery). The run
+      // counts one outcome per tarball, so a duplicate never counts twice.
       //
       // lockDuration is kept moderate to reduce "could not renew lock" log spam.
       // removeOnComplete/Fail keeps Redis lean (fewer keys -> less LRU pressure).
@@ -168,6 +177,19 @@ export const createWorker: IO.IO<void> = () => {
       return
     }
     logger.error('WORKER', `Unexpected error: ${err?.stack ?? msg}`)
+  })
+
+  // Every failed job reaches this handler; recordStallFailure acts only on a
+  // processLocale job that BullMQ failed itself after it stalled twice, without
+  // running it, and writes the language's error row unless the row exists or a
+  // pod still beats for it, so the run still counts the language. It keeps the
+  // processing entry: a copy that waits on the dead heartbeat takes over, and
+  // its outcome replaces the error.
+  worker.on('failed', (job, err) => {
+    if (!job) return
+    recordStallFailure(job, err).catch(e =>
+      logger.error('WORKER', `[${job.data?.locale}] Could not record a stalled job: ${String(e)}`),
+    )
   })
 
   worker.on('completed', job => {

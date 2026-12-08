@@ -22,12 +22,6 @@ describe('redisKeys', () => {
     )
   })
 
-  it('localeCount includes release name', () => {
-    expect(redisKeys.localeCount(RELEASE)).toBe(
-      `scripted:jobs:count:${RELEASE}`,
-    )
-  })
-
   it('localeTotal includes release name', () => {
     expect(redisKeys.localeTotal(RELEASE)).toBe(
       `scripted:jobs:total:${RELEASE}`,
@@ -60,6 +54,10 @@ describe('redisKeys', () => {
     expect(redisKeys.processing(RELEASE)).toBe(
       `scripted:processing:${RELEASE}`,
     )
+  })
+
+  it('logged includes release name', () => {
+    expect(redisKeys.logged(RELEASE)).toBe(`scripted:logged:${RELEASE}`)
   })
 
   it('lastFlush includes release name', () => {

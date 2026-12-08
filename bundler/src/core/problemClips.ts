@@ -5,16 +5,25 @@ import { createInterface } from 'node:readline'
 import { readerTaskEither as RTE, taskEither as TE } from 'fp-ts'
 import { constVoid, pipe } from 'fp-ts/lib/function'
 
-import { AppEnv, ProblemClipReason } from '../types'
+import { AppEnv, ProblemClip, ProblemClipReason } from '../types'
 import {
   CLIP_DURATION_WARN_MS,
   MAX_AUDIO_DURATION_MS,
   MIN_AUDIO_DURATION_MS,
+  MIN_AUDIO_SIZE_BYTES,
   RELEASE_LOG_KEY_TTL_SEC,
+  getDatasetBundlerBucketName,
   redisKeys,
 } from '../config'
 import { redisClient } from '../infrastructure/redis'
 import { logger } from '../infrastructure/logger'
+import { rewriteLines, writeChunk } from '../infrastructure/filesystem'
+import {
+  doesFileExistInBucket,
+  downloadFileFromBucket,
+  uploadToBucket,
+} from '../infrastructure/storage'
+import { sanitizeLicenseName } from './compress'
 
 // ---------------------------------------------------------------------------
 // runFilterProblemClips
@@ -62,6 +71,8 @@ export const runFilterProblemClips = (
         // clip	duration[ms]
         // common_voice_en_1234.mp3	6120
         const durationMap = new Map<string, number>()
+        // Rows with a malformed duration, kept as written in a rewritten file
+        const malformedLines: string[] = []
         {
           const rl = createInterface({
             input: fs.createReadStream(durationsPath, { encoding: 'utf-8' }),
@@ -75,9 +86,18 @@ export const runFilterProblemClips = (
             if (tab < 0) continue
             const clip = line.slice(0, tab)
             const durationStr = line.slice(tab + 1)
-            if (clip) {
-              durationMap.set(clip, Number(durationStr))
+            if (!clip) continue
+            // An empty or non-numeric duration says nothing about the clip:
+            // it is not classified, as a clip with no row.
+            if (durationStr.trim() === '' || !Number.isFinite(Number(durationStr))) {
+              logger.warn(
+                'PROBLEM-CLIPS',
+                `[${locale}] ${clip}: malformed duration "${durationStr}" in clip_durations.tsv, clip not measured`,
+              )
+              malformedLines.push(line)
+              continue
             }
+            durationMap.set(clip, Number(durationStr))
           }
         }
 
@@ -131,37 +151,11 @@ export const runFilterProblemClips = (
         // Rewrite clips.tsv removing only EXCLUDED clips (streaming).
         // The `path` column in clips.tsv is the second column (index 1).
         if (excludedClips.size > 0 && fs.existsSync(clipsPath)) {
-          const tmpPath = clipsPath + '.tmp'
-          const rl = createInterface({
-            input: fs.createReadStream(clipsPath, { encoding: 'utf-8' }),
-            crlfDelay: Infinity,
+          await rewriteLines(clipsPath, (line, index) => {
+            if (index === 0) return line
+            if (!line.trim()) return null
+            return excludedClips.has(line.split('\t')[1]) ? null : line
           })
-          const ws = fs.createWriteStream(tmpPath, { encoding: 'utf-8' })
-          let writeError: Error | null = null
-          ws.on('error', err => { writeError = err })
-
-          let isHeader = true
-          for await (const line of rl) {
-            if (writeError) break
-            if (isHeader) {
-              ws.write(line + '\n')
-              isHeader = false
-              continue
-            }
-            if (!line.trim()) continue
-            const clipFile = line.split('\t')[1]
-            if (!excludedClips.has(clipFile)) {
-              ws.write(line + '\n')
-            }
-          }
-
-          await new Promise<void>((resolve, reject) => {
-            if (writeError) return reject(writeError)
-            ws.on('finish', resolve)
-            ws.on('error', reject)
-            ws.end()
-          })
-          await fs.promises.rename(tmpPath, clipsPath)
 
           logger.info(
             'PROBLEM-CLIPS',
@@ -206,12 +200,13 @@ export const runFilterProblemClips = (
             const dw = fs.createWriteStream(tmpDurationsPath, { encoding: 'utf-8' })
             let dwError: Error | null = null
             dw.on('error', err => { dwError = err })
-            dw.write('clip\tduration[ms]\n')
+            await writeChunk(dw, 'clip\tduration[ms]\n')
             for (const [clip, durationMs] of durationMap) {
               if (!excludedClips.has(clip)) {
-                dw.write(`${clip}\t${durationMs}\n`)
+                await writeChunk(dw, `${clip}\t${durationMs}\n`)
               }
             }
+            for (const line of malformedLines) await writeChunk(dw, line + '\n')
             await new Promise<void>((resolve, reject) => {
               if (dwError) return reject(dwError)
               dw.on('finish', resolve)
@@ -246,40 +241,112 @@ export const runFilterProblemClips = (
   )
 
 // ---------------------------------------------------------------------------
-// runPushProblemClips
+// runUploadProblemClipLog, runPushProblemClipRows
 // ---------------------------------------------------------------------------
 
 export const PROBLEM_CLIPS_HEADER = 'path\tlocale\treason\tstatus\ttimestamp\tvalue'
 
+/** A language's problem-clip log, the next release's source of known reasons. */
+export const problemClipLogPath = (
+  releaseName: string,
+  locale: string,
+  license?: string,
+): string =>
+  `${releaseName}/logs/problem-clips/${locale}${license ? `-${sanitizeLicenseName(license)}` : ''}.tsv`
+
+// Reasons that come from a clip's audio, which does not change: a later build
+// keeps them without asking storage again. A clip not found in storage is
+// asked again, in case it was uploaded since.
+const CARRIED_REASONS: ReadonlySet<string> = new Set([
+  ProblemClipReason.TOO_SMALL,
+  ProblemClipReason.TOO_LONG,
+  ProblemClipReason.DURATION_ZERO,
+])
+
 /**
- * Full-release step that serialises `env.problemClips` and:
- *   1. Writes a per-locale TSV file to `<releaseDirPath>/logs/`.
- *   2. Appends each row to the Redis list for cross-pod aggregation.
- *
- * The Redis list is read by `releaseLogger.flushReleaseLogs` which uploads a
- * combined TSV snapshot to GCS every N locales and at the end of the release.
- *
- * No-op for delta and statistics releases, or when there are no problem clips.
+ * Whether the current limits still give a carried row's reason, by the
+ * comparisons the live checks make. A row without a value cannot be checked and
+ * stays.
  */
-export const runPushProblemClips = (): RTE.ReaderTaskEither<
+const stillExcluded = (reason: string, value: string | undefined): boolean => {
+  if (!value) return true
+  if (reason === ProblemClipReason.TOO_LONG) return Number(value) > MAX_AUDIO_DURATION_MS
+  if (reason === ProblemClipReason.TOO_SMALL) return Number(value) < MIN_AUDIO_SIZE_BYTES
+  return true
+}
+
+/**
+ * The clips a release excluded for their audio, from its log for one language,
+ * by release file name; null when the release has no such log. A row the
+ * current limits no longer give is left out, so the clip is asked for again.
+ */
+export const readCarriedProblemClips = (
+  releaseName: string,
+  locale: string,
+  license?: string,
+): TE.TaskEither<Error, Map<string, ProblemClip> | null> => {
+  const logPath = problemClipLogPath(releaseName, locale, license)
+  const bucket = getDatasetBundlerBucketName()
+  return pipe(
+    doesFileExistInBucket(bucket)(logPath),
+    TE.chain(exists =>
+      exists
+        ? pipe(downloadFileFromBucket(bucket)(logPath), TE.map(String))
+        : TE.right(null),
+    ),
+    TE.map(tsv => {
+      if (tsv === null) return null
+      const carried = new Map<string, ProblemClip>()
+      for (const line of tsv.split('\n').slice(1)) {
+        const [clip, rowLocale, reason, status, timestamp, value] = line.split('\t')
+        if (!clip || status !== 'EXCLUDED' || !CARRIED_REASONS.has(reason)) continue
+        if (!stillExcluded(reason, value)) continue
+        carried.set(clip, {
+          path: clip,
+          locale: rowLocale,
+          reason: reason as ProblemClipReason,
+          status: 'EXCLUDED',
+          timestamp,
+          ...(value ? { value: Number(value) } : {}),
+        })
+      }
+      return carried
+    }),
+  )
+}
+
+/** The TSV rows of `env.problemClips`, without the header. */
+const problemClipRows = (problemClips: AppEnv['problemClips']): string[] =>
+  problemClips.map(
+    ({ path: p, locale: l, reason, status, timestamp, value }) =>
+      `${p}\t${l}\t${reason}\t${status}\t${timestamp}\t${value ?? ''}`,
+  )
+
+/**
+ * Full-release step: writes the language's problem clips as a TSV file to
+ * `<releaseDirPath>/logs/` and uploads it to `problemClipLogPath`, header
+ * alone when the language has none: the next release keeps the reasons from
+ * it (`readCarriedProblemClips`). Runs before the archive, since a rerun skips
+ * a language whose archive exists.
+ *
+ * No-op for delta and statistics releases: a full release carries the reasons.
+ */
+export const runUploadProblemClipLog = (): RTE.ReaderTaskEither<
   AppEnv,
   Error,
   void
 > =>
   pipe(
     RTE.ask<AppEnv>(),
-    RTE.chainTaskEitherK(({ type, locale, releaseName, releaseDirPath, problemClips }) => {
-      if ((type !== 'full' && type !== 'variants') || problemClips.length === 0) {
+    RTE.chainTaskEitherK(({ type, locale, license, releaseName, releaseDirPath, problemClips }) => {
+      if (type !== 'full' && type !== 'variants') {
         return TE.right(constVoid())
       }
 
       return TE.tryCatch(async () => {
-        const rows = problemClips.map(
-          ({ path: p, locale: l, reason, status, timestamp, value }) =>
-            `${p}\t${l}\t${reason}\t${status}\t${timestamp}\t${value ?? ''}`,
-        )
+        const rows = problemClipRows(problemClips)
 
-        // 1. Write per-locale TSV to local filesystem.
+        // Write per-locale TSV to local filesystem, then upload it.
         const logsDir = path.join(releaseDirPath, 'logs')
         await fs.promises.mkdir(logsDir, { recursive: true })
         const tsvContent = [PROBLEM_CLIPS_HEADER, ...rows].join('\n') + '\n'
@@ -289,8 +356,39 @@ export const runPushProblemClips = (): RTE.ReaderTaskEither<
           'PROBLEM-CLIPS',
           `[${locale}] Wrote ${rows.length} problem-clip row(s) to ${localPath}`,
         )
+        const uploaded = await uploadToBucket(getDatasetBundlerBucketName())(
+          problemClipLogPath(releaseName, locale, license),
+        )(Buffer.from(tsvContent, 'utf-8'))()
+        if (uploaded._tag === 'Left') throw uploaded.left
+      }, err => Error(String(err)))
+    }),
+  )
 
-        // 2. Push to Redis for cross-pod aggregation.
+/**
+ * Full-release step: appends the language's problem-clip rows to the release's
+ * Redis list for cross-pod aggregation. The list is read by
+ * `releaseLogger.flushReleaseLogs`, which uploads a combined TSV snapshot to
+ * GCS every N locales and at the end of the release. Runs after the archive,
+ * so a language that fails before it adds no rows to the list.
+ *
+ * No-op for delta and statistics releases, and for a language with none.
+ */
+export const runPushProblemClipRows = (): RTE.ReaderTaskEither<
+  AppEnv,
+  Error,
+  void
+> =>
+  pipe(
+    RTE.ask<AppEnv>(),
+    RTE.chainTaskEitherK(({ type, locale, releaseName, problemClips }) => {
+      if (type !== 'full' && type !== 'variants') {
+        return TE.right(constVoid())
+      }
+
+      return TE.tryCatch(async () => {
+        const rows = problemClipRows(problemClips)
+        if (rows.length === 0) return
+
         const key = redisKeys.problemClips(releaseName)
         await redisClient.rpush(key, ...rows)
         await redisClient.expire(key, RELEASE_LOG_KEY_TTL_SEC)

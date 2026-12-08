@@ -3,13 +3,29 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 
 jest.mock('../infrastructure/redis')
+jest.mock('../infrastructure/storage')
 
 import { redisClient } from '../infrastructure/redis'
 
 const mockRedis = redisClient as jest.Mocked<typeof redisClient>
 
 import { AppEnv, ProblemClip, ProblemClipReason } from '../types'
-import { runFilterProblemClips, runPushProblemClips } from './problemClips'
+import { taskEither as TE } from 'fp-ts'
+import {
+  MAX_AUDIO_DURATION_MS,
+  MIN_AUDIO_DURATION_MS,
+  MIN_AUDIO_SIZE_BYTES,
+  CLIP_DURATION_WARN_MS,
+} from '../config'
+import { doesFileExistInBucket, downloadFileFromBucket } from '../infrastructure/storage'
+import { logger } from '../infrastructure/logger'
+import {
+  PROBLEM_CLIPS_HEADER,
+  problemClipLogPath,
+  readCarriedProblemClips,
+  runFilterProblemClips,
+  runPushProblemClipRows,
+} from './problemClips'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -38,17 +54,17 @@ const makeEnv = (
 })
 
 // ---------------------------------------------------------------------------
-// runPushProblemClips
+// runPushProblemClipRows
 // ---------------------------------------------------------------------------
 
-describe('runPushProblemClips', () => {
+describe('runPushProblemClipRows', () => {
   beforeEach(() => {
     mockRedis.rpush.mockClear()
     mockRedis.expire.mockClear()
   })
 
   it('does not RPUSH when problemClips is empty', async () => {
-    await runPushProblemClips()(makeEnv())()
+    await runPushProblemClipRows()(makeEnv())()
     expect(mockRedis.rpush).not.toHaveBeenCalled()
   })
 
@@ -56,7 +72,7 @@ describe('runPushProblemClips', () => {
     const pc: ProblemClip[] = [
       { path: 'a.mp3', locale: 'en', reason: ProblemClipReason.TOO_LONG, status: 'EXCLUDED', timestamp: TS },
     ]
-    await runPushProblemClips()(makeEnv({ type: 'delta', problemClips: pc }))()
+    await runPushProblemClipRows()(makeEnv({ type: 'delta', problemClips: pc }))()
     expect(mockRedis.rpush).not.toHaveBeenCalled()
   })
 
@@ -64,7 +80,7 @@ describe('runPushProblemClips', () => {
     const pc: ProblemClip[] = [
       { path: 'a.mp3', locale: 'en', reason: ProblemClipReason.TOO_SHORT, status: 'WARN', timestamp: TS },
     ]
-    await runPushProblemClips()(makeEnv({ type: 'statistics', problemClips: pc }))()
+    await runPushProblemClipRows()(makeEnv({ type: 'statistics', problemClips: pc }))()
     expect(mockRedis.rpush).not.toHaveBeenCalled()
   })
 
@@ -72,7 +88,7 @@ describe('runPushProblemClips', () => {
     const pc: ProblemClip[] = [
       { path: 'a.mp3', locale: 'en', reason: ProblemClipReason.TOO_LONG, status: 'EXCLUDED', timestamp: TS },
     ]
-    await runPushProblemClips()(makeEnv({ problemClips: pc }))()
+    await runPushProblemClipRows()(makeEnv({ problemClips: pc }))()
     expect(mockRedis.rpush).toHaveBeenCalledTimes(1)
   })
 
@@ -80,7 +96,7 @@ describe('runPushProblemClips', () => {
     const pc: ProblemClip[] = [
       { path: 'a.mp3', locale: 'cy-southwes', reason: ProblemClipReason.TOO_LONG, status: 'EXCLUDED', timestamp: TS },
     ]
-    await runPushProblemClips()(makeEnv({ type: 'variants', problemClips: pc }))()
+    await runPushProblemClipRows()(makeEnv({ type: 'variants', problemClips: pc }))()
     expect(mockRedis.rpush).toHaveBeenCalledTimes(1)
   })
 
@@ -88,7 +104,7 @@ describe('runPushProblemClips', () => {
     const pc: ProblemClip[] = [
       { path: 'a.mp3', locale: 'en', reason: ProblemClipReason.TOO_LONG, status: 'EXCLUDED', timestamp: TS },
     ]
-    await runPushProblemClips()(makeEnv({ problemClips: pc }))()
+    await runPushProblemClipRows()(makeEnv({ problemClips: pc }))()
     const [key] = mockRedis.rpush.mock.calls[0]
     expect(key).toBe('scripted:log:problem-clips:cv-corpus-25.0-2026-03-06')
   })
@@ -99,7 +115,7 @@ describe('runPushProblemClips', () => {
       { path: 'b.mp3', locale: 'en', reason: ProblemClipReason.LONG,     status: 'WARN',     timestamp: TS, value: 20000 },
       { path: 'c.mp3', locale: 'en', reason: ProblemClipReason.FAILED_DOWNLOAD, status: 'EXCLUDED', timestamp: TS },
     ]
-    await runPushProblemClips()(makeEnv({ problemClips: pc }))()
+    await runPushProblemClipRows()(makeEnv({ problemClips: pc }))()
     const [, ...rows] = mockRedis.rpush.mock.calls[0]
     expect(rows).toEqual([
       `a.mp3\ten\tTOO_LONG\tEXCLUDED\t${TS}\t35000`,
@@ -112,7 +128,7 @@ describe('runPushProblemClips', () => {
     const pc: ProblemClip[] = [
       { path: 'a.mp3', locale: 'en', reason: ProblemClipReason.TOO_LONG, status: 'EXCLUDED', timestamp: TS },
     ]
-    await runPushProblemClips()(makeEnv({ problemClips: pc }))()
+    await runPushProblemClipRows()(makeEnv({ problemClips: pc }))()
     expect(mockRedis.expire).toHaveBeenCalledTimes(1)
     const [key, ttl] = mockRedis.expire.mock.calls[0]
     expect(key).toBe('scripted:log:problem-clips:cv-corpus-25.0-2026-03-06')
@@ -171,7 +187,7 @@ describe('runFilterProblemClips', () => {
     expect(result).toEqual({ _tag: 'Right', right: 99999 })
   })
 
-  it('runs filtering for variants releases (same as full)', async () => {
+  it('returns rawDurationInMs unchanged for a variants release without clip_durations.tsv', async () => {
     const env = makeEnv({ type: 'variants', problemClips: [] }, tmpDir)
     // Without clip_durations.tsv, returns rawDurationInMs unchanged (but still runs)
     const result = await runFilterProblemClips(50000)(env)()
@@ -268,16 +284,83 @@ describe('runFilterProblemClips', () => {
     expect(clipsContent).toContain('normal.mp3')
   })
 
+  // The file's mtime is set to the past first: a rewrite would move it to now.
   it('does not rewrite clips.tsv when there are no EXCLUDED clips', async () => {
     writeDurations([['normal.mp3', 5000]])
     writeClipsTsv(['normal.mp3'])
-    const originalMtime = fs.statSync(path.join(tmpDir, 'en', 'clips.tsv')).mtimeMs
+    const clipsPath = path.join(tmpDir, 'en', 'clips.tsv')
+    const past = new Date('2020-01-01T00:00:00.000Z')
+    fs.utimesSync(clipsPath, past, past)
 
     const env = makeEnv({ problemClips: [] }, tmpDir)
     await runFilterProblemClips(30000)(env)()
 
-    const newMtime = fs.statSync(path.join(tmpDir, 'en', 'clips.tsv')).mtimeMs
-    expect(newMtime).toBe(originalMtime)
+    expect(fs.statSync(clipsPath).mtime.toISOString()).toBe(past.toISOString())
+    expect(fs.existsSync(clipsPath + '.tmp')).toBe(false)
+  })
+
+  // Each side of each limit: which side is inclusive follows the constants.
+  describe('duration boundaries', () => {
+    const classify = async (durationMs: number) => {
+      writeDurations([['edge.mp3', durationMs]])
+      const env = makeEnv({ problemClips: [] }, tmpDir)
+      await runFilterProblemClips(durationMs)(env)()
+      return env.problemClips.map(pc => pc.reason)
+    }
+
+    it('flags a clip under the minimum duration as TOO_SHORT, not one at it', async () => {
+      expect(MIN_AUDIO_DURATION_MS).toBe(500)
+      expect(await classify(MIN_AUDIO_DURATION_MS - 1)).toEqual(['TOO_SHORT'])
+      expect(await classify(MIN_AUDIO_DURATION_MS)).toEqual([])
+    })
+
+    it('flags a clip over the warn duration as LONG, not one at it', async () => {
+      expect(CLIP_DURATION_WARN_MS).toBe(17_000)
+      expect(await classify(CLIP_DURATION_WARN_MS)).toEqual([])
+      expect(await classify(CLIP_DURATION_WARN_MS + 1)).toEqual(['LONG'])
+    })
+
+    it('excludes a clip over the maximum duration as TOO_LONG, not one at it', async () => {
+      expect(MAX_AUDIO_DURATION_MS).toBe(30_000)
+      expect(await classify(MAX_AUDIO_DURATION_MS)).toEqual(['LONG'])
+      expect(await classify(MAX_AUDIO_DURATION_MS + 1)).toEqual(['TOO_LONG'])
+    })
+  })
+
+  describe('a malformed duration', () => {
+    const writeRawDurations = (rows: string[]) =>
+      fs.writeFileSync(
+        path.join(tmpDir, 'en', 'clip_durations.tsv'),
+        ['clip\tduration[ms]', ...rows].join('\n') + '\n',
+        'utf-8',
+      )
+
+    it('is neither DURATION_ZERO nor kept silently: it is warned about and not classified', async () => {
+      writeRawDurations(['empty.mp3\t', 'text.mp3\tabc', 'ok.mp3\t5000'])
+      const warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined)
+      const env = makeEnv({ problemClips: [] }, tmpDir)
+      await runFilterProblemClips(5000)(env)()
+
+      expect(env.problemClips).toEqual([])
+      const warned = warn.mock.calls.map(c => String(c[1]))
+      expect(warned.some(m => m.includes('empty.mp3'))).toBe(true)
+      expect(warned.some(m => m.includes('text.mp3'))).toBe(true)
+      warn.mockRestore()
+    })
+
+    it('stays in clip_durations.tsv as written when another clip is excluded', async () => {
+      writeRawDurations(['text.mp3\tabc', 'ok.mp3\t5000', 'long.mp3\t40000'])
+      jest.spyOn(logger, 'warn').mockImplementation(() => undefined)
+      const env = makeEnv({ problemClips: [] }, tmpDir)
+      await runFilterProblemClips(45000)(env)()
+
+      const rows = fs
+        .readFileSync(path.join(tmpDir, 'en', 'clip_durations.tsv'), 'utf-8')
+        .trim()
+        .split('\n')
+      expect(rows).toEqual(['clip\tduration[ms]', 'ok.mp3\t5000', 'text.mp3\tabc'])
+      jest.restoreAllMocks()
+    })
   })
 
   // ---------------------------------------------------------------------------
@@ -340,13 +423,15 @@ describe('runFilterProblemClips', () => {
 
   it('does not rewrite clip_durations.tsv when there are no EXCLUDED clips', async () => {
     writeDurations([['normal.mp3', 5000]])
-    const originalMtime = fs.statSync(path.join(tmpDir, 'en', 'clip_durations.tsv')).mtimeMs
+    const durationsPath = path.join(tmpDir, 'en', 'clip_durations.tsv')
+    const past = new Date('2020-01-01T00:00:00.000Z')
+    fs.utimesSync(durationsPath, past, past)
 
     const env = makeEnv({ problemClips: [] }, tmpDir)
     await runFilterProblemClips(5000)(env)()
 
-    const newMtime = fs.statSync(path.join(tmpDir, 'en', 'clip_durations.tsv')).mtimeMs
-    expect(newMtime).toBe(originalMtime)
+    expect(fs.statSync(durationsPath).mtime.toISOString()).toBe(past.toISOString())
+    expect(fs.existsSync(durationsPath + '.tmp')).toBe(false)
   })
 
   it('ENOENT during mp3 unlink is non-fatal (file already absent)', async () => {
@@ -374,5 +459,57 @@ describe('runFilterProblemClips', () => {
     fs.chmodSync(clipsDir, 0o755)
 
     expect(result).toMatchObject({ _tag: 'Left' })
+  })
+})
+
+// ---------------------------------------------------------------------------
+// readCarriedProblemClips
+// ---------------------------------------------------------------------------
+
+describe('readCarriedProblemClips', () => {
+  const PREV = 'cv-corpus-27.0-2026-09-11'
+  const row = (clip: string, reason: string, value: number | '') =>
+    `${clip}\ten\t${reason}\tEXCLUDED\t${TS}\t${value}`
+
+  const readLog = async (rows: string[]) => {
+    ;(doesFileExistInBucket as jest.Mock).mockImplementation(() => () => TE.right(true))
+    ;(downloadFileFromBucket as jest.Mock).mockImplementation(
+      () => (p: string) =>
+        p === problemClipLogPath(PREV, 'en')
+          ? TE.right(Buffer.from([PROBLEM_CLIPS_HEADER, ...rows].join('\n') + '\n', 'utf-8'))
+          : TE.left(new Error('No such object')),
+    )
+    const result = await readCarriedProblemClips(PREV, 'en')()
+    if (result._tag === 'Left' || result.right === null) throw new Error('log not read')
+    return [...result.right.keys()].sort()
+  }
+
+  it('keeps TOO_LONG while the value is over the maximum duration, drops it when not', async () => {
+    expect(
+      await readLog([
+        row('over.mp3', 'TOO_LONG', MAX_AUDIO_DURATION_MS + 1),
+        row('at.mp3', 'TOO_LONG', MAX_AUDIO_DURATION_MS),
+        row('within.mp3', 'TOO_LONG', 25_000),
+      ]),
+    ).toEqual(['over.mp3'])
+  })
+
+  // The webapp serves a clip of 256 bytes or more: 255 is too small, 256 is not.
+  it('keeps TOO_SMALL while the value is under the size limit, drops it at or over', async () => {
+    expect(MIN_AUDIO_SIZE_BYTES).toBe(256)
+    expect(
+      await readLog([
+        row('at.mp3', 'TOO_SMALL', MIN_AUDIO_SIZE_BYTES),
+        row('under.mp3', 'TOO_SMALL', MIN_AUDIO_SIZE_BYTES - 1),
+        row('over.mp3', 'TOO_SMALL', MIN_AUDIO_SIZE_BYTES + 1),
+      ]),
+    ).toEqual(['under.mp3'])
+  })
+
+  it('keeps DURATION_ZERO whatever its value', async () => {
+    expect(await readLog([row('zero.mp3', 'DURATION_ZERO', 0), row('none.mp3', 'DURATION_ZERO', '')])).toEqual([
+      'none.mp3',
+      'zero.mp3',
+    ])
   })
 })

@@ -28,7 +28,7 @@ const PROCESS_LOG_HEADER =
 export const formatRunTimestamp = (isoTimestamp?: string | null): string => {
   const parsed = isoTimestamp ? new Date(isoTimestamp) : null
   const d = parsed && !isNaN(parsed.getTime()) ? parsed : new Date()
-  return d.toISOString().replace(/[-:]/g, '').slice(0, 15) // YYYYMMDD-HHmmss -> "20260322T143005"
+  return d.toISOString().replace(/[-:]/g, '').slice(0, 15) // YYYYMMDDTHHmmss, e.g. "20260322T143005"
 }
 
 /** Width of the ASCII progress bar (in characters). */
@@ -75,20 +75,35 @@ export const buildProcessLogRow = (
 // ---------------------------------------------------------------------------
 
 /**
+ * True when the tarball already has an outcome in this run: the job is a
+ * duplicate copy, and a skipped row would replace the outcome it got.
+ */
+export const hasOutcome = async (env: AppEnv): Promise<boolean> =>
+  (await redisClient.hget(redisKeys.logged(env.releaseName), env.uploadPath)) !== null
+
+/**
  * Called at the end of every locale job (success, error, or skipped).
  *
- * 1. Pushes a process-log row to the Redis list `scripted:log:process:<releaseName>`.
- * 2. Increments job and clip counters.
+ * 1. In one MULTI: pushes a process-log row to the Redis list
+ *    `scripted:log:process:<releaseName>` (the log records every event), sets
+ *    the tarball's outcome in the `logged` hash (field = tarball path, value =
+ *    status) and reads the hash's length. The run counts tarballs, not rows:
+ *    the count is that length, and a later outcome for the same tarball
+ *    replaces the earlier one without counting it again.
+ * 2. Increments the clip counter for a tarball's first outcome, and when a
+ *    success replaces an outcome that was not one.
  * 3. Emits a two-line progress summary for every completed job.
- * 4. Every `RELEASE_LOG_FLUSH_INTERVAL` completions, and when count reaches the
- *    total stored by the init job, uploads snapshots of both lists to GCS:
+ * 4. Every `RELEASE_LOG_FLUSH_INTERVAL` tarballs, when the count reaches the
+ *    total stored by the init job, and when the last snapshot is older than
+ *    `RELEASE_LOG_FLUSH_MAX_AGE_MS`, uploads snapshots of both lists to GCS:
  *      `<releaseName>/logs/problem-clips-<runTs>.tsv`
  *      `<releaseName>/logs/process-log-<runTs>.tsv`
  *    where `<runTs>` is a compact UTC timestamp derived from `timeStart`
  *    (e.g. `20260322T143000`), ensuring batch re-runs don't overwrite each other.
  *
- * Because Redis INCR is atomic, exactly one pod triggers each flush --
- * no distributed lock needed.
+ * The final flush, the summary and the end-of-run cleanup fire only when this
+ * call created the tarball's outcome and the count equals the total: HSET in a
+ * MULTI is atomic, so exactly one pod sees that -- no distributed lock needed.
  *
  * Errors are swallowed and logged -- log failures must never fail a locale job.
  */
@@ -101,21 +116,42 @@ export const flushReleaseLogs = async (
   try {
     const finishTimestamp = new Date().toISOString()
 
-    // 1. Push process-log row (all types, all statuses).
+    // 1. Push the row (all types, all statuses) and set the tarball's outcome
+    //    together, so neither exists without the other.
     const logKey = redisKeys.processLog(releaseName)
+    const loggedKey = redisKeys.logged(releaseName)
     const logRow = buildProcessLogRow(env, finishTimestamp, status)
-    await redisClient.rpush(logKey, logRow)
-    await redisClient.expire(logKey, RELEASE_LOG_KEY_TTL_SEC)
+    //    The run's total keeps its TTL while the run writes rows (an absent
+    //    total is not created again).
+    const replies = await redisClient
+      .multi()
+      .rpush(logKey, logRow)
+      .hget(loggedKey, env.uploadPath)
+      .hset(loggedKey, env.uploadPath, status)
+      .hlen(loggedKey)
+      .expire(logKey, RELEASE_LOG_KEY_TTL_SEC)
+      .expire(loggedKey, RELEASE_LOG_KEY_TTL_SEC)
+      .expire(redisKeys.localeTotal(releaseName), RELEASE_LOG_KEY_TTL_SEC)
+      .exec()
+    if (!replies) throw new Error('the process-log MULTI was aborted')
+    for (const [err] of replies) if (err) throw err
+    const previous = replies[1][1] as string | null
+    const isNewOutcome = Number(replies[2][1]) === 1
+    const count = Number(replies[3][1])
+    if (!isNewOutcome) {
+      logger.info(
+        'RELEASE-LOGGER',
+        `[${locale}] ${env.uploadPath} already had an outcome in this run -- ${status} replaces it, not counted again`,
+      )
+    }
 
-    // 2. Increment job counter and clip counter.
-    const countKey = redisKeys.localeCount(releaseName)
+    // 2. Add the tarball's clips once: at its first outcome, or when a later
+    //    success replaces an outcome that was not one.
     const clipsCountKey = redisKeys.clipsCount(releaseName)
-    const [count] = await Promise.all([
-      redisClient.incr(countKey),
-      redisClient.incrby(clipsCountKey, env.clipCount),
-      redisClient.expire(countKey, RELEASE_LOG_KEY_TTL_SEC),
-      redisClient.expire(clipsCountKey, RELEASE_LOG_KEY_TTL_SEC),
-    ])
+    if (isNewOutcome || (status === 'success' && previous !== 'success')) {
+      await redisClient.incrby(clipsCountKey, env.clipCount)
+      await redisClient.expire(clipsCountKey, RELEASE_LOG_KEY_TTL_SEC)
+    }
 
     // 3. Read totals for progress display.
     const [totalStr, clipsTotalStr, clipsDoneStr, timeStartStr] =
@@ -154,15 +190,16 @@ export const flushReleaseLogs = async (
       )
       logger.info(
         '',
-        `[${locale}:${statusTag}] ${count}/${total > 0 ? total : '?'} jobs | ${formatCompact(clipsDone)}/${formatCompact(clipsTotal)} clips | ${Math.round(rate)}c/s | elapsed ${formatEta(elapsedMs)} | ETA ${formatEta(etaMs)}`,
+        `[${locale}:${statusTag}] ${count}/${total > 0 ? total : '?'} tarballs | ${formatCompact(clipsDone)}/${formatCompact(clipsTotal)} clips | ${Math.round(rate)}c/s | elapsed ${formatEta(elapsedMs)} | ETA ${formatEta(etaMs)}`,
       )
     }
 
     // 5. Determine whether to flush to GCS.
     //    Flush on: every N jobs, final job, OR if >10 min since last flush
     //    (large locales like en/ca can take 1h+, don't wait for count threshold).
-    const isFinal = total > 0 && count === total
-    const isCountTrigger = count % RELEASE_LOG_FLUSH_INTERVAL === 0
+    //    A replaced outcome leaves the count where it was: it never ends the run.
+    const isFinal = isNewOutcome && total > 0 && count === total
+    const isCountTrigger = isNewOutcome && count % RELEASE_LOG_FLUSH_INTERVAL === 0
     let isTimeTrigger = false
     if (!isFinal && !isCountTrigger) {
       const lastFlushStr = await redisClient.get(redisKeys.lastFlush(releaseName))
@@ -175,61 +212,82 @@ export const flushReleaseLogs = async (
     const runTs = formatRunTimestamp(timeStartStr)
 
     // 7. Flush problem-clips snapshot to GCS (only when the list is non-empty).
+    let uploadsOk = true
     const pcRows = await redisClient.lrange(redisKeys.problemClips(releaseName), 0, -1)
     if (pcRows.length > 0) {
       const pcTsv = [PROBLEM_CLIPS_HEADER, ...pcRows].join('\n') + '\n'
-      await uploadToDatasetBucket(
+      const pcResult = await uploadToDatasetBucket(
         `${releaseName}/logs/problem-clips-${runTs}.tsv`,
       )(Buffer.from(pcTsv, 'utf-8'))()
-      logger.info(
-        'RELEASE-LOGGER',
-        `[${releaseName}] Flushed ${pcRows.length} problem-clip row(s) to GCS`,
-      )
+      if (pcResult._tag === 'Right') {
+        logger.info(
+          'RELEASE-LOGGER',
+          `[${releaseName}] Flushed ${pcRows.length} problem-clip row(s) to GCS`,
+        )
+      } else {
+        uploadsOk = false
+        logger.warn(
+          'RELEASE-LOGGER',
+          `[${releaseName}] Failed to flush problem-clips: ${String(pcResult.left)}`,
+        )
+      }
     }
 
     // 8. Flush process-log snapshot to GCS.
     const logRows = await redisClient.lrange(logKey, 0, -1)
     const logTsv = [PROCESS_LOG_HEADER, ...logRows].join('\n') + '\n'
-    await uploadToDatasetBucket(
+    const logResult = await uploadToDatasetBucket(
       `${releaseName}/logs/process-log-${runTs}.tsv`,
     )(Buffer.from(logTsv, 'utf-8'))()
-    logger.info(
-      'RELEASE-LOGGER',
-      `[${releaseName}] Flushed ${logRows.length} process-log row(s) to GCS`,
-    )
+    if (logResult._tag === 'Right') {
+      logger.info(
+        'RELEASE-LOGGER',
+        `[${releaseName}] Flushed ${logRows.length} process-log row(s) to GCS`,
+      )
+    } else {
+      uploadsOk = false
+      logger.warn(
+        'RELEASE-LOGGER',
+        `[${releaseName}] Failed to flush process-log: ${String(logResult.left)}`,
+      )
+    }
 
-    // Record flush timestamp AFTER successful uploads so that a failed
-    // upload doesn't suppress the time-based retry trigger.
-    await redisClient.set(redisKeys.lastFlush(releaseName), new Date().toISOString())
-    await redisClient.expire(redisKeys.lastFlush(releaseName), RELEASE_LOG_KEY_TTL_SEC)
+    // Record the flush time only after both uploads succeeded, so that a
+    // failed upload is retried by the next job's time trigger.
+    if (uploadsOk) {
+      await redisClient.set(redisKeys.lastFlush(releaseName), new Date().toISOString())
+      await redisClient.expire(redisKeys.lastFlush(releaseName), RELEASE_LOG_KEY_TTL_SEC)
+    }
 
     // 9. Print FINISHED summary when all jobs are done.
-    if (total > 0 && count === total) {
+    if (isFinal) {
       const elapsedMs = timeStartStr
         ? new Date(finishTimestamp).getTime() - new Date(timeStartStr).getTime()
         : 0
 
-      // Count statuses from process-log rows (status is column index 9)
-      let okCount = 0
-      let errCount = 0
-      let skipCount = 0
-      for (const row of logRows) {
-        const cols = row.split('\t')
-        const st = cols[9]
-        if (st === 'success') okCount++
-        else if (st === 'error') errCount++
-        else if (st === 'skipped') skipCount++
-      }
+      // This run's counts: one outcome per tarball of the run.
+      const outcomes = Object.values(await redisClient.hgetall(loggedKey))
+      const okCount = outcomes.filter(s => s === 'success').length
+      const errCount = outcomes.filter(s => s === 'error').length
+      const skipCount = outcomes.filter(s => s === 'skipped').length
 
       logger.info('', '== == == == == == == == == == == == == == == == == == ==')
       logger.info(
         'FINISHED',
-        `${releaseName} | ${total} locale(s) | ${formatCompact(clipsDone)} clips`,
+        `${releaseName} | ${total} tarball(s) this run | ${formatCompact(clipsDone)} clips`,
       )
       logger.info(
         'FINISHED',
-        `processed: ${okCount} | skipped: ${skipCount} | errors: ${errCount} | duration: ${formatEta(elapsedMs)}`,
+        `this run: processed: ${okCount} | skipped: ${skipCount} | errors: ${errCount} | duration: ${formatEta(elapsedMs)}`,
       )
+      // The release's state: the last row of each tarball over every run.
+      const failed = failedLocales(logRows)
+      if (failed.length > 0) {
+        logger.error(
+          'FINISHED',
+          `${releaseName} | release state, last row per tarball: ${failed.length} failed: ${failed.join(', ')}`,
+        )
+      }
       logger.info('', '== == == == == == == == == == == == == == == == == == ==')
 
       // 10. End-of-run cleanup, gated on pending groups counter.
@@ -256,6 +314,53 @@ export const flushReleaseLogs = async (
     )
   }
 }
+
+/**
+ * The outcome of each tarball, keyed by its path (column 2), which tells
+ * licences and variants apart. The list keeps the rows of earlier runs of the
+ * same release, so a tarball's last row decides, except that a skipped row
+ * after an error keeps the error: the skip did not build the tarball.
+ */
+const tarballOutcomes = (
+  logRows: string[],
+): Map<string, { locale: string; status: string }> => {
+  const outcomes = new Map<string, { locale: string; status: string }>()
+  for (const row of logRows) {
+    const cols = row.split('\t')
+    const [locale, path, status] = [cols[0], cols[2], cols[9]]
+    const previous = outcomes.get(path)
+    const keepsError = status === 'skipped' && previous?.status === 'error'
+    outcomes.set(path, { locale, status: keepsError ? 'error' : status })
+  }
+  return outcomes
+}
+
+/**
+ * The licence a licensed tarball path names, as generateTarFilename writes it:
+ * `<release>-licensed/<release>-licensed-<locale>-<licence>.tar.gz`.
+ * Undefined for an unlicensed or variant path.
+ */
+const licenceOfPath = (path: string, locale: string): string | undefined => {
+  const slash = path.indexOf('/')
+  const dir = path.slice(0, slash)
+  if (slash < 0 || !dir.endsWith('-licensed')) return undefined
+  const file = path.slice(slash + 1).replace(/\.tar\.gz$/, '')
+  const prefix = `${dir}-${locale}-`
+  return file.startsWith(prefix) ? file.slice(prefix.length) : undefined
+}
+
+/**
+ * The tarballs whose outcome is an error, sorted: the bare locale for an
+ * unlicensed tarball, `locale (licence)` for a licensed one.
+ */
+export const failedLocales = (logRows: string[]): string[] =>
+  [...tarballOutcomes(logRows)]
+    .filter(([, o]) => o.status === 'error')
+    .map(([path, o]) => {
+      const licence = licenceOfPath(path, o.locale)
+      return licence ? `${o.locale} (${licence})` : o.locale
+    })
+    .sort()
 
 // ---------------------------------------------------------------------------
 // Release name helpers
@@ -360,13 +465,13 @@ const cleanupRedisKeys = async (releaseName: string): Promise<void> => {
     const keys = [
       redisKeys.problemClips(name),
       redisKeys.processLog(name),
-      redisKeys.localeCount(name),
       redisKeys.localeTotal(name),
       redisKeys.clipsCount(name),
       redisKeys.clipsTotal(name),
       redisKeys.timeStart(name),
       redisKeys.done(name),
       redisKeys.processing(name),
+      redisKeys.logged(name),
       redisKeys.lastFlush(name),
     ]
     const result = await redisClient.del(...keys)

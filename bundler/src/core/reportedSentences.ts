@@ -1,5 +1,6 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import { pipeline } from 'node:stream/promises'
 import { readerTaskEither as RTE, taskEither as TE } from 'fp-ts'
 import { streamingQuery } from '../infrastructure/database'
 import { getQueriesDir } from '../config'
@@ -49,34 +50,39 @@ const fetchReportedSentencesForLocale =
     logger.info('REPORTED', `[${locale}] Fetching reported sentences`)
 
     return TE.tryCatch(
-      () =>
-        new Promise<void>((resolve, reject) => {
-          const { conn, stream } = streamingQuery(
-            fs.readFileSync(
-              path.join(getQueriesDir(), 'getReportedSentencesLocale.sql'),
-              { encoding: 'utf-8' },
-            ),
-            [
-              includeClipsFrom,
-              includeClipsUntil,
-              locale,
-              license || null,
-              license || null,
-              license || null,
-            ],
-          )
+      async () => {
+        const { conn, stream } = streamingQuery(
+          fs.readFileSync(
+            path.join(getQueriesDir(), 'getReportedSentencesLocale.sql'),
+            { encoding: 'utf-8' },
+          ),
+          [
+            includeClipsFrom,
+            includeClipsUntil,
+            locale,
+            license || null,
+            license || null,
+            license || null,
+          ],
+        )
 
-          stream
-            .pipe(transformSentences())
-            .pipe(writeFileStreamToTsv(locale, releaseDirPath))
-            .on('finish', () => {
-              conn.end(err => {
-                if (err) reject(err)
-                resolve()
-              })
-            })
-            .on('error', (err: unknown) => reject(err))
-        }),
+        // pipeline passes on an error from any stream, the query's included
+        try {
+          await pipeline(
+            stream,
+            transformSentences(),
+            writeFileStreamToTsv(locale, releaseDirPath),
+          )
+        } catch (err) {
+          // After a stream error the connection is not reusable: drop it
+          conn.destroy()
+          throw err
+        }
+
+        await new Promise<void>((resolve, reject) =>
+          conn.end(err => (err ? reject(err) : resolve())),
+        )
+      },
       (reason: unknown) => Error(String(reason)),
     )
   }

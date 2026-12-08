@@ -5,9 +5,11 @@ jest.mock('../infrastructure/storage')
 jest.mock('../infrastructure/queue')
 
 import { redisClient } from '../infrastructure/redis'
+import { logger } from '../infrastructure/logger'
 import { uploadToBucket } from '../infrastructure/storage'
 
 const mockRedis = redisClient as jest.Mocked<typeof redisClient>
+const mockMulti = (redisClient as unknown as { multi: jest.Mock }).multi
 
 // Upload chain: uploadToBucket(bucket)(path)(buffer) -- mockPathFn captures GCS path
 const mockUploadTE = jest.fn(async () => ({ _tag: 'Right' as const, right: undefined }))
@@ -17,6 +19,7 @@ const mockPathFn = jest.fn(() => mockUploadFn)
 ;(uploadToBucket as jest.Mock).mockReturnValue(mockPathFn)
 
 import { AppEnv, ProblemClip, ProblemClipReason } from '../types'
+import { generateTarFilename } from './compress'
 import {
   buildProcessLogRow,
   flushReleaseLogs,
@@ -160,11 +163,20 @@ describe('flushReleaseLogs', () => {
     mockRedis.get.mockClear()
     mockRedis.set.mockClear()
     mockRedis.lrange.mockClear()
+    mockRedis.hset.mockClear()
+    mockRedis.hlen.mockClear()
+    mockRedis.hgetall.mockClear()
+    mockRedis.del.mockClear()
+    mockRedis.decr.mockClear()
+    mockMulti.mockClear()
+    // Default: the tarball's first outcome in this run.
+    mockRedis.hset.mockResolvedValue(1)
+    mockRedis.hgetall.mockResolvedValue({})
     mockUploadTE.mockClear()
     mockUploadFn.mockClear()
     mockPathFn.mockClear()
     // Default: count = 1, total = 100 -> no flush
-    mockRedis.incr.mockResolvedValue(1)
+    mockRedis.hlen.mockResolvedValue(1)
     // Return '100' for totals, TIME_START for timeStart, null for lastFlush
     mockRedis.get.mockImplementation(async (key) => {
       if (key.includes('last-flush')) return null
@@ -182,11 +194,68 @@ describe('flushReleaseLogs', () => {
     )
   })
 
-  it('increments the locale counter', async () => {
+  it('records the tarball\'s outcome in the logged hash and reads the count from it', async () => {
     await flushReleaseLogs(makeEnv(), 'success')
-    expect(mockRedis.incr).toHaveBeenCalledWith(
-      'scripted:jobs:count:cv-corpus-25.0-2026-03-06',
+    expect(mockRedis.hset).toHaveBeenCalledWith(
+      'scripted:logged:cv-corpus-25.0-2026-03-06',
+      'cv-corpus-25.0-2026-03-06/cv-corpus-25.0-2026-03-06-en.tar.gz',
+      'success',
     )
+    expect(mockRedis.hlen).toHaveBeenCalledWith('scripted:logged:cv-corpus-25.0-2026-03-06')
+    expect(mockRedis.incr).not.toHaveBeenCalled()
+  })
+
+  // A row without its outcome, or an outcome without its row, would leave the
+  // count short of the total or the log short of a row.
+  it('pushes the row and records the outcome in one MULTI', async () => {
+    await flushReleaseLogs(makeEnv(), 'success')
+    const held = mockMulti.mock.results.map(r => (r.value as { queued: [string, unknown[]][] }).queued.map(([c]) => c))
+    expect(held.some(commands => ['rpush', 'hset', 'hlen'].every(c => commands.includes(c)))).toBe(true)
+  })
+
+  // Without its replies the outcome is unknown: counting it could end the run
+  // early, so the flush stops and logs why.
+  it.each([
+    ['aborted', null, 'aborted'],
+    [
+      'answered with an error by one command',
+      [[null, 1], [null, null], [new Error('WRONGTYPE'), null], [null, 1], [null, 1], [null, 1], [null, 1]],
+      'WRONGTYPE',
+    ],
+  ])('counts nothing and logs the failure when the MULTI is %s', async (_, replies, reason) => {
+    mockMulti.mockImplementationOnce(() => {
+      const chain: Record<string, unknown> = { exec: async () => replies }
+      for (const command of ['rpush', 'hget', 'hset', 'hlen', 'expire']) chain[command] = () => chain
+      return chain
+    })
+    const error = jest.spyOn(logger, 'error')
+
+    await flushReleaseLogs(makeEnv({ clipCount: 7 }), 'success')
+
+    expect(mockRedis.incrby).not.toHaveBeenCalled()
+    const lines = error.mock.calls.map(c => c.join(' '))
+    expect(lines.some(l => l.includes('Failed to flush release logs') && l.includes(reason))).toBe(true)
+    error.mockRestore()
+  })
+
+  it('adds the clips when a success replaces an error, and not when it replaces a success', async () => {
+    mockRedis.hset.mockResolvedValueOnce(0)
+    mockRedis.hget.mockResolvedValueOnce('error')
+    await flushReleaseLogs(makeEnv({ clipCount: 7 }), 'success')
+    expect(mockRedis.incrby).toHaveBeenCalledWith('scripted:clips:count:cv-corpus-25.0-2026-03-06', 7)
+
+    mockRedis.incrby.mockClear()
+    mockRedis.hset.mockResolvedValueOnce(0)
+    mockRedis.hget.mockResolvedValueOnce('success')
+    await flushReleaseLogs(makeEnv({ clipCount: 7 }), 'success')
+    expect(mockRedis.incrby).not.toHaveBeenCalled()
+  })
+
+  // A run longer than the key TTL would otherwise lose its total and never end.
+  it('keeps the run total alive with every row', async () => {
+    await flushReleaseLogs(makeEnv(), 'success')
+    const held = mockMulti.mock.results.flatMap(r => (r.value as { queued: [string, unknown[]][] }).queued)
+    expect(held).toContainEqual(['expire', ['scripted:jobs:total:cv-corpus-25.0-2026-03-06', expect.any(Number)]])
   })
 
   it('increments the clips counter by env.clipCount', async () => {
@@ -198,7 +267,7 @@ describe('flushReleaseLogs', () => {
   })
 
   it('does not upload to GCS when count is below flush interval and not at total', async () => {
-    mockRedis.incr.mockResolvedValue(3)   // 3 < 10, 3 ≠ 100
+    mockRedis.hlen.mockResolvedValue(3)   // 3 < 10, 3 != 100
     // Recent flush -- prevents time-based trigger from firing
     mockRedis.get.mockImplementation(async (key) => {
       if (key.includes('last-flush')) return new Date().toISOString()
@@ -210,14 +279,14 @@ describe('flushReleaseLogs', () => {
   })
 
   it('uploads to GCS when count reaches FLUSH_INTERVAL (10)', async () => {
-    mockRedis.incr.mockResolvedValue(10)
+    mockRedis.hlen.mockResolvedValue(10)
     mockRedis.lrange.mockResolvedValue(['row1', 'row2'])
     await flushReleaseLogs(makeEnv(), 'success')
     expect(mockUploadFn).toHaveBeenCalledTimes(2) // problem-clips + process-log
   })
 
   it('uploads to GCS when count equals total (final locale of a run)', async () => {
-    mockRedis.incr.mockResolvedValue(5)
+    mockRedis.hlen.mockResolvedValue(5)
     mockRedis.get.mockImplementation(async (key) => {
       if (key.includes('last-flush')) return new Date().toISOString()
       if (key.includes('time:start')) return TIME_START
@@ -229,7 +298,7 @@ describe('flushReleaseLogs', () => {
   })
 
   it('skips problem-clips GCS upload when the list is empty', async () => {
-    mockRedis.incr.mockResolvedValue(10)
+    mockRedis.hlen.mockResolvedValue(10)
     mockRedis.lrange
       .mockResolvedValueOnce([])        // problem-clips list: empty
       .mockResolvedValueOnce(['logrow']) // process-log list
@@ -238,7 +307,7 @@ describe('flushReleaseLogs', () => {
   })
 
   it('process-log TSV starts with the correct header', async () => {
-    mockRedis.incr.mockResolvedValue(10)
+    mockRedis.hlen.mockResolvedValue(10)
     mockRedis.lrange
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce(['logrow'])
@@ -250,7 +319,7 @@ describe('flushReleaseLogs', () => {
   })
 
   it('problem-clips TSV starts with the correct header when non-empty', async () => {
-    mockRedis.incr.mockResolvedValue(10)
+    mockRedis.hlen.mockResolvedValue(10)
     mockRedis.lrange
       .mockResolvedValueOnce(['pc-row'])
       .mockResolvedValueOnce(['log-row'])
@@ -260,7 +329,7 @@ describe('flushReleaseLogs', () => {
   })
 
   it('uploads process-log to a timestamped GCS path', async () => {
-    mockRedis.incr.mockResolvedValue(10)
+    mockRedis.hlen.mockResolvedValue(10)
     mockRedis.lrange
       .mockResolvedValueOnce([])          // problem-clips: empty
       .mockResolvedValueOnce(['logrow'])   // process-log
@@ -271,7 +340,7 @@ describe('flushReleaseLogs', () => {
   })
 
   it('uploads problem-clips to a timestamped GCS path', async () => {
-    mockRedis.incr.mockResolvedValue(10)
+    mockRedis.hlen.mockResolvedValue(10)
     mockRedis.lrange.mockResolvedValue(['row1'])
     await flushReleaseLogs(makeEnv(), 'success')
     expect(mockPathFn).toHaveBeenCalledWith(
@@ -280,6 +349,175 @@ describe('flushReleaseLogs', () => {
     expect(mockPathFn).toHaveBeenCalledWith(
       `cv-corpus-25.0-2026-03-06/logs/process-log-${RUN_TS}.tsv`,
     )
+  })
+
+  // The run's summary names every language that failed, so none goes unnoticed.
+  it('names the failed languages in the summary of the last locale', async () => {
+    mockRedis.hlen.mockResolvedValue(4)
+    mockRedis.get.mockImplementation(async (key) => {
+      if (key.includes('last-flush')) return new Date().toISOString()
+      if (key.includes('time:start')) return TIME_START
+      return '4'
+    })
+    const row = (locale: string, status: 'success' | 'error' | 'skipped') =>
+      buildProcessLogRow(
+        makeEnv({ locale, uploadPath: `cv-corpus-25.0-2026-03-06/cv-corpus-25.0-2026-03-06-${locale}.tar.gz` }),
+        FINISH,
+        status,
+      )
+    mockRedis.lrange.mockImplementation(async key =>
+      String(key).includes(':log:process:')
+        ? [
+            row('en', 'success'),
+            row('rw', 'error'),
+            row('de', 'error'),
+            // fy failed in an earlier run of this release and succeeded in this one.
+            row('fy', 'error'),
+            row('fy', 'success'),
+          ]
+        : [],
+    )
+    const info = jest.spyOn(logger, 'info')
+    const error = jest.spyOn(logger, 'error')
+
+    await flushReleaseLogs(makeEnv(), 'success')
+
+    const lines = [...info.mock.calls, ...error.mock.calls].map(c => c.join(' '))
+    expect(lines.some(l => /\bfailed: de, rw$/.test(l))).toBe(true)
+    info.mockRestore()
+    error.mockRestore()
+  })
+
+  // The log records every event; the count is of tarballs, so a later outcome
+  // for the same tarball replaces the earlier one without counting it again.
+  it('pushes a second outcome for the same tarball without counting it again', async () => {
+    mockRedis.hset.mockResolvedValue(0)
+    mockRedis.hget.mockResolvedValueOnce('success')
+
+    await flushReleaseLogs(makeEnv({ clipCount: 50 }), 'success')
+
+    expect(mockRedis.rpush).toHaveBeenCalledTimes(1)
+    expect(mockRedis.incrby).not.toHaveBeenCalled()
+  })
+
+  it('ends the run only for a new outcome: a replaced one that meets the total does not', async () => {
+    mockRedis.hset.mockResolvedValue(0)
+    mockRedis.hlen.mockResolvedValue(5)
+    mockRedis.get.mockImplementation(async (key) => {
+      if (key.includes('last-flush')) return new Date().toISOString()
+      if (key.includes('time:start')) return TIME_START
+      return '5'
+    })
+
+    await flushReleaseLogs(makeEnv(), 'success')
+
+    expect(mockUploadFn).not.toHaveBeenCalled()
+    expect(mockRedis.decr).not.toHaveBeenCalled()
+  })
+
+  describe('an upload that fails leaves the flush time unset, so the next job retries', () => {
+    const failed = { _tag: 'Left', left: new Error('storage down') } as never
+    const flushWith = async () => {
+      mockRedis.hlen.mockResolvedValue(10)
+      mockRedis.lrange.mockResolvedValue(['row1'])
+      const warn = jest.spyOn(logger, 'warn')
+      await flushReleaseLogs(makeEnv(), 'success')
+      const warned = warn.mock.calls.some(c => c.join(' ').includes('storage down'))
+      warn.mockRestore()
+      return warned
+    }
+    const flushTimeSet = () =>
+      mockRedis.set.mock.calls.some(c => c[0] === 'scripted:log:last-flush:cv-corpus-25.0-2026-03-06')
+
+    it('the problem-clips snapshot', async () => {
+      mockUploadTE.mockResolvedValueOnce(failed)
+      expect(await flushWith()).toBe(true)
+      expect(flushTimeSet()).toBe(false)
+    })
+
+    it('the process-log snapshot', async () => {
+      mockUploadTE
+        .mockResolvedValueOnce({ _tag: 'Right' as const, right: undefined })
+        .mockResolvedValueOnce(failed)
+      expect(await flushWith()).toBe(true)
+      expect(flushTimeSet()).toBe(false)
+    })
+  })
+
+  describe('the summary of the last locale', () => {
+    const REL = 'cv-corpus-25.0-2026-03-06'
+    const row = (locale: string, status: 'success' | 'error' | 'skipped', license?: string) => {
+      const name = license ? `${REL}-licensed` : REL
+      return buildProcessLogRow(
+        makeEnv({ locale, uploadPath: `${name}/${generateTarFilename(locale, name, license)}` }),
+        FINISH,
+        status,
+      )
+    }
+    // rows: the whole process log (every run); outcomes: this run's logged hash.
+    const finish = async (rows: string[], outcomes: Record<string, string>): Promise<string[]> => {
+      const total = Object.keys(outcomes).length
+      mockRedis.hlen.mockResolvedValue(total)
+      mockRedis.hgetall.mockResolvedValue(outcomes)
+      mockRedis.get.mockImplementation(async (key) => {
+        if (key.includes('last-flush')) return new Date().toISOString()
+        if (key.includes('time:start')) return TIME_START
+        return String(total)
+      })
+      mockRedis.lrange.mockImplementation(async key =>
+        String(key).includes(':log:process:') ? rows : [],
+      )
+      const info = jest.spyOn(logger, 'info')
+      const error = jest.spyOn(logger, 'error')
+      await flushReleaseLogs(makeEnv(), 'success')
+      const lines = [...info.mock.calls, ...error.mock.calls].map(c => c.join(' '))
+      info.mockRestore()
+      error.mockRestore()
+      return lines
+    }
+
+    it('counts this run\'s outcomes, not the rows of earlier runs', async () => {
+      // de and fy were built by an earlier run; this run re-did rw only.
+      const lines = await finish(
+        [row('de', 'success'), row('fy', 'success'), row('rw', 'error'), row('rw', 'success')],
+        { [`${REL}/${REL}-rw.tar.gz`]: 'success' },
+      )
+      expect(lines.some(l => l.includes('this run: processed: 1 | skipped: 0 | errors: 0 |'))).toBe(true)
+    })
+
+    it('lists the release\'s failed tarballs by the last row of each, over every run', async () => {
+      const lines = await finish(
+        // fy failed in an earlier run of this release and succeeded in this one.
+        [row('fy', 'error'), row('fy', 'success'), row('de', 'success'), row('rw', 'error')],
+        { a: 'success', b: 'success', c: 'error' },
+      )
+      expect(lines.some(l => l.includes('this run: processed: 2 | skipped: 0 | errors: 1 |'))).toBe(true)
+      expect(lines.some(l => /release state, last row per tarball: 1 failed: rw$/.test(l))).toBe(true)
+    })
+
+    it('names the licence of each failed licensed tarball', async () => {
+      const lines = await finish(
+        [row('en', 'error', 'CC-BY 4.0'), row('en', 'error', 'CC0-1.0'), row('en', 'success')],
+        { a: 'error', b: 'error', c: 'success' },
+      )
+      expect(lines.some(l => /\b2 failed: en \(CC-BY_4\.0\), en \(CC0-1\.0\)$/.test(l))).toBe(true)
+    })
+
+    it('keeps a language failed when a later row only skipped it', async () => {
+      const lines = await finish(
+        [row('rw', 'error'), row('rw', 'skipped'), row('de', 'skipped')],
+        { a: 'skipped', b: 'skipped' },
+      )
+      expect(lines.some(l => /\b1 failed: rw$/.test(l))).toBe(true)
+    })
+
+    it('deletes the logged hash with the other run keys when the last group ends', async () => {
+      mockRedis.decr.mockResolvedValueOnce(0)
+      await finish([row('de', 'success')], { a: 'success' })
+      const deleted = mockRedis.del.mock.calls.flat()
+      expect(deleted).toContain(`scripted:logged:${REL}`)
+      expect(deleted).toContain(`scripted:logged:${REL}-licensed`)
+    })
   })
 
   it('swallows errors without throwing (protects the locale job)', async () => {

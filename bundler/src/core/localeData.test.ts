@@ -61,7 +61,7 @@ describe('filterSourceCounts', () => {
     expect(result).toEqual({ Wikipedia: 20 })
   })
 
-  it('returns empty when all sources are below threshold', () => {
+  it('groups every source under "Other" when all are below threshold', () => {
     const result = filterSourceCounts({
       'User A': 1,
       'User B': 2,
@@ -164,6 +164,41 @@ describe('scanClipsTsv', () => {
       general: 1,
       healthcare: 1,
     })
+  })
+
+  // A domain list may name a domain twice (`general,general`); a clip counts it once.
+  it('counts a domain once per clip when the list repeats it', async () => {
+    writeClips([
+      makeClipRow({ sentence_domain: 'general,general,healthcare' }),
+      makeClipRow({ sentence_domain: 'general' }),
+    ])
+
+    const result = await scanClipsTsv(path.join(localeDir, 'clips.tsv'))()
+    expect(result._tag).toBe('Right')
+    if (result._tag !== 'Right') return
+
+    expect(result.right.domainCounts).toEqual({
+      general: 2,
+      healthcare: 1,
+    })
+  })
+
+  // Two accents outside the predefined list both map to "": a clip counts once there.
+  it('counts a clip once under "" when it lists several unlisted accents', async () => {
+    writeClips([
+      makeClipRow({ accents: 'Custom one|Custom two', client_id: 'u1' }),
+      makeClipRow({ accents: 'Baksan|Custom one', client_id: 'u2' }),
+    ])
+
+    const result = await scanClipsTsv(
+      path.join(localeDir, 'clips.tsv'),
+      ['Baksan'],
+    )()
+    expect(result._tag).toBe('Right')
+    if (result._tag !== 'Right') return
+
+    expect(result.right.accentCounts).toEqual({ '': 2, Baksan: 1 })
+    expect(result.right.accentSpeakers).toEqual({ '': 2, Baksan: 1 })
   })
 
   it('returns error for missing clips.tsv', async () => {

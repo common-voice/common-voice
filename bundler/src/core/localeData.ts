@@ -193,13 +193,13 @@ export const scanClipsTsv = (
           }
           if (domainIdx >= 0) {
             const raw = cols[domainIdx] || ''
-            // sentence_domain can be comma-separated (multiple domains per clip)
-            const domains = raw.split(',')
+            // sentence_domain can be comma-separated (multiple domains per clip);
+            // a clip counts each domain once
+            const domains = new Set(raw.split(',').map(d => d.trim()))
             for (const d of domains) {
-              const trimmed = d.trim()
-              if (!trimmed) continue
-              domainCounts[trimmed] = (domainCounts[trimmed] ?? 0) + 1
-              if (cid) { ;(domainCids[trimmed] ??= new Set()).add(cid) }
+              if (!d) continue
+              domainCounts[d] = (domainCounts[d] ?? 0) + 1
+              if (cid) { ;(domainCids[d] ??= new Set()).add(cid) }
             }
           }
           if (variantIdx >= 0) {
@@ -212,12 +212,17 @@ export const scanClipsTsv = (
           if (accentIdx >= 0) {
             const raw = cols[accentIdx] || ''
             // accents column is pipe-separated (multiple accents per user)
-            const accents = raw.split('|')
-            for (const accent of accents) {
+            // Several unlisted accents all map to "": a clip counts once per key
+            const keys = new Set<string>()
+            for (const accent of raw.split('|')) {
               const trimmed = accent.trim()
               if (!trimmed) continue
               // If predefined list is available, group non-predefined under ""
-              const key = predefinedSet && !predefinedSet.has(trimmed) ? '' : trimmed
+              keys.add(
+                predefinedSet && !predefinedSet.has(trimmed) ? '' : trimmed,
+              )
+            }
+            for (const key of keys) {
               accentCounts[key] = (accentCounts[key] ?? 0) + 1
               if (cid) { ;(accentCids[key] ??= new Set()).add(cid) }
             }

@@ -5,15 +5,54 @@ import * as path from 'node:path'
 jest.mock('../infrastructure/redis')
 jest.mock('../infrastructure/queue')
 jest.mock('../infrastructure/storage')
+jest.mock('../core/releaseLogger', () => ({
+  flushReleaseLogs: jest.fn(async () => undefined),
+  hasOutcome: jest.fn(async () => false),
+}))
 
-import { ProcessLocaleJob, VariantInfo } from '../types'
+const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'variants-work-'))
+jest.mock('../config', () => ({
+  ...jest.requireActual('../config'),
+  getTmpDir: () => workDir,
+}))
+jest.mock('../infrastructure/tar', () => ({ extractTar: jest.fn() }))
+jest.mock('../core/compress', () => ({ ...jest.requireActual('../core/compress'), compressPipeline: jest.fn() }))
+jest.mock('../core/upload', () => ({ uploadDataset: jest.fn() }))
+jest.mock('../core/metadata', () => ({ metadataPipeline: jest.fn() }))
+jest.mock('../core/localeData', () => ({ scanLocaleData: jest.fn() }))
+jest.mock('../core/stats', () => ({ statsPipeline: jest.fn() }))
+jest.mock('../core/cleanUp', () => ({ cleanUp: jest.fn() }))
+jest.mock('../core/problemClips', () => ({
+  ...jest.requireActual('../core/problemClips'),
+  runUploadProblemClipLog: jest.fn(() => () => async () => ({ _tag: 'Right', right: undefined })),
+  runPushProblemClipRows: jest.fn(() => () => async () => ({ _tag: 'Right', right: undefined })),
+}))
+jest.mock('../infrastructure/corporaCreator', () => ({
+  ...jest.requireActual('../infrastructure/corporaCreator'),
+  corporaCreatorPipeline: jest.fn(),
+}))
+
+import { Job } from 'bullmq'
+import { either as E, taskEither as TE } from 'fp-ts'
+import { extractTar } from '../infrastructure/tar'
+import { corporaCreatorPipeline } from '../infrastructure/corporaCreator'
+import { compressPipeline } from '../core/compress'
+import { metadataPipeline } from '../core/metadata'
+import { scanLocaleData } from '../core/localeData'
+import { cleanUp } from '../core/cleanUp'
+import { runPushProblemClipRows, runUploadProblemClipLog } from '../core/problemClips'
+import { Readable } from 'node:stream'
+import { AppEnv, ProcessLocaleJob, VariantInfo } from '../types'
 import {
   filterClipsTsvForVariant,
   filterClipDurationsForVariant,
   deriveVariantEnv,
   rewriteLocaleColumn,
+  processVariants,
 } from './processVariants'
 import { TSV_COLUMNS } from '../core/clips'
+import { flushReleaseLogs, hasOutcome } from '../core/releaseLogger'
+import { doesFileExistInBucket, streamDownloadFileFromBucket } from '../infrastructure/storage'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -166,6 +205,16 @@ describe('filterClipDurationsForVariant', () => {
     expect(result).not.toContain('b.mp3')
   })
 
+  it('leaves a malformed duration out of the total instead of making it NaN', async () => {
+    const srcPath = path.join(tmpDir, 'clip_durations.tsv')
+    const dstPath = path.join(tmpDir, 'out_durations.tsv')
+    fs.writeFileSync(srcPath, [DURATIONS_HEADER, 'a.mp3\t5000', 'b.mp3\tabc', 'c.mp3\t', 'd.mp3\t7000'].join('\n') + '\n', 'utf-8')
+
+    const totalMs = await filterClipDurationsForVariant(srcPath, dstPath, new Set(['a.mp3', 'b.mp3', 'c.mp3', 'd.mp3']))
+
+    expect(totalMs).toBe(12000)
+  })
+
   it('returns 0 when source file does not exist', async () => {
     const dstPath = path.join(tmpDir, 'out_durations.tsv')
     const totalMs = await filterClipDurationsForVariant(
@@ -274,7 +323,7 @@ describe('rewriteLocaleColumn', () => {
     expect(cols[11]).toBe('cy') // locale column restored
   })
 
-  it('skips files that do not exist', async () => {
+  it('does not throw for a file that does not exist', async () => {
     // Should not throw
     await rewriteLocaleColumn(tmpDir, ['nonexistent.tsv'], 'cy-southwes', 'cy')
   })
@@ -304,5 +353,272 @@ describe('rewriteLocaleColumn', () => {
       const cols = result.split('\n')[1].split('\t')
       expect(cols[11]).toBe('cy')
     }
+  })
+})
+
+// ---------------------------------------------------------------------------
+// processVariants: a failure's message reaches the process-log row
+// ---------------------------------------------------------------------------
+
+describe('processVariants failures', () => {
+  const errorEnvs = () =>
+    (flushReleaseLogs as jest.Mock).mock.calls
+      .filter(([, status]) => status === 'error')
+      .map(([env]) => env as AppEnv)
+
+  beforeEach(() => (flushReleaseLogs as jest.Mock).mockClear())
+
+  it('sets the error message of each variant when the full release tarball is not found', async () => {
+    ;(doesFileExistInBucket as jest.Mock).mockImplementation(() => () => TE.right(false))
+    await processVariants({ data: makeJob() } as Job<ProcessLocaleJob>)
+
+    const envs = errorEnvs()
+    expect(envs).toHaveLength(2)
+    for (const env of envs) expect(env.errorMessage).toContain('Full release tarball not found')
+  })
+
+  it('sets the error message of each variant when the tarball download fails', async () => {
+    ;(doesFileExistInBucket as jest.Mock).mockImplementation(() => () => TE.right(true))
+    ;(streamDownloadFileFromBucket as jest.Mock).mockImplementation(() => () => {
+      throw new Error('connection reset')
+    })
+    await processVariants({ data: makeJob() } as Job<ProcessLocaleJob>)
+
+    const envs = errorEnvs()
+    expect(envs).toHaveLength(2)
+    for (const env of envs) expect(env.errorMessage).toContain('connection reset')
+  })
+
+  it('writes no error row for a variant that already has an outcome in this run', async () => {
+    ;(doesFileExistInBucket as jest.Mock).mockImplementation(() => () => TE.right(false))
+    ;(hasOutcome as jest.Mock).mockImplementation(async (env: AppEnv) => env.uploadPath.includes('-southwes'))
+    await processVariants({ data: makeJob() } as Job<ProcessLocaleJob>)
+    ;(hasOutcome as jest.Mock).mockImplementation(async () => false)
+
+    const envs = errorEnvs()
+    expect(envs).toHaveLength(1)
+    expect(envs[0].uploadPath).toContain('-northwes')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// The TSV rewrites: a write error rejects
+// ---------------------------------------------------------------------------
+
+describe('the variant TSV rewrites when the output cannot be written', () => {
+  let tmpDir: string
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'variant-write-error-'))
+  })
+
+  afterEach(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true })
+  })
+
+  // A promise that neither resolves nor rejects in time is reported as hung.
+  const settled = async <T>(promise: Promise<T>) => {
+    let timer: NodeJS.Timeout | undefined
+    try {
+      return await Promise.race([
+        promise,
+        new Promise(resolve => {
+          timer = setTimeout(() => resolve('hung'), 2_000)
+        }),
+      ])
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  it('filterClipsTsvForVariant rejects', async () => {
+    const srcPath = path.join(tmpDir, 'clips.tsv')
+    fs.writeFileSync(srcPath, [CLIPS_HEADER, makeClipsRow('a.mp3', 'Southern Welsh')].join('\n') + '\n', 'utf-8')
+    // The output path is a directory: opening it for writing fails.
+    const dstPath = path.join(tmpDir, 'out')
+    fs.mkdirSync(dstPath)
+
+    await expect(settled(filterClipsTsvForVariant(srcPath, dstPath, 'Southern Welsh', 'cy-southwes'))).rejects.toThrow(
+      /EISDIR/,
+    )
+  })
+
+  it('filterClipDurationsForVariant rejects', async () => {
+    const srcPath = path.join(tmpDir, 'clip_durations.tsv')
+    fs.writeFileSync(srcPath, [DURATIONS_HEADER, 'a.mp3\t5000'].join('\n') + '\n', 'utf-8')
+    const dstPath = path.join(tmpDir, 'out')
+    fs.mkdirSync(dstPath)
+
+    await expect(settled(filterClipDurationsForVariant(srcPath, dstPath, new Set(['a.mp3'])))).rejects.toThrow(/EISDIR/)
+  })
+})
+
+afterAll(() => fs.rmSync(workDir, { recursive: true, force: true }))
+
+// ---------------------------------------------------------------------------
+// processVariants: the rule of five per variant archive
+// ---------------------------------------------------------------------------
+
+describe('processVariants: demographics of a variant archive', () => {
+  const LOCALE = 'cy'
+  const job = makeJob({ force: true })
+  const row = (speaker: string, clip: string, variant: string) => {
+    const cols: Record<(typeof TSV_COLUMNS)[number], string> = {
+      client_id: speaker, path: clip, sentence_id: 'sid', sentence: 'text', sentence_domain: '',
+      up_votes: '1', down_votes: '0', age: 'twenties', gender: 'female', accents: '',
+      variant, locale: LOCALE, segment: '',
+    }
+    return TSV_COLUMNS.map(c => cols[c]).join('\t')
+  }
+
+  // A 6-speaker language: Southern Welsh is spoken by 3 of them, Northern Welsh by 5.
+  const rows = [
+    ...[0, 1, 2].map(i => row(`spk${i}`, `s${i}.mp3`, 'Southern Welsh')),
+    ...[1, 2, 3, 4, 5].map(i => row(`spk${i}`, `n${i}.mp3`, 'Northern Welsh')),
+  ]
+
+  // The variant's clips.tsv as CorporaCreator is about to read it, by compound locale.
+  let seen: Record<string, string[][]>
+
+  beforeEach(() => {
+    seen = {}
+    const releaseDir = path.join(workDir, job.releaseName)
+    ;(doesFileExistInBucket as jest.Mock).mockImplementation(() => (p: string) =>
+      TE.right(!p.includes('-variants/')),
+    )
+    ;(streamDownloadFileFromBucket as jest.Mock).mockImplementation(() => () => Readable.from(['x']))
+    ;(extractTar as jest.Mock).mockImplementation(() => async () => {
+      const localeDir = path.join(releaseDir, LOCALE)
+      fs.mkdirSync(path.join(localeDir, 'clips'), { recursive: true })
+      for (const r of rows) fs.writeFileSync(path.join(localeDir, 'clips', r.split('\t')[1]), 'audio')
+      fs.writeFileSync(path.join(localeDir, 'validated.tsv'), [CLIPS_HEADER, ...rows].join('\n') + '\n')
+      fs.writeFileSync(path.join(localeDir, 'invalidated.tsv'), CLIPS_HEADER + '\n')
+      fs.writeFileSync(path.join(localeDir, 'other.tsv'), CLIPS_HEADER + '\n')
+      return E.right(undefined)
+    })
+    ;(corporaCreatorPipeline as jest.Mock).mockImplementation((compound: string, dir: string) => async () => {
+      seen[compound] = fs
+        .readFileSync(path.join(dir, compound, 'clips.tsv'), 'utf-8')
+        .trim()
+        .split('\n')
+        .slice(1)
+        .map(line => line.split('\t'))
+      return E.left(new Error('stop here'))
+    })
+  })
+
+  it('blanks age and gender of a 3-speaker variant and keeps those of a 5-speaker variant', async () => {
+    await processVariants({ data: job } as Job<ProcessLocaleJob>)
+
+    const demographics = (compound: string) =>
+      seen[compound].map(cols => [cols[TSV_COLUMNS.indexOf('age')], cols[TSV_COLUMNS.indexOf('gender')]])
+    expect(demographics('cy-southwes')).toEqual([['', ''], ['', ''], ['', '']])
+    expect(demographics('cy-northwes')).toEqual(Array(5).fill(['twenties', 'female']))
+  })
+})
+
+// ---------------------------------------------------------------------------
+// processVariants: the problem-clip push
+// ---------------------------------------------------------------------------
+
+describe('processVariants: a failed problem-clip push', () => {
+  const job = makeJob({ force: true, variants: [{ variantToken: 'southwes', variantName: 'Southern Welsh', clipCount: 1 }] })
+  const statuses = () => (flushReleaseLogs as jest.Mock).mock.calls.map(([env, status]) => [(env as AppEnv).errorMessage, status])
+
+  beforeEach(() => {
+    ;(flushReleaseLogs as jest.Mock).mockClear()
+    const releaseDir = path.join(workDir, job.releaseName)
+    ;(doesFileExistInBucket as jest.Mock).mockImplementation(() => (p: string) => TE.right(!p.includes('-variants/')))
+    ;(streamDownloadFileFromBucket as jest.Mock).mockImplementation(() => () => Readable.from(['x']))
+    ;(extractTar as jest.Mock).mockImplementation(() => async () => {
+      const localeDir = path.join(releaseDir, 'cy')
+      const clipRow = TSV_COLUMNS.map(c => ({ path: 's0.mp3', variant: 'Southern Welsh', client_id: 'spk0', locale: 'cy' } as Record<string, string>)[c] ?? '').join('\t')
+      fs.mkdirSync(path.join(localeDir, 'clips'), { recursive: true })
+      fs.writeFileSync(path.join(localeDir, 'clips', 's0.mp3'), 'audio')
+      fs.writeFileSync(path.join(localeDir, 'validated.tsv'), [CLIPS_HEADER, clipRow].join('\n') + '\n')
+      fs.writeFileSync(path.join(localeDir, 'invalidated.tsv'), CLIPS_HEADER + '\n')
+      fs.writeFileSync(path.join(localeDir, 'other.tsv'), CLIPS_HEADER + '\n')
+      return E.right(undefined)
+    })
+    ;(corporaCreatorPipeline as jest.Mock).mockImplementation(() => async () => E.right(undefined))
+    ;(compressPipeline as jest.Mock).mockImplementation(() => async () =>
+      E.right({ streamed: true, tarballFilepath: 'x.tar.gz' }),
+    )
+    ;(metadataPipeline as jest.Mock).mockImplementation(() => async () => E.right(undefined))
+    ;(scanLocaleData as jest.Mock).mockImplementation(() => async () => E.left(new Error('no scan')))
+    ;(cleanUp as jest.Mock).mockImplementation(() => async () => E.right(undefined))
+  })
+
+  beforeEach(() => {
+    ;(compressPipeline as jest.Mock).mockClear()
+    ;(runUploadProblemClipLog as jest.Mock).mockImplementation(() => () => async () => E.right(undefined))
+    ;(runPushProblemClipRows as jest.Mock).mockImplementation(() => () => async () => E.right(undefined))
+  })
+
+  it('is an error row when the log upload fails, and the archive is never built', async () => {
+    ;(runUploadProblemClipLog as jest.Mock).mockImplementation(() => () => async () => E.left(new Error('log upload failed')))
+    await processVariants({ data: job } as Job<ProcessLocaleJob>)
+
+    expect(statuses()).toEqual([[expect.stringContaining('log upload failed'), 'error']])
+    expect(compressPipeline).not.toHaveBeenCalled()
+  })
+
+  it('uploads the log before it builds the archive', async () => {
+    const order: string[] = []
+    ;(runUploadProblemClipLog as jest.Mock).mockImplementation(() => () => async () => {
+      order.push('log')
+      return E.right(undefined)
+    })
+    ;(compressPipeline as jest.Mock).mockImplementation(() => async () => {
+      order.push('archive')
+      return E.right({ streamed: true, tarballFilepath: 'x.tar.gz' })
+    })
+    await processVariants({ data: job } as Job<ProcessLocaleJob>)
+
+    expect(order).toEqual(['log', 'archive'])
+    expect(statuses()).toEqual([[undefined, 'success']])
+  })
+
+  it('stays a success row when only the release-wide rows fail', async () => {
+    ;(runPushProblemClipRows as jest.Mock).mockImplementation(() => () => async () => E.left(new Error('rows failed')))
+    await processVariants({ data: job } as Job<ProcessLocaleJob>)
+
+    expect(statuses()).toEqual([[undefined, 'success']])
+  })
+
+  it('is a success row when both work', async () => {
+    await processVariants({ data: job } as Job<ProcessLocaleJob>)
+
+    expect(statuses()).toEqual([[undefined, 'success']])
+  })
+})
+
+describe('processVariants: a variant already built', () => {
+  const job = makeJob({ variants: [{ variantToken: 'southwes', variantName: 'Southern Welsh', clipCount: 1 }] })
+
+  beforeEach(() => {
+    ;(flushReleaseLogs as jest.Mock).mockClear()
+    ;(doesFileExistInBucket as jest.Mock).mockImplementation(() => () => TE.right(true))
+    ;(streamDownloadFileFromBucket as jest.Mock).mockImplementation(() => () => Readable.from(['x']))
+    ;(extractTar as jest.Mock).mockImplementation(() => async () => {
+      const localeDir = path.join(workDir, job.releaseName, 'cy')
+      fs.mkdirSync(path.join(localeDir, 'clips'), { recursive: true })
+      for (const f of ['validated.tsv', 'invalidated.tsv', 'other.tsv']) fs.writeFileSync(path.join(localeDir, f), CLIPS_HEADER + '\n')
+      return E.right(undefined)
+    })
+  })
+
+  it('writes a skipped row when the variant has no outcome in this run', async () => {
+    ;(hasOutcome as jest.Mock).mockResolvedValue(false)
+    await processVariants({ data: job } as Job<ProcessLocaleJob>)
+
+    expect((flushReleaseLogs as jest.Mock).mock.calls.map(([, status]) => status)).toEqual(['skipped'])
+  })
+
+  it('writes no row when the variant already has one: a duplicate copy keeps its outcome', async () => {
+    ;(hasOutcome as jest.Mock).mockResolvedValue(true)
+    await processVariants({ data: job } as Job<ProcessLocaleJob>)
+
+    expect(flushReleaseLogs).not.toHaveBeenCalled()
   })
 })

@@ -4,10 +4,15 @@ import { getDbConfig } from '../config'
 
 const DB_CONFIG: mysql.ConnectionOptions = getDbConfig()
 
-export const query = <T>(
+/**
+ * Runs one query and resolves with what mysql2 returns: for a SELECT its rows
+ * (an array, empty when no row matches); for an INSERT or UPDATE the result
+ * header, which the caller casts.
+ */
+export const query = <Row>(
   query: string,
   params: Array<any>,
-): TE.TaskEither<Error, T> => {
+): TE.TaskEither<Error, Row[]> => {
   return TE.tryCatch(
     () =>
       new Promise((resolve, reject) => {
@@ -15,7 +20,7 @@ export const query = <T>(
 
         conn.query(query, params, function (err, results) {
           if (err) reject(err)
-          resolve(results as T)
+          resolve(results as Row[])
         })
 
         conn.end()
