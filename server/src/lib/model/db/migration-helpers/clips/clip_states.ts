@@ -8,6 +8,8 @@
 // by scripts/scrub-user.js (from the build, server/js) on the clips a deleted
 // account voted on. Plain SQL through a query function, so both can call it.
 
+import { runInTransaction } from '../common/transaction'
+
 // (sql, params) => rows for a SELECT, the result header for an UPDATE, so its
 // result is typed any.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -219,8 +221,9 @@ export const recomputeAfterVotesDeleted = async (
  * transactionPerRange, each range runs in its own transaction: its clip
  * states and sentence flags commit together or roll back together, whatever
  * the connection's autocommit, and its locks are held for that range only.
- * A range that fails is rolled back and the error thrown; the ranges before it
- * stay committed, and a second run finds nothing to change in them.
+ * A range that live voting deadlocks is run again (runInTransaction). A range
+ * that fails is rolled back and the error thrown; the ranges before it stay
+ * committed, and a second run finds nothing to change in them.
  * Reads a range, writes its stale clips in lists of CHUNK.
  * A dry run writes nothing; its sentence count misses a sentence whose last
  * validated clips fall in different ranges or lists.
@@ -253,18 +256,14 @@ export const recomputeAllClipStates = async (
   let counts = ZERO
   for (let from = first; from <= last; from += batchSize) {
     const to = Math.min(from + batchSize - 1, last)
-    const inTransaction = transactionPerRange && !dryRun
-    if (inTransaction) await query('START TRANSACTION')
-    try {
-      counts = add(
-        counts,
-        await recompute(query, 'c.id BETWEEN ? AND ?', [from, to], dryRun)
-      )
-      if (inTransaction) await query('COMMIT')
-    } catch (error) {
-      if (inTransaction) await query('ROLLBACK')
-      throw error
-    }
+    const range = () =>
+      recompute(query, 'c.id BETWEEN ? AND ?', [from, to], dryRun)
+    counts = add(
+      counts,
+      transactionPerRange && !dryRun
+        ? await runInTransaction(query, range, { log })
+        : await range()
+    )
     if (log && (Date.now() - loggedAt > 30_000 || to === last)) {
       loggedAt = Date.now()
       log(

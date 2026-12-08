@@ -19,6 +19,7 @@ const HELPER_NAMES = [
   'approvedSentencesInUse',
   'clearValidClipFlags',
   'recomputeAfterVotesDeleted',
+  'runInTransaction',
   'unvalidateSentencesAfterVotesDeleted',
 ]
 let helpers
@@ -28,6 +29,7 @@ const loadHelpers = () => {
     helpers = {
       ...require(`${HELPERS}/clips`),
       ...require(`${HELPERS}/sentences`),
+      ...require(`${HELPERS}/common/transaction`),
     }
     const missing = HELPER_NAMES.filter(
       name => typeof helpers[name] !== 'function'
@@ -161,6 +163,26 @@ First contribution: ${stats.firstClip ? stats.firstClip.toISOString() : 'none'}
   `)
 }
 
+// Runs work in one transaction, and returns what it returns. With the helpers
+// loaded (an account with votes or clips), a transaction that InnoDB rolls
+// back as a deadlock victim, beside live voting or a second scrub, runs again,
+// whole (runInTransaction); without them, it runs once.
+const inTransaction = async (connectAsync, work) => {
+  if (helpers)
+    return helpers.runInTransaction(connectAsync, work, {
+      log: line => console.log(line),
+    })
+  await connectAsync('START TRANSACTION')
+  try {
+    const result = await work()
+    await connectAsync('COMMIT')
+    return result
+  } catch (error) {
+    await connectAsync('ROLLBACK')
+    throw error
+  }
+}
+
 // approvedSentenceIds: the sentences approvedSentencesInUse returned before
 // the account's votes were deleted.
 const deleteClipRecords = async (
@@ -172,47 +194,46 @@ const deleteClipRecords = async (
   // One transaction: the clips go, a sentence one of them was the last
   // validated clip of loses its flag, and a sentence of approvedSentenceIds
   // that is left with no clip is checked again.
-  await connectAsync('START TRANSACTION')
-  let results, sentences, unvalidated
-  try {
-    // A locking read: the clips as they are now, not as a snapshot, held
-    // until the delete, so no vote validates one of them unseen.
-    const sentenceIds = (
+  const { results, sentences, unvalidated } = await inTransaction(
+    connectAsync,
+    async () => {
+      // A locking read: the clips as they are now, not as a snapshot, held
+      // until the delete, so no vote validates one of them unseen.
+      const sentenceIds = (
+        await connectAsync(
+          'SELECT DISTINCT original_sentence_id FROM clips WHERE client_id IN (?) AND is_valid = 1 FOR UPDATE',
+          [userStats.ids]
+        )
+      ).map(r => r.original_sentence_id)
+
+      // A clip's taxonomy entries block its delete (no cascade): they go first.
       await connectAsync(
-        'SELECT DISTINCT original_sentence_id FROM clips WHERE client_id IN (?) AND is_valid = 1 FOR UPDATE',
+        'DELETE te FROM taxonomy_entries te JOIN clips c ON te.clip_id = c.id WHERE c.client_id IN (?)',
         [userStats.ids]
       )
-    ).map(r => r.original_sentence_id)
+      const results = await connectAsync(
+        'DELETE FROM clips WHERE client_id IN (?)',
+        [userStats.ids]
+      )
 
-    // A clip's taxonomy entries block its delete (no cascade): they go first.
-    await connectAsync(
-      'DELETE te FROM taxonomy_entries te JOIN clips c ON te.clip_id = c.id WHERE c.client_id IN (?)',
-      [userStats.ids]
-    )
-    results = await connectAsync('DELETE FROM clips WHERE client_id IN (?)', [
-      userStats.ids,
-    ])
+      // Writes: clears sentences.has_valid_clip of these sentences where no
+      // validated clip is left. Returns how many it cleared.
+      const sentences = sentenceIds.length
+        ? await loadHelpers().clearValidClipFlags(connectAsync, sentenceIds)
+        : 0
 
-    // Writes: clears sentences.has_valid_clip of these sentences where no
-    // validated clip is left. Returns how many it cleared.
-    sentences = sentenceIds.length
-      ? await loadHelpers().clearValidClipFlags(connectAsync, sentenceIds)
-      : 0
-
-    // Writes: sets sentences.is_validated and is_used back to 0 on these
-    // sentences that are still validated and in use, have no taxonomy entry,
-    // no clip and fewer than 2 approvals left. Returns how many it set back.
-    unvalidated = approvedSentenceIds.length
-      ? await loadHelpers().unvalidateSentencesAfterVotesDeleted(
-          connectAsync,
-          approvedSentenceIds
-        )
-      : 0
-    await connectAsync('COMMIT')
-  } catch (error) {
-    await connectAsync('ROLLBACK')
-    throw error
-  }
+      // Writes: sets sentences.is_validated and is_used back to 0 on these
+      // sentences that are still validated and in use, have no taxonomy entry,
+      // no clip and fewer than 2 approvals left. Returns how many it set back.
+      const unvalidated = approvedSentenceIds.length
+        ? await loadHelpers().unvalidateSentencesAfterVotesDeleted(
+            connectAsync,
+            approvedSentenceIds
+          )
+        : 0
+      return { results, sentences, unvalidated }
+    }
+  )
 
   if (results.affectedRows) {
     deletionSummary.s3Ids.push(...userStats.ids)
@@ -250,9 +271,14 @@ const deleteUserRecords = async (connectAsync, userStats, isLast) => {
   // One transaction: the account goes with its votes, sentence votes and
   // dataset download records, and the clips and sentences it voted on are
   // recomputed.
-  let approvedSentenceIds = []
-  await connectAsync('START TRANSACTION')
-  try {
+  const {
+    votedClipIds,
+    votedSentenceIds,
+    approvedSentenceIds,
+    counts,
+    unvalidated,
+    downloads,
+  } = await inTransaction(connectAsync, async () => {
     // Locking reads: the account's votes as they are now, not as a snapshot,
     // held until the account and its votes go, so none is cast unseen. Every
     // read of this transaction is a locking one, as are the helpers'.
@@ -275,7 +301,7 @@ const deleteUserRecords = async (connectAsync, userStats, isLast) => {
 
     // Reads, before the votes go: the sentences of these that are validated,
     // in use, have no taxonomy entry and have 2 or more approving votes.
-    approvedSentenceIds = votedSentenceIds.length
+    const approvedSentenceIds = votedSentenceIds.length
       ? await loadHelpers().approvedSentencesInUse(
           connectAsync,
           votedSentenceIds
@@ -314,14 +340,18 @@ const deleteUserRecords = async (connectAsync, userStats, isLast) => {
           approvedSentenceIds
         )
       : 0
-    await connectAsync('COMMIT')
-    console.log(
-      `Votes on ${votedClipIds.length} clips and ${votedSentenceIds.length} sentences were deleted: ${counts.clips} clips changed state, ${counts.sentences} sentences lost their validated clip, ${unvalidated} sentences went back to unvalidated. ${downloads} dataset download records were deleted.\n`
-    )
-  } catch (error) {
-    await connectAsync('ROLLBACK')
-    throw error
-  }
+    return {
+      votedClipIds,
+      votedSentenceIds,
+      approvedSentenceIds,
+      counts,
+      unvalidated,
+      downloads,
+    }
+  })
+  console.log(
+    `Votes on ${votedClipIds.length} clips and ${votedSentenceIds.length} sentences were deleted: ${counts.clips} clips changed state, ${counts.sentences} sentences lost their validated clip, ${unvalidated} sentences went back to unvalidated. ${downloads} dataset download records were deleted.\n`
+  )
 
   deletionSummary.emails.push(userStats.email)
 

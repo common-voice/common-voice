@@ -9,7 +9,8 @@
 // It runs each id range in its own transaction (START TRANSACTION, COMMIT),
 // so a range's clip states and sentence flags commit together, with or
 // without db-migrate's own transaction (--non-transactional), and a range's
-// locks are held only while it works on that range. A range that fails is
+// locks are held only while it works on that range. A range that live voting
+// deadlocks is rolled back and run again, up to 3 times. A range that fails is
 // rolled back; the ranges committed before it stay written, and a second run
 // finds nothing to change in them. db-migrate does not record it as run, but the
 // server's maintenance logs the error and still marks this app version as
