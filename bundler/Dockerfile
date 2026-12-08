@@ -22,7 +22,7 @@ RUN git clone --depth 1 -b release-v1.0.0 \
     cargo install --locked --path . --root /usr/local && \
     cd .. && rm -rf mp3-duration-reporter
 
-# CorporaCreator (v1.5.0: polars, fixes OOM on large datasets) and the MDC Uploader into the
+# CorporaCreator (v1.5.1: polars, empty sentences invalidated) and the MDC Uploader into the
 # virtual environment. Every package, build backends included, comes from one hash-checked
 # lock; the two packages are then built from source with those backends, resolving nothing
 # (CorporaCreator at the commit in python/corporacreator.txt).
