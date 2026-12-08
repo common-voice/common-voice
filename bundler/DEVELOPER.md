@@ -14,7 +14,7 @@ For each locale the processing pipeline runs these steps:
 3. Filters problem clips -- clips of 0 ms or exceeding 30 s are excluded; clips below 500 ms or between 17-30 s are flagged as warnings but kept
 4. Uploads the archive's problem-clip file (full builds), which the next full build reads; a failed upload fails the locale before anything of it is published
 5. Applies the rule of five to the archive's final `clips.tsv` (full, delta or variant): with fewer than 5 unique speakers, `age` and `gender` are left empty
-6. Runs CorporaCreator (Python) to split clips into `train / dev / test` sets
+6. Runs CorporaCreator (Python) to split clips into `train / dev / test` sets; a non-zero exit or a signal fails the locale, with the last stderr line in its error row
 7. Writes reported and validated sentences TSVs
 8. Generates a datasheet (`README.md`) for the locale
 9. Compresses all locale files into a `.tar.gz` and streams it directly to GCS (no local tarball)
@@ -33,20 +33,23 @@ Before the pipeline runs, each locale job goes through a three-layer check in th
 1. **Redis done SET** (fast path, ~1 ms) -- if the locale is already in the `scripted:done:<release>` SET, skip immediately without hitting GCS.
 2. **GCS file-existence check** (authoritative) -- if the tarball already exists in the bucket, skip and backfill the done SET so future runs use the fast path.
 3. **Processing guard HASH** (stall/crash recovery) -- `scripted:processing:<release>` is a HASH mapping locale identifiers to heartbeat timestamps. Before processing, the bundler atomically claims the locale via `HSETNX`. If the entry already exists, it checks the heartbeat age:
-   - **Fresh (age < `PROCESSING_STALE_MS`, 20 min)** -- another pod is actively working on it. Skip.
+   - **Fresh (age < `PROCESSING_STALE_MS`, 20 min)** -- another pod is actively working on it. Skip, with no row, logged as a warning that names the locale and the rerun (`-l <locale>`, once no job of the release is running): if that pod is gone, the locale has no row in this run.
    - **Stale (age >= `PROCESSING_STALE_MS`)** -- the original pod is assumed crashed. Overwrite and take over (logged as a warning).
 
    The heartbeat timestamp is refreshed every 5 minutes alongside the BullMQ lock extension, so long-running locales are never falsely reclaimed.
 
-After the pipeline completes (success or failure), the locale is removed from the processing HASH via `try/finally`. On success it is added to the done SET.
+After the pipeline completes (success or failure), the locale is removed from the processing HASH via `try/finally`. On success it is added to the done SET. Every build that passed the claim writes exactly one process-log row, in the same `finally`: `success`, or `error` with its reason in `error_message`. A step that throws instead of returning a `Left`, or a Redis call that fails after the build, is a failure: the locale gets its `error` row, then the job fails (no retry: jobs have one attempt).
 
 ### Crash recovery
 
 When a pod crashes mid-processing:
 
 1. BullMQ detects the stalled job after the lock expires (10 min) and re-dispatches it.
-2. The new pod finds a stale entry in the processing HASH (>20 min old) and reclaims it.
-3. **Total recovery time: ~20 min.** No manual intervention or `--force` needed.
+2. If the new pod finds a stale entry in the processing HASH (>20 min old), it reclaims it and runs the locale.
+3. If the entry is still fresh, which is usual when the job is picked up soon after its lock expires, the new pod skips with the warning above and the locale has no row in this run (en in 26.0). The 20 min is not lowered for this: a double run of a large locale costs more than a rerun.
+4. A job that stalls a second time is failed by BullMQ without running again (`maxStalledCount` 1), so it has no row (ps in 26.0). The worker logs every job BullMQ fails as an `ERROR` with its reason, and a locale's job with its rerun: `[<locale>] processLocale failed: job stalled more than allowable limit. Once no job of this release is running, rerun it with -l <locale>` (`-t variants -l <locale>` for a variants job).
+
+A locale with no row keeps the run's count below its total: the run never prints FINISHED or cleans up. Once no job of the release is running (the run has stopped short or been stopped), rerun each named locale with `-l <locale>`; no `--force` needed. Never while the release is still running: a rerun's init clears the release's whole processing HASH, so a running locale that stalls can be claimed and built twice, and it resets the counters to its own count, so once as many jobs have ended as the rerun scheduled, an early FINISHED prints, deletes the release's Redis keys and drains the queue: waiting locales are never built. On a terminal, `start-dataset-release` asks before it enqueues such a rerun (a `-l` run without `--force`), with this warning and the queue's active and waiting job counts; anything but `y`/`yes` enqueues nothing. With no terminal it refuses unless `--yes` (`-y`) is passed: pass it only once no job of the release is running.
 
 When all pods are restarted (intentional kill), the same mechanism applies -- stale entries are reclaimed once new workers pick up the re-dispatched jobs. To start a completely fresh run instead, use `--force`.
 
@@ -216,18 +219,26 @@ Line 2: locale tag, metrics.
 Progress is clip-based so the bar advances proportionally to actual audio processed.
 Status tags: `ok`/`er`/`sk` for success, error, or skip.
 
+When the last job of a release name group is done (count === total), a FINISHED block prints the counts and, as an `ERROR` line, each tarball whose last process-log row is `error`. Both count tarballs, each by its last row: a rerun's later `success` row replaces an earlier `error`, so `errors` equals the number of tarballs named. A licensed tarball shows as `locale (licence)`, the licence as its file name has it (`CC-BY 4.0` is `CC-BY_4.0`):
+
+```text
+[q2tjm|2026-09-11T18:20:41.52] ERROR FINISHED cv-corpus-27.0-delta-2026-09-11 | 1 failed: rw
+```
+
+A locale with no row is not in this line: the run never gets here (see Crash recovery).
+
 ---
 
 ## Verbosity
 
 The `--verbosity` CLI flag controls both the logger output level and how subprocess output (CorporaCreator, mp3-duration-reporter, tar, wc/tail, prune script) is handled. It travels through BullMQ job data and is applied at job start via `applyVerbosity()`.
 
-| Level     | Log level   | CC stdout | CC stderr       | Other subprocesses            |
-| --------- | ----------- | --------- | --------------- | ----------------------------- |
-| `quiet`   | `warn`      | drained   | suppressed      | stderr demoted to debug       |
-| `normal`  | env default | drained   | on failure only | stderr as warn (default)      |
-| `verbose` | `debug`     | drained   | streamed live   | stderr streamed as debug      |
-| `debug`   | `debug`     | streamed  | streamed live   | stderr streamed               |
+| Level     | Log level   | CC stdout | CC stderr       | Other subprocesses       |
+| --------- | ----------- | --------- | --------------- | ------------------------ |
+| `quiet`   | `warn`      | drained   | on failure only | stderr demoted to debug  |
+| `normal`  | env default | drained   | on failure only | stderr as warn (default) |
+| `verbose` | `debug`     | drained   | streamed live   | stderr streamed as debug |
+| `debug`   | `debug`     | streamed  | streamed live   | stderr streamed          |
 
 When `--verbosity` is not `normal`, it overrides the `LOG_LEVEL` environment variable. The verbosity state is stored in `logger.ts` alongside `currentLevel` and is read by subprocess handlers via `getVerbosity()`.
 
@@ -246,30 +257,36 @@ npx jest src/core/datasheets.test.ts            # specific file
 npx jest src/core/datasheets.e2e.test.ts        # e2e (skipped in CI; requires network)
 ```
 
-| File                                           | Covers                                                                                          |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `src/core/compress.test.ts`                    | Tar filename generation, path filtering, license sanitization                                   |
-| `src/core/datasheets.test.ts`                  | Template filling, replacement map, table builders, dangling header cleanup                      |
-| `src/core/datasheets.e2e.test.ts`              | Full pipeline with live GitHub data (skipped in CI)                                             |
-| `src/core/localeData.test.ts`                  | Clips.tsv scanning, sentence file scanning, locale data orchestration, source filtering         |
-| `src/core/locales.test.ts`                     | Delta selection: a language (or licence) with a new clip only                                   |
-| `src/core/metadata.test.ts`                    | Metadata archive helpers                                                                        |
-| `src/core/problemClipCarry.test.ts`            | Missing clips: the previous release's reasons kept, the rest asked from GCS; the size limit's edge |
-| `src/core/problemClips.test.ts`                | Duration filter classification, clips.tsv rewrite, problem-clip file upload and bucket, Redis push, TTL, carried reasons judged by today's limits |
-| `src/core/releaseLogger.test.ts`               | Process-log row format, GCS flush triggers, Redis key routing, progress throttle, error swallow |
-| `src/core/ruleOfFive.test.ts`                  | Rule of five: speaker count, age/gender emptied under 5, after the problem-clip filter, a missing column refused |
-| `src/core/sentences.test.ts`                   | Sentence queries: every bind in order (unlicensed and licensed), each domain once and ordered, a sentence's variant from its lowest metadata id that has one |
-| `src/core/stats.test.ts`                       | `unitToHours` conversion, `buildLocale` mapping from `LocaleReleaseData`                        |
-| `src/core/utils.test.ts`                       | `countLinesInFile`, `unitToHours`, `formatDuration`, `renderBar`, `formatCompact`, `formatEta`  |
-| `src/infrastructure/datasheetsFetcher.test.ts` | Local file loading, modality mapping, error recovery                                            |
-| `src/infrastructure/lineStream.test.ts`        | Partial-line buffering, multi-chunk assembly, flush, empty-line skipping                        |
-| `src/infrastructure/logger.test.ts`            | `applyVerbosity` log-level mapping, `getVerbosity` state, output suppression/promotion          |
-| `src/worker/processor.test.ts`                 | Job environment derivation, `uploadPath` precomputation, `--force`/`--verbosity` passthrough    |
-| `src/worker/processor.ruleOfFive.test.ts`      | Rule of five through `processLocale`, as CorporaCreator reads `clips.tsv`                       |
-| `src/worker/processor.problemClips.test.ts`    | The problem-clip file uploaded before CorporaCreator; a failed upload fails the locale first    |
-| `src/worker/processVariants.test.ts`           | Variant clip/duration filtering (columns by name), env derivation, locale column rewriting      |
-| `src/worker/processVariants.ruleOfFive.test.ts` | Rule of five per variant archive; a failed rule skips the variant as an error                  |
-| `src/worker/processVariants.cleanup.test.ts`   | A variant writes no problem-clip file or rows; its working directory is removed when it is done, skipped or failed (kept after a failure on a local run) |
+| File                                            | Covers                                                                                                                                                                                                                       |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/core/compress.test.ts`                     | Tar filename generation, path filtering, license sanitization                                                                                                                                                                |
+| `src/core/datasheets.test.ts`                   | Template filling, replacement map, table builders, dangling header cleanup                                                                                                                                                   |
+| `src/core/datasheets.e2e.test.ts`               | Full pipeline with live GitHub data (skipped in CI)                                                                                                                                                                          |
+| `src/core/localeData.test.ts`                   | Clips.tsv scanning, sentence file scanning, locale data orchestration, source filtering                                                                                                                                      |
+| `src/core/locales.test.ts`                      | Delta selection: a language (or licence) with a new clip only                                                                                                                                                                |
+| `src/core/metadata.test.ts`                     | Metadata archive helpers                                                                                                                                                                                                     |
+| `src/core/problemClipCarry.test.ts`             | Missing clips: the previous release's reasons kept, the rest asked from GCS; the size limit's edge                                                                                                                           |
+| `src/core/problemClips.test.ts`                 | Duration filter classification, clips.tsv rewrite, problem-clip file upload and bucket, Redis push, TTL, carried reasons judged by today's limits                                                                            |
+| `src/core/releaseLogger.test.ts`                | Process-log row format (an error's reason on one line), GCS flush triggers, Redis key routing, progress throttle, error swallow, FINISHED counts and names tarballs by their last row                                        |
+| `src/core/ruleOfFive.test.ts`                   | Rule of five: speaker count, age/gender emptied under 5, after the problem-clip filter, a missing column refused                                                                                                             |
+| `src/core/sentences.test.ts`                    | Sentence queries: every bind in order (unlicensed and licensed), each domain once and ordered, a sentence's variant from its lowest metadata id that has one                                                                 |
+| `src/core/stats.test.ts`                        | `unitToHours` conversion, `buildLocale` mapping from `LocaleReleaseData`                                                                                                                                                     |
+| `src/core/utils.test.ts`                        | `countLinesInFile`, `unitToHours`, `formatDuration`, `renderBar`, `formatCompact`, `formatEta`                                                                                                                               |
+| `src/cli/enqueueRelease.test.ts`                | The CLI's run: a refused or aborted rerun exits 1 with nothing enqueued and the queue closed; a yes or `--yes` enqueues the init job; the counts asked with; a full release without `-p` stops before the queue opens        |
+| `src/cli/confirmRerun.test.ts`                  | A `-l` rerun without `--force`: asked on a terminal (the warning with the queue's counts, default no), refused with no terminal unless `--yes`; no `-l`, selective `--force` and `--yes` are not asked                       |
+| `src/infrastructure/corporaCreator.test.ts`     | CorporaCreator exit 0 succeeds; a non-zero exit or a signal fails, with the last stderr line (a character split across chunks kept whole)                                                                                    |
+| `src/infrastructure/datasheetsFetcher.test.ts`  | Local file loading, modality mapping, error recovery                                                                                                                                                                         |
+| `src/infrastructure/lineStream.test.ts`         | Partial-line buffering, multi-chunk assembly, flush, empty-line skipping                                                                                                                                                     |
+| `src/infrastructure/logger.test.ts`             | `applyVerbosity` log-level mapping, `getVerbosity` state, output suppression/promotion                                                                                                                                       |
+| `src/worker/processor.test.ts`                  | Job environment derivation, `uploadPath` precomputation, `--force`/`--verbosity` passthrough                                                                                                                                 |
+| `src/worker/processor.ruleOfFive.test.ts`       | Rule of five through `processLocale`, as CorporaCreator reads `clips.tsv`                                                                                                                                                    |
+| `src/worker/processor.problemClips.test.ts`     | The problem-clip file uploaded before CorporaCreator; a failed upload fails the locale first                                                                                                                                 |
+| `src/worker/processor.thrownStep.test.ts`       | One row per build: success; a step that throws, or a failed Redis write after the build, gives one `error` row with its reason, fails the job and removes the processing entry                                               |
+| `src/worker/processor.skip.test.ts`             | A fresh processing entry, also just under the stale limit: the skip warning with the rerun, no row, no pipeline step, the entry left alone; one just past it is taken over and built                                         |
+| `src/worker/worker.failed.test.ts`              | The `failed` event, registered by `createWorker`: every failed job with its reason; a locale's or a variants job's rerun                                                                                                     |
+| `src/worker/processVariants.test.ts`            | Variant clip/duration filtering (columns by name), env derivation, locale column rewriting                                                                                                                                   |
+| `src/worker/processVariants.ruleOfFive.test.ts` | Rule of five per variant archive; a failed rule skips the variant as an error with its reason                                                                                                                                |
+| `src/worker/processVariants.cleanup.test.ts`    | A variant writes no problem-clip file or rows; its working directory is removed when it is done, skipped or failed (kept after a failure on a local run); a failed variant's row carries its reason, before the variants too |
 
 ---
 
