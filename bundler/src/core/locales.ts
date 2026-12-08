@@ -12,11 +12,6 @@ export type LocalesWithClips = {
   clip_count: number
 }
 
-type LocaleVoteCount = {
-  name: string
-  vote_count: number
-}
-
 /**
  * Appends a locale filter to an SQL query that references `l.name`.
  * Injects `AND l.name IN (?, ?, ...)` before the GROUP BY clause.
@@ -55,23 +50,6 @@ export const fetchLocalesWithClips = (
   return query<[LocalesWithClips]>(sql, params)
 }
 
-export const fetchLocalesWithVotes = (
-  includeVotesFrom: string,
-  includeVotesUntil: string,
-  languages?: string[],
-) => {
-  const baseSql = fs.readFileSync(
-    path.join(getQueriesDir(), 'getLocalesWithVotes.sql'),
-    { encoding: 'utf-8' },
-  )
-  const { sql, params } = withLocaleFilter(
-    baseSql,
-    [includeVotesFrom, includeVotesUntil],
-    languages,
-  )
-  return query<[LocaleVoteCount]>(sql, params)
-}
-
 export const fetchLocalesWithLicensedClips = (
   includeClipsFrom: string,
   includeClipsUntil: string,
@@ -96,9 +74,9 @@ export const fetchLocalesWithLicensedClips = (
 // (i.e., had clips before the delta window). New locales that got their first
 // clips during the delta window belong in the next full release.
 //
-// Passive locales (0 new clips AND 0 new votes) are skipped entirely -- they
-// would produce identical output to the previous release. Only locales with
-// at least one new clip or vote are enqueued.
+// A locale with no new clip in the delta window gets no delta; new votes are
+// not counted. If deltas ever carry votes, they must carry the vote changes
+// of older clips too.
 //
 // Boundary note: fetchLocalesWithClips(EPOCH, deltaFrom) uses SQL BETWEEN
 // (inclusive). If the previous full release's `until` extends beyond
@@ -111,8 +89,8 @@ const EPOCH = '1970-01-01 00:00:00'
 
 /**
  * For delta releases: fetch only locales that existed before the delta window
- * AND have at least one new clip or vote in the delta window.
- * Passive locales (no clips, no votes) are skipped with a log message.
+ * AND have at least one new clip in the delta window.
+ * Locales with no new clip are skipped with a log message.
  */
 export const fetchDeltaLocales = (
   deltaFrom: string,
@@ -123,18 +101,15 @@ export const fetchDeltaLocales = (
     TE.Do,
     TE.bind('prevLocales', () => fetchLocalesWithClips(EPOCH, deltaFrom, languages)),
     TE.bind('deltaClips', () => fetchLocalesWithClips(deltaFrom, deltaUntil, languages)),
-    TE.bind('deltaVotes', () => fetchLocalesWithVotes(deltaFrom, deltaUntil, languages)),
-    TE.map(({ prevLocales, deltaClips, deltaVotes }) => {
+    TE.map(({ prevLocales, deltaClips }) => {
       const clipMap = new Map(deltaClips.map(l => [l.name, l.clip_count]))
-      const voteMap = new Map(deltaVotes.map(l => [l.name, l.vote_count]))
 
       const active: LocalesWithClips[] = []
       const skipped: string[] = []
 
       for (const l of prevLocales) {
         const clips = clipMap.get(l.name) ?? 0
-        const votes = voteMap.get(l.name) ?? 0
-        if (clips > 0 || votes > 0) {
+        if (clips > 0) {
           active.push({ name: l.name, clip_count: clips })
         } else {
           skipped.push(l.name)
@@ -146,7 +121,7 @@ export const fetchDeltaLocales = (
           const chunk = skipped.slice(i, i + 10)
           logger.info(
             'SKIP',
-            `${skipped.length} passive locale(s) skipped (${i + 1}-${i + chunk.length}/${skipped.length}): ${chunk.join(', ')}`,
+            `${skipped.length} locale(s) with no new clip skipped (${i + 1}-${i + chunk.length}/${skipped.length}): ${chunk.join(', ')}`,
           )
         }
       }
@@ -157,8 +132,8 @@ export const fetchDeltaLocales = (
 
 /**
  * For delta releases: fetch only licensed locale-license combos that existed
- * before the delta window AND have at least one new clip or vote.
- * Passive locales are skipped (vote check is per-locale, not per-license).
+ * before the delta window AND have at least one new clip under that license.
+ * The others are skipped with a log message.
  */
 export const fetchDeltaLicensedLocales = (
   deltaFrom: string,
@@ -169,19 +144,16 @@ export const fetchDeltaLicensedLocales = (
     TE.Do,
     TE.bind('prevLocales', () => fetchLocalesWithLicensedClips(EPOCH, deltaFrom, languages)),
     TE.bind('deltaClips', () => fetchLocalesWithLicensedClips(deltaFrom, deltaUntil, languages)),
-    TE.bind('deltaVotes', () => fetchLocalesWithVotes(deltaFrom, deltaUntil, languages)),
-    TE.map(({ prevLocales, deltaClips, deltaVotes }) => {
+    TE.map(({ prevLocales, deltaClips }) => {
       const key = (l: { name: string; license: string }) => `${l.name}|${l.license}`
       const clipMap = new Map(deltaClips.map(l => [key(l), l.clip_count]))
-      const voteMap = new Map(deltaVotes.map(l => [l.name, l.vote_count]))
 
       const active: LocaleWithLicense[] = []
       const skipped: string[] = []
 
       for (const l of prevLocales) {
         const clips = clipMap.get(key(l)) ?? 0
-        const votes = voteMap.get(l.name) ?? 0
-        if (clips > 0 || votes > 0) {
+        if (clips > 0) {
           active.push({ name: l.name, license: l.license, clip_count: clips })
         } else {
           skipped.push(`${l.name}|${l.license}`)
@@ -193,7 +165,7 @@ export const fetchDeltaLicensedLocales = (
           const chunk = skipped.slice(i, i + 10)
           logger.info(
             'SKIP',
-            `${skipped.length} passive licensed locale(s) skipped (${i + 1}-${i + chunk.length}/${skipped.length}): ${chunk.join(', ')}`,
+            `${skipped.length} licensed locale(s) with no new clip skipped (${i + 1}-${i + chunk.length}/${skipped.length}): ${chunk.join(', ')}`,
           )
         }
       }
