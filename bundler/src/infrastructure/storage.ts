@@ -112,9 +112,10 @@ const downloadFile =
   (storage: Storage) =>
   (bucket: string) =>
   (path: string): TE.TaskEither<Error, Buffer> => {
+    // The client's error is kept as it is: its `code` is the HTTP status (404: no such object).
     return TE.tryCatch(
       () => buffer(openReadStream(storage, bucket, path)),
-      (err: unknown) => Error(String(err)),
+      (err: unknown) => (err instanceof Error ? err : Error(String(err))),
     )
   }
 

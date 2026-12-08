@@ -2,12 +2,12 @@ import { Modality, Verbosity } from './config'
 import type { LocaleReleaseData } from './core/localeData'
 
 export const ProblemClipReason = {
-  TOO_SMALL: 'TOO_SMALL', // GCS object size <= MIN_AUDIO_SIZE_BYTES (likely corrupt)
+  TOO_SMALL: 'TOO_SMALL', // GCS object size < MIN_AUDIO_SIZE_BYTES (likely corrupt)
   TOO_SHORT: 'TOO_SHORT', // 0 < duration < MIN_AUDIO_DURATION_MS (warn, kept)
   LONG: 'LONG', // CLIP_DURATION_WARN_MS < duration <= MAX_AUDIO_DURATION_MS (warn, kept)
   TOO_LONG: 'TOO_LONG', // duration > MAX_AUDIO_DURATION_MS (excluded)
   DURATION_ZERO: 'DURATION_ZERO', // mp3-duration-reporter returned 0 ms (excluded)
-  FAILED_DOWNLOAD: 'FAILED_DOWNLOAD', // GCS download failed (excluded)
+  FAILED_DOWNLOAD: 'FAILED_DOWNLOAD', // not in storage (404), or missing on disk when clips.tsv is written (excluded)
 } as const
 export type ProblemClipReason =
   (typeof ProblemClipReason)[keyof typeof ProblemClipReason]

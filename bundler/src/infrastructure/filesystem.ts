@@ -1,6 +1,9 @@
 import * as crypto from 'node:crypto'
+import { once } from 'node:events'
 import * as fs from 'node:fs'
 import { spawn } from 'node:child_process'
+import { createInterface } from 'node:readline'
+import { pipeline } from 'node:stream/promises'
 
 import { io as IO, taskEither as TE, array as Arr } from 'fp-ts'
 import { flow, pipe } from 'fp-ts/lib/function'
@@ -187,3 +190,58 @@ export const rmFilepath =
   (filepath: string): IO.IO<void> =>
   () =>
     fs.rmSync(filepath)
+
+/** Writes a chunk, waiting for the stream to drain when its buffer is full. */
+export const writeChunk = async (
+  ws: fs.WriteStream,
+  chunk: string,
+): Promise<void> => {
+  if (!ws.write(chunk) && !ws.destroyed) await once(ws, 'drain')
+}
+
+/**
+ * Writes the lines of `src` to `dst`, each through `transform`, which returns
+ * the line to write or null to leave it out (`index` counts from 0, the header
+ * included). Back-pressure and errors are handled in one place: a read or write
+ * error rejects, and both files are closed whether the copy ends or fails.
+ */
+export const transformLines = async (
+  src: string,
+  dst: string,
+  transform: (line: string, index: number) => string | null,
+): Promise<void> => {
+  const input = fs.createReadStream(src, { encoding: 'utf-8' })
+  const rl = createInterface({ input, crlfDelay: Infinity })
+  async function* lines() {
+    let index = 0
+    for await (const line of rl) {
+      const out = transform(line, index++)
+      if (out !== null) yield out + '\n'
+    }
+  }
+  try {
+    await pipeline(lines, fs.createWriteStream(dst, { encoding: 'utf-8' }))
+  } finally {
+    rl.close()
+    input.destroy()
+  }
+}
+
+/**
+ * Rewrites a file in place through `transform` (see transformLines): the lines
+ * go to a temporary file that is renamed over the source once complete. On an
+ * error the source is left as it was and the temporary file is removed.
+ */
+export const rewriteLines = async (
+  filePath: string,
+  transform: (line: string, index: number) => string | null,
+): Promise<void> => {
+  const tmpPath = filePath + '.tmp'
+  try {
+    await transformLines(filePath, tmpPath, transform)
+  } catch (err) {
+    await fs.promises.rm(tmpPath, { force: true })
+    throw err
+  }
+  await fs.promises.rename(tmpPath, filePath)
+}

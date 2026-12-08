@@ -31,23 +31,39 @@ export const isCorporaCreatorFile = (
 
 export type CorporaCreaterFile = (typeof CORPORA_CREATOR_FILES)[number]
 
-/**
- * Runs the create-corpora command to generate corpora for the specified locale.
- * It creates the following files:
- * - validated.tsv
- * - invalidated.tsv
- * - dev.tsv
- * - test.tsv
- * - train.tsv
- * - other.tsv
- *
- * @param locale - The locale for which to generate corpora.
- * @returns A promise representing the result of running the create-corpora command.
- */
-/** Filters progress noise from a stderr line */
+/** True for an empty stderr line. */
 const isNoiseLine = (line: string): boolean => !line
 
 const MEM_LOG_INTERVAL_MS = 30_000
+
+/** The last 64 KB of stderr are kept: the Python error is at the end. */
+const MAX_STDERR = 64 * 1024
+
+/** The non-noise lines of a stderr text. */
+const stderrLines = (stderr: string): string[] =>
+  stderr
+    .split('\n')
+    .flatMap(l => l.split('\r'))
+    .map(l => l.trim())
+    .filter(l => !isNoiseLine(l))
+
+/**
+ * The variables create-corpora runs with: PATH, HOME, the locale and time
+ * zone (LANG, LC_ALL, LC_CTYPE, TZ), TMPDIR, VIRTUAL_ENV, and every PYTHON*
+ * and POLARS_* variable. The bundler's database and cloud credentials stay
+ * out of the child.
+ */
+const RUNTIME_ENV_KEYS = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TMPDIR', 'TZ', 'VIRTUAL_ENV']
+const childEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv =>
+  Object.fromEntries(
+    Object.entries(env).filter(
+      ([key]) => RUNTIME_ENV_KEYS.includes(key) || key.startsWith('PYTHON') || key.startsWith('POLARS_'),
+    ),
+  )
+
+/** The failure of a create-corpora run that ended with a non-zero code or a signal. */
+const exitFailure = (code: number | null, signal: NodeJS.Signals | null): string =>
+  `create-corpora exited with code ${code}${signal ? ` signal ${signal}` : ''}`
 
 const runCorporaCreatorPromise = (locale: string, releaseDirPath: string) =>
   new Promise<void>((resolve, reject) => {
@@ -76,7 +92,7 @@ const runCorporaCreatorPromise = (locale: string, releaseDirPath: string) =>
 
     const cc = spawn('create-corpora', ccArgs, {
       env: {
-        ...process.env,
+        ...childEnv(process.env),
         // CC v1.5.0+ (polars) has no tqdm dependency, but keep the flag
         // so older CC installs still suppress progress bars.
         ...(verbosity !== 'debug' ? { TQDM_DISABLE: '1' } : {}),
@@ -114,6 +130,15 @@ const runCorporaCreatorPromise = (locale: string, releaseDirPath: string) =>
     }
 
     // -- stderr handling --
+    // The tail is kept in every mode: its last line is the failure's message.
+    let stderrBuf = ''
+    let stderrCut = false
+    cc.stderr.on('data', (data: Buffer) => {
+      const all = stderrBuf + data.toString()
+      if (all.length > MAX_STDERR) stderrCut = true
+      stderrBuf = all.slice(-MAX_STDERR)
+    })
+
     const stderrLS = isLive
       ? createLineStream(line => {
           if (!isNoiseLine(line)) {
@@ -132,46 +157,38 @@ const runCorporaCreatorPromise = (locale: string, releaseDirPath: string) =>
         // Final memory snapshot after CC exits
         logger.debug('CC', `[${locale}] EXIT node(${getNodeMemSummary()})`)
         if (code !== 0 || signal) {
-          logger.error(
-            'CC',
-            `[${locale}] create-corpora exited with code ${code}${signal ? ` signal ${signal}` : ''}`,
-          )
+          const failure = exitFailure(code, signal)
+          logger.error('CC', `[${locale}] ${failure}`)
+          // Rejects with the failure and the last stderr line (the Python
+          // exception); the error message goes into the process-log row.
+          const last = stderrLines(stderrBuf).pop()
+          reject(Error(last ? `${failure}: ${last}` : failure))
+          return
         }
         resolve()
       })
     } else {
-      // quiet/normal: buffer stderr, only surface on failure.
-      const MAX_STDERR = 64 * 1024
-      let stderrBuf = ''
-      let stderrTruncated = false
-      cc.stderr.on('data', (data: Buffer) => {
-        if (stderrTruncated) return
-        stderrBuf += data.toString()
-        if (stderrBuf.length > MAX_STDERR) {
-          stderrBuf = stderrBuf.slice(0, MAX_STDERR)
-          stderrTruncated = true
-        }
-      })
-
+      // quiet/normal: stderr is only surfaced on failure.
       cc.on('close', (code, signal) => {
         if (memTimer) clearInterval(memTimer)
         if (code !== 0 || signal) {
-          const lines = stderrBuf
-            .split('\n')
-            .flatMap(l => l.split('\r'))
-            .map(l => l.trim())
-            .filter(l => !isNoiseLine(l))
+          // A cut buffer starts inside a line: drop that fragment.
+          const lines = stderrLines(
+            stderrCut ? stderrBuf.slice(stderrBuf.indexOf('\n') + 1) : stderrBuf,
+          )
           if (lines.length > 0) {
-            logger.warn('CC', `[${locale}] ${lines[0]}`)
+            logger.warn('CC', `[${locale}] ${stderrCut ? '(cut) ' : ''}${lines[0]}`)
             if (lines.length > 1) {
               logger.warn('CC', `[${locale}] ... (${lines.length - 1} more lines)`)
               logger.warn('CC', `[${locale}] ${lines[lines.length - 1]}`)
             }
           }
-          logger.error(
-            'CC',
-            `[${locale}] create-corpora exited with code ${code}${signal ? ` signal ${signal}` : ''}`,
-          )
+          const failure = exitFailure(code, signal)
+          logger.error('CC', `[${locale}] ${failure}`)
+          // Rejects as the live handler above does.
+          const last = lines[lines.length - 1]
+          reject(Error(last ? `${failure}: ${last}` : failure))
+          return
         }
         resolve()
       })
@@ -183,6 +200,20 @@ const runCorporaCreatorPromise = (locale: string, releaseDirPath: string) =>
     })
   })
 
+/**
+ * Runs the create-corpora command to generate corpora for the specified locale.
+ * It creates the following files:
+ * - validated.tsv
+ * - invalidated.tsv
+ * - dev.tsv
+ * - test.tsv
+ * - train.tsv
+ * - other.tsv
+ *
+ * @param locale - The locale for which to generate corpora.
+ * @param releaseDirPath - The release directory create-corpora reads from and writes to.
+ * @returns A task that ends in Left, with the last line of stderr in the error message, when create-corpora fails.
+ */
 export const corporaCreatorPipeline = (
   locale: string,
   releaseDirPath: string,
@@ -195,7 +226,7 @@ export const corporaCreatorPipeline = (
     TE.chain(() =>
       TE.tryCatch(
         () => runCorporaCreatorPromise(locale, releaseDirPath),
-        reason => Error(String(reason)),
+        reason => (reason instanceof Error ? reason : Error(String(reason))),
       ),
     ),
     TE.tap(() =>

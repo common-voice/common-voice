@@ -34,11 +34,19 @@ export const LOCK_EXTEND_MS = BULLMQ_LOCK_DURATION_MS
 export const LOCK_EXTEND_INTERVAL_MS = 300_000 // 5 min
 
 /**
- * If a locale has been in the processing HASH longer than this, assume the
- * pod that claimed it has crashed and allow another pod to take over.
- * Set to 2x lock duration to give a healthy pod time to renew its lock.
+ * Takeover threshold: a re-dispatched job waits while the heartbeat in the
+ * processing HASH is younger than this, and takes the language over once it is
+ * older (the pod that held it has stopped). A live pod beats every
+ * LOCK_EXTEND_INTERVAL_MS. The error row for a job BullMQ fails after two
+ * stalls uses BULLMQ_LOCK_DURATION_MS instead (recordStallFailure).
  */
 export const PROCESSING_STALE_MS = 2 * BULLMQ_LOCK_DURATION_MS // 20 min
+
+/**
+ * How often a re-dispatched job checks the heartbeat of the pod that holds its
+ * language, while it waits for that pod to finish or go stale.
+ */
+export const OWNER_POLL_INTERVAL_MS = 60_000 // 1 min
 
 // ---------------------------------------------------------------------------
 // Redlock settings
@@ -52,7 +60,9 @@ export const REDLOCK_RETRY_JITTER_MS = 100 // +/- random jitter to spread concur
 // Audio clip quality thresholds
 // ---------------------------------------------------------------------------
 
-export const MIN_AUDIO_SIZE_BYTES = 256 // GCS objects at or below this size are considered corrupt
+export const MIN_AUDIO_SIZE_BYTES = 256 // GCS objects below this size are considered corrupt (the webapp serves a clip from 256 bytes)
+
+const clipDownloadConcurrency = parseInt(process.env.CLIP_DOWNLOAD_CONCURRENCY ?? '', 10)
 
 /**
  * Concurrent GCS clip downloads per pod. Configurable via CLIP_DOWNLOAD_CONCURRENCY env var.
@@ -61,7 +71,7 @@ export const MIN_AUDIO_SIZE_BYTES = 256 // GCS objects at or below this size are
  */
 export const CLIP_DOWNLOAD_CONCURRENCY = Math.max(
   1,
-  Math.min(128, parseInt(process.env.CLIP_DOWNLOAD_CONCURRENCY ?? '', 10) || 64),
+  Math.min(128, Number.isNaN(clipDownloadConcurrency) ? 64 : clipDownloadConcurrency),
 )
 export const MIN_AUDIO_DURATION_MS = 500 // clips below this duration are flagged TOO_SHORT (WARN)
 export const CLIP_DURATION_WARN_MS = 17_000 // clips above this duration are flagged LONG (WARN)
