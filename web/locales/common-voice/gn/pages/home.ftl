@@ -165,6 +165,7 @@ download-press-pack = Emboguejy ore dossier de prensa <icon></icon>
 ## Developers section
 
 developers-section-title-202608 = Ñe’ẽ mba’ekuaarã aty ijurujáva ha opavavépe g̃uarã hetave 330 ñe’ẽme
+developers-section-subtitle-v2 = Mba’ekuaarã aty ASR-pe g̃uarã ha ambue PNL jeregua, oñemoheñóiva tekoha ñepytyvõ rupi.
 # icon is an arrow that points to the right
 explore-datasets = Eheka mba’ekuaarã atýpe <icon></icon>
 
