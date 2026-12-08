@@ -6,10 +6,12 @@
 // Recomputes each clip's is_valid and validated_at from its votes, and clears
 // has_valid_clip on the sentences whose last validated clip it un-validates.
 //
-// db-migrate runs a migration in one transaction; this one commits after each
-// id range, so it holds a range's locks only while it works on that range.
-// If it fails, the ranges it committed stay written, and a second run finds
-// nothing to change in them. db-migrate does not record it as run, but the
+// It runs each id range in its own transaction (START TRANSACTION, COMMIT),
+// so a range's clip states and sentence flags commit together, with or
+// without db-migrate's own transaction (--non-transactional), and a range's
+// locks are held only while it works on that range. A range that fails is
+// rolled back; the ranges committed before it stay written, and a second run
+// finds nothing to change in them. db-migrate does not record it as run, but the
 // server's maintenance logs the error and still marks this app version as
 // done: the next run is at the next app version's deploy, or by running the
 // migrations again in a pod (yarn migrate:production in server/, or the
@@ -21,7 +23,7 @@ export const up = async function (db: any): Promise<void> {
   const query = (sql: string, params?: unknown[]) =>
     params === undefined ? db.runSql(sql) : db.runSql(sql, params)
   const counts = await recomputeAllClipStates(query, {
-    afterBatch: () => query('COMMIT'),
+    transactionPerRange: true,
     log: line => console.log(line),
   })
   console.log(

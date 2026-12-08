@@ -175,9 +175,11 @@ const deleteClipRecords = async (
   await connectAsync('START TRANSACTION')
   let results, sentences, unvalidated
   try {
+    // A locking read: the clips as they are now, not as a snapshot, held
+    // until the delete, so no vote validates one of them unseen.
     const sentenceIds = (
       await connectAsync(
-        'SELECT DISTINCT original_sentence_id FROM clips WHERE client_id IN (?) AND is_valid = 1',
+        'SELECT DISTINCT original_sentence_id FROM clips WHERE client_id IN (?) AND is_valid = 1 FOR UPDATE',
         [userStats.ids]
       )
     ).map(r => r.original_sentence_id)
@@ -251,10 +253,13 @@ const deleteUserRecords = async (connectAsync, userStats, isLast) => {
   let approvedSentenceIds = []
   await connectAsync('START TRANSACTION')
   try {
+    // Locking reads: the account's votes as they are now, not as a snapshot,
+    // held until the account and its votes go, so none is cast unseen. Every
+    // read of this transaction is a locking one, as are the helpers'.
     const votedClipIds = userStats.ids.length
       ? (
           await connectAsync(
-            'SELECT DISTINCT clip_id FROM votes WHERE client_id IN (?)',
+            'SELECT DISTINCT clip_id FROM votes WHERE client_id IN (?) FOR UPDATE',
             [userStats.ids]
           )
         ).map(r => r.clip_id)
@@ -262,7 +267,7 @@ const deleteUserRecords = async (connectAsync, userStats, isLast) => {
     const votedSentenceIds = userStats.ids.length
       ? (
           await connectAsync(
-            'SELECT DISTINCT sentence_id FROM sentence_votes WHERE client_id IN (?)',
+            'SELECT DISTINCT sentence_id FROM sentence_votes WHERE client_id IN (?) FOR UPDATE',
             [userStats.ids]
           )
         ).map(r => r.sentence_id)

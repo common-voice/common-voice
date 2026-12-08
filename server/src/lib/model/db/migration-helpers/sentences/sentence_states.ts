@@ -17,18 +17,30 @@
 import { chunks, Query } from '../clips'
 
 // A validated sentence in use that the review page would offer once
-// unvalidated: it has no taxonomy entry.
-const IN_USE = `s.is_validated = 1 AND s.is_used = 1
-  AND NOT EXISTS (SELECT 1 FROM taxonomy_entries te WHERE te.sentence_id = s.id)`
+// unvalidated: it has no taxonomy entry. lock is the subquery's locking
+// clause: a locking SELECT does not lock, nor read current, the rows of its
+// subqueries without one of their own.
+const inUse = (lock = '') => `s.is_validated = 1 AND s.is_used = 1
+  AND NOT EXISTS (
+    SELECT 1 FROM taxonomy_entries te WHERE te.sentence_id = s.id ${lock}
+  )`
 
-const APPROVALS = `(
+const approvals = (lock = '') => `(
     SELECT COALESCE(SUM(sv.vote), 0) FROM sentence_votes sv
-    WHERE sv.sentence_id = s.id
+    WHERE sv.sentence_id = s.id ${lock}
   )`
 
 /**
  * The given sentences that are validated, in use, have no taxonomy entry and
- * have 2 or more approving votes. Run it before the votes are deleted.
+ * have 2 or more approving votes. Run it before the votes are deleted, in the
+ * transaction that deletes them.
+ *
+ * The read is a locking read: it sees the latest committed sentences and
+ * votes, not the transaction's snapshot, so a sentence the validation job
+ * validated since the transaction's first read is not missed. It holds the
+ * sentences and their votes until the transaction ends, exclusively, as the
+ * delete and the update need them so: a second scrub of the same sentences
+ * waits instead of deadlocking. The taxonomy entries, only read, are shared.
  */
 export const approvedSentencesInUse = async (
   query: Query,
@@ -40,7 +52,9 @@ export const approvedSentencesInUse = async (
       ...(
         await query(
           `SELECT s.id FROM sentences s
-           WHERE s.id IN (?) AND ${IN_USE} AND ${APPROVALS} >= 2`,
+           WHERE s.id IN (?) AND ${inUse('FOR SHARE')}
+             AND ${approvals('FOR UPDATE')} >= 2
+           FOR UPDATE`,
           [chunk]
         )
       ).map((r: { id: string }) => r.id)
@@ -64,11 +78,11 @@ export const unvalidateSentencesAfterVotesDeleted = async (
     unvalidated += (
       await query(
         `UPDATE sentences s SET s.is_validated = 0, s.is_used = 0
-         WHERE s.id IN (?) AND ${IN_USE}
+         WHERE s.id IN (?) AND ${inUse()}
            AND NOT EXISTS (
              SELECT 1 FROM clips c WHERE c.original_sentence_id = s.id
            )
-           AND ${APPROVALS} < 2`,
+           AND ${approvals()} < 2`,
         [chunk]
       )
     ).affectedRows

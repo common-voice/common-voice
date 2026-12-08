@@ -256,6 +256,80 @@ describe('approvedSentencesInUse, then unvalidateSentencesAfterVotesDeleted', ()
     })
   })
 
+  // The scrub's transaction reads first (the account's voted clips and
+  // sentences), which fixes its snapshot. The sentence-validation job then
+  // validates a sentence on the account's approval. Read from the snapshot,
+  // the sentence is not yet validated: it would be missed, and keep its
+  // validation with one approval once the account's vote goes.
+  it('reads the sentences and their votes as they are, not as the transaction first saw them', async () => {
+    await query(
+      "INSERT INTO sentences (id, is_validated, is_used) VALUES ('lateValidated', 0, 0)"
+    )
+    await query(
+      "INSERT INTO sentence_votes (sentence_id, client_id, vote) VALUES ('lateValidated', 'voter-0', 1)"
+    )
+    let count: number
+    await query('START TRANSACTION')
+    try {
+      await query('SELECT COUNT(*) FROM sentence_votes')
+
+      const other = await connect(DB)
+      await other.query(
+        "INSERT INTO sentence_votes (sentence_id, client_id, vote) VALUES ('lateValidated', ?, 1)",
+        [ACCOUNT]
+      )
+      await other.query(
+        "UPDATE sentences SET is_validated = 1, is_used = 1 WHERE id = 'lateValidated'"
+      )
+      await other.end()
+
+      count = await scrub(['lateValidated'])
+    } finally {
+      await query('COMMIT')
+    }
+
+    expect(count).toBe(1)
+    expect((await states()).lateValidated).toEqual({
+      is_validated: 0,
+      is_used: 0,
+    })
+  })
+
+  // Shared locks would let a second scrub read the same rows; both would
+  // then need exclusive locks to delete their votes and update the sentence,
+  // and deadlock.
+  it('holds the sentences and their votes exclusively until the transaction ends', async () => {
+    const tried: Record<string, unknown> = {}
+    await query('START TRANSACTION')
+    try {
+      expect(await approvedSentencesInUse(query, ['votedValidated'])).toEqual([
+        'votedValidated',
+      ])
+      const other = await connect(DB)
+      try {
+        await other.query('START TRANSACTION')
+        for (const [table, where] of [
+          ['sentences', "id = 'votedValidated'"],
+          [
+            'sentence_votes',
+            "sentence_id = 'votedValidated' AND client_id = 'voter-0'",
+          ],
+        ])
+          await other
+            .query(`SELECT 1 FROM ${table} WHERE ${where} FOR SHARE NOWAIT`)
+            .catch(err => (tried[table] = err))
+      } finally {
+        await other.query('ROLLBACK')
+        await other.end()
+      }
+    } finally {
+      await query('ROLLBACK')
+    }
+
+    expect(tried.sentences).toMatchObject({ code: 'ER_LOCK_NOWAIT' })
+    expect(tried.sentence_votes).toMatchObject({ code: 'ER_LOCK_NOWAIT' })
+  })
+
   it('leaves the sentences it is not given', async () => {
     const count = await scrub(['votedValidated'])
     const after = await states()

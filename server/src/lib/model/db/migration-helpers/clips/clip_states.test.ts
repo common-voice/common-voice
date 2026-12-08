@@ -217,15 +217,76 @@ describe('recomputeAllClipStates', () => {
     expect(counts.sentences).toBe(2)
   })
 
-  it('runs its hook after every batch, and a second run finds nothing', async () => {
-    const afterBatch = jest.fn(async () => undefined)
-    await recomputeAllClipStates(query, { batchSize: 3, afterBatch })
-    // Nine clips, three per batch.
-    expect(afterBatch).toHaveBeenCalledTimes(3)
+  it('runs each range in its own transaction, and a second run finds nothing', async () => {
+    const statements: string[] = []
+    const logged: Query = (sql, params) => {
+      statements.push(sql)
+      return query(sql, params)
+    }
+    await recomputeAllClipStates(logged, {
+      batchSize: 3,
+      transactionPerRange: true,
+    })
+    // Nine clips, three per range.
+    expect(statements.filter(q => q === 'START TRANSACTION')).toHaveLength(3)
+    expect(statements.filter(q => q === 'COMMIT')).toHaveLength(3)
     expect(await recomputeAllClipStates(query, { batchSize: 3 })).toEqual({
       clips: 0,
       sentences: 0,
     })
+  })
+
+  // The connection autocommits, as under db-migrate --non-transactional.
+  // Committed alone, a range's clip states would leave its sentence flags
+  // set: a second run finds those clips agreeing with their votes and never
+  // reads their sentences again.
+  it('rolls back a range that fails between its clip and sentence writes, and a second run ends as a clean run', async () => {
+    let failed = false
+    const failing: Query = async (sql, params) => {
+      if (!failed && sql.startsWith('UPDATE sentences')) {
+        failed = true
+        throw new Error('lost connection')
+      }
+      return query(sql, params)
+    }
+    await expect(
+      recomputeAllClipStates(failing, {
+        batchSize: 3,
+        transactionPerRange: true,
+      })
+    ).rejects.toThrow('lost connection')
+    // The failed range wrote nothing: its clip that would lose its sentence's
+    // last validated clip is still validated.
+    expect((await clip('validatedOneUpLeft')).is_valid).toBe(1)
+
+    await recomputeAllClipStates(query, {
+      batchSize: 3,
+      transactionPerRange: true,
+    })
+    expect(await flags()).toEqual({ s1: 0, s2: 1, s3: 0, s4: 0, s5: 0, s6: 1 })
+    for (const name of STALE)
+      expect(await clip(name)).toEqual(
+        expect.objectContaining({
+          is_valid:
+            name === 'invalidatedNowValid'
+              ? 1
+              : name === 'validatedNowInvalid'
+              ? 0
+              : null,
+        })
+      )
+  })
+
+  it('opens no transaction in a dry run', async () => {
+    const statements: string[] = []
+    await recomputeAllClipStates(
+      (sql, params) => {
+        statements.push(sql)
+        return query(sql, params)
+      },
+      { batchSize: 3, dryRun: true, transactionPerRange: true }
+    )
+    expect(statements).not.toContain('START TRANSACTION')
   })
 
   it('writes a dense range in id lists of 1000 at most', async () => {
