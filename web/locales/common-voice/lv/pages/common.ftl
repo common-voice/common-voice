@@ -435,6 +435,7 @@ wbl = Wakhi
 wep = Vestfāleņu
 wes = Cameroon Pidgin
 wo = Volofu
+wuu = Vu ķīniešu
 xdq = Kaitag
 xh = Khosu
 xhe = Ketrani
