@@ -153,7 +153,7 @@ describe('processVariants: the rule of five', () => {
     expect(corporaCreatorPipeline).not.toHaveBeenCalled()
     expect(flushReleaseLogs).toHaveBeenCalledWith(
       expect.objectContaining({ locale: 'cy-southwes' }),
-      'error',
+      { error: 'Rule of five failed: Error: disk full' },
     )
   })
 })

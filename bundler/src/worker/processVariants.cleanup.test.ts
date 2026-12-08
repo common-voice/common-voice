@@ -157,7 +157,7 @@ describe('processVariants: what a variant leaves behind', () => {
 
     await runVariants()
 
-    expect(outcomesOfVariant()).toEqual(['error'])
+    expect(outcomesOfVariant()).toEqual([{ error: 'CorporaCreator failed: Error: CorporaCreator exited 1' }])
     expect(fs.existsSync(VARIANT_DIR())).toBe(false)
   })
 
@@ -167,8 +167,57 @@ describe('processVariants: what a variant leaves behind', () => {
 
     await runVariants()
 
-    expect(outcomesOfVariant()).toEqual(['error'])
+    expect(outcomesOfVariant()).toEqual([{ error: 'CorporaCreator failed: Error: CorporaCreator exited 1' }])
     expect(fs.existsSync(path.join(VARIANT_DIR(), 'clips.tsv'))).toBe(true)
+  })
+
+  it('records every variant as an error with the reason when the full tarball cannot be extracted', async () => {
+    ;(extractTar as jest.Mock).mockReturnValue(async () => E.left(new Error('bad gzip')))
+
+    await runVariants()
+
+    expect(outcomesOfVariant()).toEqual([{ error: 'Failed to extract tarball: Error: bad gzip' }])
+  })
+
+  it('records every variant as an error with the reason when the full tarball is missing', async () => {
+    ;(doesFileExistInBucket as jest.Mock).mockReturnValue(() => TE.right(false))
+
+    await runVariants()
+
+    expect(outcomesOfVariant()).toEqual([
+      { error: expect.stringMatching(/^Full release tarball not found at .+\. Run -t full first before -t variants\.$/) },
+    ])
+  })
+
+  it('records every variant as an error with the reason when clips.tsv cannot be rebuilt', async () => {
+    ;(extractTar as jest.Mock).mockReturnValue(async () => E.right(undefined))
+
+    await runVariants()
+
+    expect(outcomesOfVariant()).toEqual([{ error: expect.stringMatching(/^Failed to reconstruct clips\.tsv: .+/) }])
+  })
+
+  it('records every variant as an error with the reason when the old clips.tsv cannot be removed', async () => {
+    ;(extractTar as jest.Mock).mockImplementation((_file: string, outDir: string) => async () => {
+      writeFullRelease(outDir)
+      fs.mkdirSync(path.join(outDir, RELEASE, 'cy', 'clips.tsv'))
+      return E.right(undefined)
+    })
+
+    await runVariants()
+
+    expect(outcomesOfVariant()).toEqual([{ error: expect.stringMatching(/^Failed to reconstruct clips\.tsv: .+/) }])
+  })
+
+  it('records a variant whose step throws as an error with the reason', async () => {
+    ;(corporaCreatorPipeline as jest.Mock).mockImplementation(() => {
+      throw new Error('spawn ENOMEM')
+    })
+
+    await runVariants()
+
+    expect(outcomesOfVariant()).toEqual([{ error: 'Unexpected error: Error: spawn ENOMEM' }])
+    expect(fs.existsSync(VARIANT_DIR())).toBe(false)
   })
 
   it('removes the partial local tarball of a failed compress', async () => {
@@ -182,7 +231,7 @@ describe('processVariants: what a variant leaves behind', () => {
 
     await runVariants()
 
-    expect(outcomesOfVariant()).toEqual(['error'])
+    expect(outcomesOfVariant()).toEqual([{ error: 'Compress failed: Error: disk full' }])
     expect(fs.existsSync(path.dirname(tarball))).toBe(true)
     expect(fs.existsSync(tarball)).toBe(false)
   })

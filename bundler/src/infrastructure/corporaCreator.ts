@@ -31,6 +31,29 @@ export const isCorporaCreatorFile = (
 
 export type CorporaCreaterFile = (typeof CORPORA_CREATOR_FILES)[number]
 
+/** Filters progress noise from a stderr line */
+const isNoiseLine = (line: string): boolean => !line
+
+const MEM_LOG_INTERVAL_MS = 30_000
+
+/** The last 64 K characters of stderr are kept: the Python error is at the end. */
+const MAX_STDERR = 64 * 1024
+
+/** The non-noise lines of a stderr text. */
+const stderrLines = (stderr: string): string[] =>
+  stderr
+    .split('\n')
+    .flatMap(l => l.split('\r'))
+    .map(l => l.trim())
+    .filter(l => !isNoiseLine(l))
+
+/** The error of a run that ended with a non-zero code or a signal, with the last stderr line. */
+const exitError = (code: number | null, signal: NodeJS.Signals | null, lines: string[]): Error => {
+  const failure = `create-corpora exited with code ${code}${signal ? ` signal ${signal}` : ''}`
+  const last = lines[lines.length - 1]
+  return Error(last ? `${failure}: ${last}` : failure)
+}
+
 /**
  * Runs the create-corpora command to generate corpora for the specified locale.
  * It creates the following files:
@@ -42,13 +65,8 @@ export type CorporaCreaterFile = (typeof CORPORA_CREATOR_FILES)[number]
  * - other.tsv
  *
  * @param locale - The locale for which to generate corpora.
- * @returns A promise representing the result of running the create-corpora command.
+ * @returns A promise that resolves on exit 0 and rejects on a non-zero exit or a signal.
  */
-/** Filters progress noise from a stderr line */
-const isNoiseLine = (line: string): boolean => !line
-
-const MEM_LOG_INTERVAL_MS = 30_000
-
 const runCorporaCreatorPromise = (locale: string, releaseDirPath: string) =>
   new Promise<void>((resolve, reject) => {
     const verbosity = getVerbosity()
@@ -114,6 +132,21 @@ const runCorporaCreatorPromise = (locale: string, releaseDirPath: string) =>
     }
 
     // -- stderr handling --
+    // Decoded as a stream, so a character split across two chunks stays whole.
+    cc.stderr.setEncoding('utf8')
+    // The tail is kept in every mode: its last line goes into the failure.
+    let stderrBuf = ''
+    let stderrCut = false
+    cc.stderr.on('data', (data: string) => {
+      const all = stderrBuf + data
+      if (all.length > MAX_STDERR) stderrCut = true
+      stderrBuf = all.slice(-MAX_STDERR)
+    })
+    // A cut buffer starts inside a line: drop that fragment up to the first
+    // line end, '\n' or '\r' (progress output ends its lines with '\r').
+    const keptStderrLines = () =>
+      stderrLines(stderrCut ? stderrBuf.slice(stderrBuf.search(/[\r\n]/) + 1) : stderrBuf)
+
     const stderrLS = isLive
       ? createLineStream(line => {
           if (!isNoiseLine(line)) {
@@ -123,7 +156,7 @@ const runCorporaCreatorPromise = (locale: string, releaseDirPath: string) =>
       : null
 
     if (isLive) {
-      cc.stderr.on('data', (data: Buffer) => stderrLS!.feed(data))
+      cc.stderr.on('data', (data: string) => stderrLS!.feed(data))
 
       cc.on('close', (code, signal) => {
         if (memTimer) clearInterval(memTimer)
@@ -132,35 +165,20 @@ const runCorporaCreatorPromise = (locale: string, releaseDirPath: string) =>
         // Final memory snapshot after CC exits
         logger.debug('CC', `[${locale}] EXIT node(${getNodeMemSummary()})`)
         if (code !== 0 || signal) {
-          logger.error(
-            'CC',
-            `[${locale}] create-corpora exited with code ${code}${signal ? ` signal ${signal}` : ''}`,
-          )
+          // A failed split leaves every bucket empty: the language fails.
+          const error = exitError(code, signal, keptStderrLines())
+          logger.error('CC', `[${locale}] ${error.message}`)
+          reject(error)
+          return
         }
         resolve()
       })
     } else {
-      // quiet/normal: buffer stderr, only surface on failure.
-      const MAX_STDERR = 64 * 1024
-      let stderrBuf = ''
-      let stderrTruncated = false
-      cc.stderr.on('data', (data: Buffer) => {
-        if (stderrTruncated) return
-        stderrBuf += data.toString()
-        if (stderrBuf.length > MAX_STDERR) {
-          stderrBuf = stderrBuf.slice(0, MAX_STDERR)
-          stderrTruncated = true
-        }
-      })
-
+      // quiet/normal: stderr is only surfaced on failure.
       cc.on('close', (code, signal) => {
         if (memTimer) clearInterval(memTimer)
         if (code !== 0 || signal) {
-          const lines = stderrBuf
-            .split('\n')
-            .flatMap(l => l.split('\r'))
-            .map(l => l.trim())
-            .filter(l => !isNoiseLine(l))
+          const lines = keptStderrLines()
           if (lines.length > 0) {
             logger.warn('CC', `[${locale}] ${lines[0]}`)
             if (lines.length > 1) {
@@ -168,10 +186,11 @@ const runCorporaCreatorPromise = (locale: string, releaseDirPath: string) =>
               logger.warn('CC', `[${locale}] ${lines[lines.length - 1]}`)
             }
           }
-          logger.error(
-            'CC',
-            `[${locale}] create-corpora exited with code ${code}${signal ? ` signal ${signal}` : ''}`,
-          )
+          // A failed split leaves every bucket empty: the language fails.
+          const error = exitError(code, signal, lines)
+          logger.error('CC', `[${locale}] ${error.message}`)
+          reject(error)
+          return
         }
         resolve()
       })
@@ -195,7 +214,7 @@ export const corporaCreatorPipeline = (
     TE.chain(() =>
       TE.tryCatch(
         () => runCorporaCreatorPromise(locale, releaseDirPath),
-        reason => Error(String(reason)),
+        reason => (reason instanceof Error ? reason : Error(String(reason))),
       ),
     ),
     TE.tap(() =>
