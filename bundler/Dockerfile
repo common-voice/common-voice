@@ -14,7 +14,13 @@ ENV PATH="/opt/venv/bin:$PATH"
 WORKDIR /build
 
 # Rust toolchain + mp3-duration-reporter binary => /usr/local/bin
-RUN curl https://sh.rustup.rs -sSf | sh -s -- -y
+# The installer is downloaded to a file, then run, so a failed download fails the RUN.
+RUN set -eux; \
+    curl --proto '=https' --tlsv1.2 --retry 5 --retry-connrefused -sSf \
+        https://sh.rustup.rs -o /tmp/rustup-init.sh; \
+    sh /tmp/rustup-init.sh -y --no-modify-path --profile minimal --default-toolchain stable; \
+    rm /tmp/rustup-init.sh; \
+    /root/.cargo/bin/cargo --version
 ENV PATH="/root/.cargo/bin:$PATH"
 RUN git clone --depth 1 -b release-v1.0.0 \
         https://github.com/common-voice/mp3-duration-reporter.git && \
