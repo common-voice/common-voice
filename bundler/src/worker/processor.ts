@@ -27,7 +27,7 @@ import {
   runPushProblemClips,
   runUploadProblemClips,
 } from '../core/problemClips'
-import { flushReleaseLogs } from '../core/releaseLogger'
+import { flushReleaseLogs, ReleaseOutcome } from '../core/releaseLogger'
 import { doesFileExistInBucket } from '../infrastructure/storage'
 import { redisClient } from '../infrastructure/redis'
 import {
@@ -233,10 +233,11 @@ export const processLocale = async (job: Job<ProcessLocaleJob>, token?: string) 
     const existingTs = await redisClient.hget(processingKey, doneMember)
     const age = now - Number(existingTs)
     if (age < PROCESSING_STALE_MS) {
-      logger.info(
-        'PROCESSOR',
-        `[${locale}] Already being processed by another pod (${Math.round(age / 1000)}s ago), skipping`,
-      )
+      // No row: a live owner writes it. A dead one writes none, so the language is
+      // named here. Repeated on stdout, as the failure line is.
+      const skipped = `[${locale}] Already being processed by another pod (${Math.round(age / 1000)}s ago), skipping. If that pod is gone, ${locale} has no row in this run: once no job of this release is running, rerun it with -l ${locale}`
+      logger.warn('PROCESSOR', skipped)
+      logger.info('PROCESSOR', skipped)
       return
     }
     // Stale -- reclaim. Non-atomic but harmless: worst case is duplicate work.
@@ -266,6 +267,9 @@ export const processLocale = async (job: Job<ProcessLocaleJob>, token?: string) 
       }, LOCK_EXTEND_INTERVAL_MS)
     : undefined
 
+  // Every build that passed the claim ends with one row, written in the finally:
+  // a Left, a throw (rethrown, so the job fails) or a success.
+  let outcome: ReleaseOutcome = { error: 'ended before its outcome' }
   try {
     const result = await processPipeline(env)()
     if (E.isRight(result)) {
@@ -276,42 +280,59 @@ export const processLocale = async (job: Job<ProcessLocaleJob>, token?: string) 
         'PROCESSOR',
         `[${locale}] Done: ${env.clipCount.toLocaleString()} clips | ${hours}h recorded`,
       )
+      outcome = 'success'
     } else {
-      const errMsg = String(result.left)
-      env.errorMessage = errMsg
-      logger.error('PROCESSOR', `[${locale}] Failed: ${errMsg}`)
-      // Repeat on stdout -- stderr lines can be lost in GCP log aggregation
-      // when multiple writes happen in the same millisecond across fds.
-      logger.info('PROCESSOR', `[${locale}] FAILED: ${errMsg}`)
-
-      // Clean up working files on failure to prevent disk exhaustion.
-      // Skip in local environment to preserve files for debugging
-      // (consistent with the success-path runCleanUp behaviour).
-      if (getEnvironment() !== 'local') {
-        // Compute the expected tarball path for cleanup (may not exist since
-        // compression streams directly to GCS, but covers edge cases).
-        const tarFilename = generateTarFilename(locale, env.releaseName, env.license)
-        const expectedTarPath = path.join(env.releaseTarballsDirPath, tarFilename)
-
-        const cleanupResult = await cleanUp(
-          locale,
-          env.releaseDirPath,
-          expectedTarPath,
-          env.previousReleaseName,
-          env.deltaReleaseName,
-          env.license,
-        )()
-        if (E.isLeft(cleanupResult)) {
-          logger.warn('PROCESSOR', `[${locale}] Failure cleanup error (non-fatal): ${String(cleanupResult.left)}`)
-        } else {
-          logger.info('PROCESSOR', `[${locale}] Failure cleanup completed -- disk space reclaimed`)
-        }
-      }
+      outcome = logFailure(locale, result.left)
     }
-    await flushReleaseLogs(env, E.isRight(result) ? 'success' : 'error')
+  } catch (err) {
+    outcome = logFailure(locale, err)
+    throw err
   } finally {
-    if (lockTimer) clearInterval(lockTimer)
-    // Remove from processing HASH (done or failed -- either way, no longer active).
-    await redisClient.hdel(redisKeys.processing(releaseName), doneMember)
+    try {
+      if (outcome !== 'success') await cleanUpFailedLocale(env)
+      await flushReleaseLogs(env, outcome)
+    } finally {
+      if (lockTimer) clearInterval(lockTimer)
+      // Remove from processing HASH (done or failed -- either way, no longer active).
+      await redisClient.hdel(redisKeys.processing(releaseName), doneMember)
+    }
+  }
+}
+
+/** Logs a failed locale and returns its outcome, whose reason goes into the row. */
+const logFailure = (locale: string, err: unknown): ReleaseOutcome => {
+  const errMsg = String(err)
+  logger.error('PROCESSOR', `[${locale}] Failed: ${errMsg}`)
+  // Repeat on stdout -- stderr lines can be lost in GCP log aggregation
+  // when multiple writes happen in the same millisecond across fds.
+  logger.info('PROCESSOR', `[${locale}] FAILED: ${errMsg}`)
+  return { error: errMsg }
+}
+
+/**
+ * Removes a failed locale's working files to prevent disk exhaustion. Skipped
+ * in local environment to preserve files for debugging (consistent with the
+ * success-path runCleanUp behaviour).
+ */
+const cleanUpFailedLocale = async (env: AppEnv): Promise<void> => {
+  if (getEnvironment() === 'local') return
+  const { locale } = env
+  // Compute the expected tarball path for cleanup (may not exist since
+  // compression streams directly to GCS, but covers edge cases).
+  const tarFilename = generateTarFilename(locale, env.releaseName, env.license)
+  const expectedTarPath = path.join(env.releaseTarballsDirPath, tarFilename)
+
+  const cleanupResult = await cleanUp(
+    locale,
+    env.releaseDirPath,
+    expectedTarPath,
+    env.previousReleaseName,
+    env.deltaReleaseName,
+    env.license,
+  )()
+  if (E.isLeft(cleanupResult)) {
+    logger.warn('PROCESSOR', `[${locale}] Failure cleanup error (non-fatal): ${String(cleanupResult.left)}`)
+  } else {
+    logger.info('PROCESSOR', `[${locale}] Failure cleanup completed -- disk space reclaimed`)
   }
 }

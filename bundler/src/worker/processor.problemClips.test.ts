@@ -121,6 +121,8 @@ describe('processLocale: the problem-clip file', () => {
     await runFullBuild()
 
     expect(runCorporaCreator).not.toHaveBeenCalled()
-    expect(flushReleaseLogs).toHaveBeenCalledWith(expect.objectContaining({ locale: 'cy' }), 'error')
+    expect(flushReleaseLogs).toHaveBeenCalledWith(expect.objectContaining({ locale: 'cy' }), {
+      error: 'Error: Error: 503',
+    })
   })
 })
