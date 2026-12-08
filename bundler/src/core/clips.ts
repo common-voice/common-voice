@@ -31,6 +31,7 @@ import {
   CLIP_DOWNLOAD_CONCURRENCY,
 } from '../config'
 import { generateTarFilename } from './compress'
+import { readCarriedProblemClips, sizeExclusion } from './problemClips'
 import { streamExtractTar } from '../infrastructure/tar'
 import { getVerbosity, logger } from '../infrastructure/logger'
 import { createLineStream } from '../infrastructure/lineStream'
@@ -90,7 +91,7 @@ const clipRowToTsvEntry = (row: ClipRow): string =>
  * This transform stream can be piped into other streams
  * that are not in object mode.
  */
-const transformClips = (isMinorityLanguage: boolean) =>
+const transformClips = () =>
   new Transform({
     transform(chunk: ClipRow, _encoding, callback) {
       const filename = createClipFilename(chunk.locale, chunk.id)
@@ -100,8 +101,6 @@ const transformClips = (isMinorityLanguage: boolean) =>
         sentence: chunk.sentence.replace(/\s/gi, ' '),
         client_id: hashClientId(chunk.client_id),
         path: filename,
-        gender: isMinorityLanguage ? '' : chunk.gender,
-        age: isMinorityLanguage ? '' : chunk.age,
       }
 
       callback(null, clipRowToTsvEntry(updatedClipRow))
@@ -172,6 +171,7 @@ const streamQueryResultToFile = (
         encoding: 'utf-8',
       }),
       [
+        includeClipsUntil, // the votes' cut-off, in the vote count before the WHERE
         includeClipsFrom,
         includeClipsUntil,
         locale,
@@ -208,6 +208,7 @@ const fetchAllClipsForLocale = (
   locale: string,
   releaseDirPath: string,
   problemClips: ProblemClip[],
+  carried: Map<string, ProblemClip>,
 ): TE.TaskEither<Error, void> =>
   TE.tryCatch(async () => {
     logger.info('CLIPS-DL', `[${locale}] START loading clips from GCS`)
@@ -216,26 +217,40 @@ const fetchAllClipsForLocale = (
     // Avoids holding two full arrays (2.5M ClipRows x ~250B = ~625MB each).
     const toDownload: ClipRow[] = []
     let cached = 0
+    let carriedCount = 0
     const parser = parse({
       columns: true,
       delimiter: '\t',
     })
 
     parser.on('data', (chunk: ClipRow) => {
+      const clipFilename = createClipFilename(chunk.locale, chunk.id)
       const clipFilepath = path.join(
         releaseDirPath,
         chunk.locale,
         'clips',
-        createClipFilename(chunk.locale, chunk.id),
+        clipFilename,
       )
+      const known = carried.get(clipFilename)
       if (fs.existsSync(clipFilepath)) {
         cached++
+      } else if (known) {
+        // The previous release excluded it for a reason in the audio: no request
+        problemClips.push(known)
+        carriedCount++
       } else {
         toDownload.push(chunk)
       }
     })
 
     await pipeline(fs.createReadStream(tmpClipsFilepath), parser)
+
+    if (carriedCount > 0) {
+      logger.info(
+        'CLIPS-DL',
+        `[${locale}] ${carriedCount} missing clips keep the reason the previous release logged`,
+      )
+    }
 
     const concurrency = CLIP_DOWNLOAD_CONCURRENCY
     logger.info(
@@ -265,12 +280,13 @@ const fetchAllClipsForLocale = (
         const buffer = await downloadFileFromBucket(CLIPS_BUCKET)(clip.path)()
 
         if (E.isRight(buffer)) {
-          if (buffer.right.length <= MIN_AUDIO_SIZE_BYTES) {
+          const excludedFor = sizeExclusion(buffer.right.length)
+          if (excludedFor) {
             tooSmallCount++
             problemClips.push({
               path: clipFilename,
               locale,
-              reason: ProblemClipReason.TOO_SMALL,
+              reason: excludedFor,
               status: 'EXCLUDED',
               timestamp: new Date().toISOString(),
               value: buffer.right.length,
@@ -347,7 +363,6 @@ const fetchAllClipsForLocale = (
 const createClipsTsv = (
   tmpClipsFilepath: string,
   locale: string,
-  isMinorityLanguage: boolean,
   releaseDirPath: string,
   problemClips: ProblemClip[],
 ): TE.TaskEither<Error, void> => {
@@ -359,7 +374,7 @@ const createClipsTsv = (
       readStream,
       parse({ delimiter: '\t', columns: true }),
       filterMissingClips(locale, releaseDirPath, problemClips),
-      transformClips(isMinorityLanguage),
+      transformClips(),
       writeFileStreamToTsv(locale, releaseDirPath),
     )
   }, logError)
@@ -519,7 +534,6 @@ export const fetchAllClipsPipeline = (
   locale: string,
   includeClipsFrom: string,
   includeClipsUntil: string,
-  isMinorityLanguage: boolean,
   clipsDirPath: string,
   releaseDirPath: string,
   problemClips: ProblemClip[],
@@ -606,39 +620,38 @@ export const fetchAllClipsPipeline = (
       }
     }
 
-    // Phase 4: GCS fallback -- only when delta is missing.
-    // When both prev and delta exist, every valid clip is already local.
-    // Anything still missing is a ghost clip (DB record without GCS object).
-    if (hasPrev && hasDelta) {
-      logger.info(
-        'CLIPS-DL',
-        `[${locale}] Skipping GCS fallback (prev + delta covers all valid clips)`,
-      )
-    } else {
-      const dlResult = await fetchAllClipsForLocale(
-        clipsTmpPath,
-        locale,
-        releaseDirPath,
-        problemClips,
-      )()
-      if (E.isLeft(dlResult)) throw dlResult.left
-    }
+    // Phase 4: GCS fallback for the clips still missing on disk. One the previous
+    // release excluded for a reason in the audio (TOO_SMALL, TOO_LONG, DURATION_ZERO)
+    // keeps it without a request; storage is asked for the rest: the delta window's
+    // problem clips, and the earlier failed downloads.
+    const carried = previousReleaseName
+      ? await readCarriedProblemClips(previousReleaseName, locale, license)
+      : new Map<string, ProblemClip>()
+    const dlResult = await fetchAllClipsForLocale(
+      clipsTmpPath,
+      locale,
+      releaseDirPath,
+      problemClips,
+      carried,
+    )()
+    if (E.isLeft(dlResult)) throw dlResult.left
 
     // Phase 5: Create clips.tsv (filters to clips that exist on disk).
     // Clips missing from disk are logged to problemClips as FAILED_DOWNLOAD.
     const tsvResult = await createClipsTsv(
       clipsTmpPath,
       locale,
-      isMinorityLanguage,
       releaseDirPath,
       problemClips,
     )()
     if (E.isLeft(tsvResult)) throw tsvResult.left
   }, logError)
 
-export const runFetchAllClipsForLocale = (
-  isMinorityLanguage: boolean,
-): RTE.ReaderTaskEither<AppEnv, Error, void> => {
+export const runFetchAllClipsForLocale = (): RTE.ReaderTaskEither<
+  AppEnv,
+  Error,
+  void
+> => {
   return pipe(
     RTE.ask<AppEnv>(),
     RTE.chainTaskEitherK(
@@ -657,7 +670,6 @@ export const runFetchAllClipsForLocale = (
           locale,
           from,
           until,
-          isMinorityLanguage,
           clipsDirPath,
           releaseDirPath,
           problemClips,

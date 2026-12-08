@@ -6,7 +6,7 @@ import { pipe } from 'fp-ts/lib/function'
 import { readerTaskEither as RTE } from 'fp-ts'
 import { logger } from '../infrastructure/logger'
 import { runFetchAllClipsForLocale } from '../core/clips'
-import { isMinorityLanguage } from '../core/ruleOfFive'
+import { runRuleOfFive } from '../core/ruleOfFive'
 import { AppEnv, ProcessLocaleJob } from '../types'
 import { runCorporaCreator } from '../infrastructure/corporaCreator'
 import {
@@ -22,7 +22,11 @@ import { cleanUp, runCleanUp } from '../core/cleanUp'
 import { runCompressAndUploadMetadata } from '../core/metadata'
 import { runGenerateDatasheet } from '../core/datasheets'
 import { runScanLocaleData } from '../core/localeData'
-import { runFilterProblemClips, runPushProblemClips } from '../core/problemClips'
+import {
+  runFilterProblemClips,
+  runPushProblemClips,
+  runUploadProblemClips,
+} from '../core/problemClips'
 import { flushReleaseLogs } from '../core/releaseLogger'
 import { doesFileExistInBucket } from '../infrastructure/storage'
 import { redisClient } from '../infrastructure/redis'
@@ -42,14 +46,15 @@ import { fetchLocaleMetadata } from '../core/locales'
 // Pipeline steps -- no match at the end so processLocale can inspect the Either result.
 const processPipeline = pipe(
   RTE.Do,
-  RTE.bind('isMinorityLanguage', isMinorityLanguage),
-  RTE.bind('prevReleaseName', ({ isMinorityLanguage }) =>
-    runFetchAllClipsForLocale(isMinorityLanguage),
-  ),
+  RTE.chainFirst(runFetchAllClipsForLocale),
   RTE.bind('rawDurationInMs', runMp3DurationReporter),
   RTE.bind('totalDurationInMs', ({ rawDurationInMs }) =>
     runFilterProblemClips(rawDurationInMs),
   ),
+  // The next full build reads this file: it goes out before anything of the archive
+  RTE.chainFirst(runUploadProblemClips),
+  // The rule of five on this archive's final clips.tsv, before anything reads it
+  RTE.chainFirst(runRuleOfFive),
   RTE.chainFirst(runCorporaCreator),
   RTE.chainFirst(runReportedSentences),
   RTE.chainFirst(runFetchSentencesForLocale),
@@ -101,6 +106,7 @@ const processPipeline = pipe(
     }),
   ),
   RTE.chainFirst(({ compressResult }) => runCleanUp(compressResult.tarballFilepath)),
+  // The report's rows, once the archive is published
   RTE.chainFirst(runPushProblemClips),
 )
 

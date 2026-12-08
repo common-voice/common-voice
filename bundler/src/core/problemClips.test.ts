@@ -3,13 +3,26 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 
 jest.mock('../infrastructure/redis')
+jest.mock('../infrastructure/storage')
 
+import { taskEither as TE } from 'fp-ts'
 import { redisClient } from '../infrastructure/redis'
+import { downloadFileFromBucket, uploadToBucket } from '../infrastructure/storage'
+import {
+  getDatasetBundlerBucketName,
+  MAX_AUDIO_DURATION_MS,
+  MIN_AUDIO_SIZE_BYTES,
+} from '../config'
 
 const mockRedis = redisClient as jest.Mocked<typeof redisClient>
 
 import { AppEnv, ProblemClip, ProblemClipReason } from '../types'
-import { runFilterProblemClips, runPushProblemClips } from './problemClips'
+import {
+  readCarriedProblemClips,
+  runFilterProblemClips,
+  runPushProblemClips,
+  runUploadProblemClips,
+} from './problemClips'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -76,12 +89,24 @@ describe('runPushProblemClips', () => {
     expect(mockRedis.rpush).toHaveBeenCalledTimes(1)
   })
 
-  it('RPUSHes rows when problemClips is non-empty (variants release)', async () => {
+  // A variant is cut from the full archive: its clips are already in the full's report
+  it('does not RPUSH for variant releases', async () => {
     const pc: ProblemClip[] = [
-      { path: 'a.mp3', locale: 'cy-southwes', reason: ProblemClipReason.TOO_LONG, status: 'EXCLUDED', timestamp: TS },
+      { path: 'a.mp3', locale: 'cy-southwes', reason: ProblemClipReason.LONG, status: 'WARN', timestamp: TS },
     ]
     await runPushProblemClips()(makeEnv({ type: 'variants', problemClips: pc }))()
+    expect(mockRedis.rpush).not.toHaveBeenCalled()
+  })
+
+  it('pushes the rows without uploading a file', async () => {
+    ;(uploadToBucket as jest.Mock).mockClear()
+    const pc: ProblemClip[] = [
+      { path: 'a.mp3', locale: 'en', reason: ProblemClipReason.TOO_LONG, status: 'EXCLUDED', timestamp: TS },
+    ]
+    const result = await runPushProblemClips()(makeEnv({ problemClips: pc }))()
+    expect(result._tag).toBe('Right')
     expect(mockRedis.rpush).toHaveBeenCalledTimes(1)
+    expect(uploadToBucket).not.toHaveBeenCalled()
   })
 
   it('RPUSHes to the correct Redis key for the release', async () => {
@@ -117,6 +142,147 @@ describe('runPushProblemClips', () => {
     const [key, ttl] = mockRedis.expire.mock.calls[0]
     expect(key).toBe('scripted:log:problem-clips:cv-corpus-25.0-2026-03-06')
     expect(ttl).toBeGreaterThan(0)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// runUploadProblemClips: the archive's problem-clip file, read by the next full build
+// ---------------------------------------------------------------------------
+
+describe('runUploadProblemClips: the problem-clip file', () => {
+  let uploads: Record<string, string>
+  beforeEach(() => {
+    uploads = {}
+    mockRedis.rpush.mockClear()
+    ;(uploadToBucket as jest.Mock).mockImplementation((bucket: string) => (p: string) => (data: Buffer) => {
+      uploads[`${bucket}:${p}`] = data.toString('utf-8')
+      return TE.right(undefined)
+    })
+  })
+
+  const BUCKET = getDatasetBundlerBucketName()
+
+  const HEADER = 'path\tlocale\treason\tstatus\ttimestamp\tvalue'
+  const pc: ProblemClip[] = [
+    { path: 'a.mp3', locale: 'en', reason: ProblemClipReason.TOO_SMALL, status: 'EXCLUDED', timestamp: TS, value: 142 },
+  ]
+
+  it("uploads the rows to the release logs in the bundler's bucket, one file per language, and pushes none", async () => {
+    const result = await runUploadProblemClips()(makeEnv({ problemClips: pc }))()
+
+    expect(result._tag).toBe('Right')
+    expect(uploads).toEqual({
+      [`${BUCKET}:cv-corpus-25.0-2026-03-06/logs/problem-clips/en.tsv`]: `${HEADER}\na.mp3\ten\tTOO_SMALL\tEXCLUDED\t${TS}\t142\n`,
+    })
+    expect(mockRedis.rpush).not.toHaveBeenCalled()
+  })
+
+  // the next build tells "none" from "no file"
+  it('uploads the header alone when there are none', async () => {
+    await runUploadProblemClips()(makeEnv())()
+
+    expect(uploads).toEqual({
+      [`${BUCKET}:cv-corpus-25.0-2026-03-06/logs/problem-clips/en.tsv`]: `${HEADER}\n`,
+    })
+  })
+
+  it("names a licensed archive's file by its licence", async () => {
+    await runUploadProblemClips()(
+      makeEnv({ releaseName: 'cv-corpus-25.0-2026-03-06-licensed', license: 'CC-BY 4.0', problemClips: pc }),
+    )()
+
+    expect(Object.keys(uploads)).toEqual([
+      `${BUCKET}:cv-corpus-25.0-2026-03-06-licensed/logs/problem-clips/en-CC-BY_4.0.tsv`,
+    ])
+  })
+
+  // No build reads a variant's file: the next full build reads the full archive's
+  it('uploads no file for a variant', async () => {
+    await runUploadProblemClips()(
+      makeEnv({ type: 'variants', releaseName: 'cv-corpus-25.0-2026-03-06-variants', locale: 'cy-southwes', problemClips: pc }),
+    )()
+
+    expect(uploads).toEqual({})
+  })
+
+  it('uploads no file for a delta', async () => {
+    await runUploadProblemClips()(makeEnv({ type: 'delta', problemClips: pc }))()
+
+    expect(uploads).toEqual({})
+  })
+
+  it('fails the step when the upload fails', async () => {
+    ;(uploadToBucket as jest.Mock).mockReturnValue(() => () => TE.left(new Error('503')))
+
+    const result = await runUploadProblemClips()(makeEnv({ problemClips: pc }))()
+
+    expect(result._tag).toBe('Left')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// readCarriedProblemClips: a carried reason holds only while today's limit gives it
+// ---------------------------------------------------------------------------
+
+describe('readCarriedProblemClips', () => {
+  const HEADER = 'path\tlocale\treason\tstatus\ttimestamp\tvalue'
+  const row = (clip: string, reason: string, value: number | '') =>
+    `${clip}\tcy\t${reason}\tEXCLUDED\t${TS}\t${value}`
+  let asked: string[]
+
+  const carriedFrom = async (rows: string[]) => {
+    asked = []
+    ;(downloadFileFromBucket as jest.Mock).mockImplementation((bucket: string) => (p: string) => {
+      asked.push(`${bucket}:${p}`)
+      return TE.right(Buffer.from([HEADER, ...rows].join('\n') + '\n'))
+    })
+    return [...(await readCarriedProblemClips('cv-corpus-27.0', 'cy')).keys()]
+  }
+
+  it("reads the previous release's file from the bundler's bucket", async () => {
+    await carriedFrom([])
+    expect(asked).toEqual([`${getDatasetBundlerBucketName()}:cv-corpus-27.0/logs/problem-clips/cy.tsv`])
+  })
+
+  // The download excludes a clip at or below the minimum size; the carry keeps the same ones
+  it('keeps TOO_SMALL at the size limit and drops it above', async () => {
+    const kept = await carriedFrom([
+      row('at.mp3', 'TOO_SMALL', MIN_AUDIO_SIZE_BYTES),
+      row('above.mp3', 'TOO_SMALL', MIN_AUDIO_SIZE_BYTES + 1),
+    ])
+    expect(kept).toEqual(['at.mp3'])
+  })
+
+  // The filter excludes a clip longer than the maximum; the carry keeps the same ones
+  it('keeps TOO_LONG above the duration limit and drops it at the limit', async () => {
+    const kept = await carriedFrom([
+      row('above.mp3', 'TOO_LONG', MAX_AUDIO_DURATION_MS + 1),
+      row('at.mp3', 'TOO_LONG', MAX_AUDIO_DURATION_MS),
+    ])
+    expect(kept).toEqual(['above.mp3'])
+  })
+
+  it('keeps DURATION_ZERO at 0 ms', async () => {
+    expect(await carriedFrom([row('zero.mp3', 'DURATION_ZERO', 0)])).toEqual(['zero.mp3'])
+  })
+
+  // A row with no measurement cannot be judged again: storage is asked
+  it('drops a row that has no value', async () => {
+    const kept = await carriedFrom([
+      row('long.mp3', 'TOO_LONG', ''),
+      row('small.mp3', 'TOO_SMALL', ''),
+      row('zero.mp3', 'DURATION_ZERO', 0),
+    ])
+    expect(kept).toEqual(['zero.mp3'])
+  })
+
+  it('drops a row whose reason has no rule, an object key included', async () => {
+    const kept = await carriedFrom([
+      row('proto.mp3', '__proto__', 0),
+      row('ctor.mp3', 'constructor', 0),
+      row('zero.mp3', 'DURATION_ZERO', 0),
+    ])
+    expect(kept).toEqual(['zero.mp3'])
   })
 })
 
@@ -169,13 +335,6 @@ describe('runFilterProblemClips', () => {
     const env = makeEnv({ type: 'statistics' }, tmpDir)
     const result = await runFilterProblemClips(99999)(env)()
     expect(result).toEqual({ _tag: 'Right', right: 99999 })
-  })
-
-  it('runs filtering for variants releases (same as full)', async () => {
-    const env = makeEnv({ type: 'variants', problemClips: [] }, tmpDir)
-    // Without clip_durations.tsv, returns rawDurationInMs unchanged (but still runs)
-    const result = await runFilterProblemClips(50000)(env)()
-    expect(result).toEqual({ _tag: 'Right', right: 50000 })
   })
 
   it('returns rawDurationInMs unchanged when clip_durations.tsv is absent', async () => {
@@ -240,6 +399,23 @@ describe('runFilterProblemClips', () => {
       timestamp: expect.any(String),
       value: 200,
     })
+  })
+
+  // The carry keeps the same ones (readCarriedProblemClips below): 0 ms, or past the maximum
+  it('excludes 0 ms and a clip past the duration limit, and keeps one at the limit', async () => {
+    writeDurations([
+      ['zero.mp3', 0],
+      ['at.mp3', MAX_AUDIO_DURATION_MS],
+      ['above.mp3', MAX_AUDIO_DURATION_MS + 1],
+    ])
+    const env = makeEnv({ problemClips: [] }, tmpDir)
+    await runFilterProblemClips(0)(env)()
+    expect(
+      env.problemClips.filter(pc => pc.status === 'EXCLUDED').map(pc => [pc.path, pc.reason]),
+    ).toEqual([
+      ['zero.mp3', 'DURATION_ZERO'],
+      ['above.mp3', 'TOO_LONG'],
+    ])
   })
 
   it('does not classify clips within normal range', async () => {
