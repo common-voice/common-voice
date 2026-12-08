@@ -2,11 +2,65 @@ require('dotenv').config()
 const mysql = require('mysql2')
 const { promisify } = require('util')
 
+// Deleting an account deletes its votes and sentence votes by cascade. A clip
+// it voted on whose state its votes gave gets the state its remaining votes
+// give, undecided when none is left, with the rule the server's migration
+// uses; a clip marked invalid for a broken file keeps its state. A sentence it
+// voted on that had 2 or more approvals, is validated and in use, has no
+// taxonomy entry and no clip goes back to unvalidated when fewer than 2
+// approvals are left; a sentence out of use keeps its state. Deleting the
+// account's own clips clears the flag of a sentence left with no validated
+// clip, and checks those sentences again. Download records with the email go
+// whether or not an account has it, after a confirmation. The helpers come
+// from the server build (server/js), loaded before an account with votes or
+// clips is deleted; an account with neither does not need them.
+const HELPERS = '../server/js/lib/model/db/migration-helpers'
+const HELPER_NAMES = [
+  'approvedSentencesInUse',
+  'clearValidClipFlags',
+  'recomputeAfterVotesDeleted',
+  'unvalidateSentencesAfterVotesDeleted',
+]
+let helpers
+const loadHelpers = () => {
+  if (helpers) return helpers
+  try {
+    helpers = {
+      ...require(`${HELPERS}/clips`),
+      ...require(`${HELPERS}/sentences`),
+    }
+    const missing = HELPER_NAMES.filter(
+      name => typeof helpers[name] !== 'function'
+    )
+    if (missing.length) {
+      console.error(
+        `The server build lacks ${missing.join(
+          ', '
+        )}: build the server first (yarn build).`
+      )
+      process.exit(1)
+    }
+  } catch (e) {
+    if (
+      e.code === 'MODULE_NOT_FOUND' &&
+      e.message.split('\n')[0].includes(HELPERS)
+    )
+      console.error(
+        'Build the server first (yarn build): scrub-user.js recomputes clip states with server/js.'
+      )
+    else console.error(e)
+    process.exit(1)
+  }
+  return helpers
+}
+
 const dbConfig = {
   host: process.env.CV_MYSQLHOST || 'localhost',
   user: process.env.CV_MYSQLUSER || 'voicecommons',
   password: process.env.CV_MYSQLPASS || 'voicecommons',
   database: process.env.CV_MYSQLDBNAME || 'voiceweb',
+  // DATETIME values are UTC.
+  timezone: 'Z',
 }
 
 const deletionSummary = {
@@ -26,23 +80,35 @@ const promptAsync = question => {
   })
 }
 
-const isValidDate = dateStr => {
-  const dateObj = new Date(dateStr)
-  return dateObj instanceof Date && !isNaN(dateObj.getTime())
-}
+// A date, or a date and time, read as UTC when it names no zone. Invalid Date
+// when it is not one.
+const parseUtcDate = dateStr =>
+  new Date(
+    /(Z|[+-]\d\d:?\d\d)$/i.test(dateStr) || !/\d[T ]\d/.test(dateStr)
+      ? dateStr
+      : `${dateStr}Z`
+  )
 
 const parseResults = (results, email) => {
-  const lastDatasetDate = isValidDate(process.env.LAST_DATASET_DATE)
-    ? new Date(process.env.LAST_DATASET_DATE)
-    : new Date()
+  const datasetDate = parseUtcDate(process.env.LAST_DATASET_DATE)
+  const lastDatasetDate = isNaN(datasetDate.getTime())
+    ? new Date()
+    : datasetDate
+
+  // The earliest clip of any of the account's client ids; a client id with no
+  // clip has none.
+  const firstClip = results
+    .map(each => each.first_clip)
+    .filter(Boolean)
+    .reduce((min, date) => (min === null || date < min ? date : min), null)
 
   return {
     email,
     length: results.length,
     ids: results.map(each => each.client_id),
     clipTotal: results.reduce((acc, curr) => acc + curr.clip_count, 0),
-    firstClip: results[0] ? results[0].first_clip : null,
-    inPastDataset: results[0] && lastDatasetDate >= results[0].first_clip,
+    firstClip,
+    inPastDataset: firstClip !== null && lastDatasetDate >= firstClip,
   }
 }
 
@@ -91,91 +157,235 @@ const printUserStats = stats => {
 Email: ${stats.email}
 Associated client_ids: ${stats.length}
 Total clips contributed: ${stats.clipTotal}
-First contribution: ${stats.firstClip}
+First contribution: ${stats.firstClip ? stats.firstClip.toISOString() : 'none'}
   `)
 }
 
-const deleteClipRecords = async (connectAsync, userStats, isLast) => {
-  const idStrings = userStats.ids.map(id => `"${id}"`)
+// approvedSentenceIds: the sentences approvedSentencesInUse returned before
+// the account's votes were deleted.
+const deleteClipRecords = async (
+  connectAsync,
+  userStats,
+  approvedSentenceIds,
+  isLast
+) => {
+  // One transaction: the clips go, a sentence one of them was the last
+  // validated clip of loses its flag, and a sentence of approvedSentenceIds
+  // that is left with no clip is checked again.
+  await connectAsync('START TRANSACTION')
+  let results, sentences, unvalidated
   try {
-    const results = await connectAsync(
-      `DELETE FROM clips WHERE client_id IN (${idStrings})`
+    const sentenceIds = (
+      await connectAsync(
+        'SELECT DISTINCT original_sentence_id FROM clips WHERE client_id IN (?) AND is_valid = 1',
+        [userStats.ids]
+      )
+    ).map(r => r.original_sentence_id)
+
+    // A clip's taxonomy entries block its delete (no cascade): they go first.
+    await connectAsync(
+      'DELETE te FROM taxonomy_entries te JOIN clips c ON te.clip_id = c.id WHERE c.client_id IN (?)',
+      [userStats.ids]
     )
+    results = await connectAsync('DELETE FROM clips WHERE client_id IN (?)', [
+      userStats.ids,
+    ])
 
-    if (results.affectedRows) {
-      deletionSummary.s3Ids.push(...userStats.ids)
+    // Writes: clears sentences.has_valid_clip of these sentences where no
+    // validated clip is left. Returns how many it cleared.
+    sentences = sentenceIds.length
+      ? await loadHelpers().clearValidClipFlags(connectAsync, sentenceIds)
+      : 0
 
-      if (userStats.in_past_dataset)
-        deletionSummary.datasetIds.push(...userStats.ids)
-
-      console.log(`Records for ${results.affectedRows} clips were deleted.\n`)
-    }
-
-    processIteration(isLast)
+    // Writes: sets sentences.is_validated and is_used back to 0 on these
+    // sentences that are still validated and in use, have no taxonomy entry,
+    // no clip and fewer than 2 approvals left. Returns how many it set back.
+    unvalidated = approvedSentenceIds.length
+      ? await loadHelpers().unvalidateSentencesAfterVotesDeleted(
+          connectAsync,
+          approvedSentenceIds
+        )
+      : 0
+    await connectAsync('COMMIT')
   } catch (error) {
+    await connectAsync('ROLLBACK')
     throw error
   }
+
+  if (results.affectedRows) {
+    deletionSummary.s3Ids.push(...userStats.ids)
+
+    if (userStats.inPastDataset)
+      deletionSummary.datasetIds.push(...userStats.ids)
+
+    console.log(
+      `Records for ${results.affectedRows} clips were deleted: ${sentences} sentences lost their validated clip, ${unvalidated} sentences went back to unvalidated.\n`
+    )
+  }
+
+  processIteration(isLast)
 }
 
+// Deletes the dataset download records with the email (escaped), and returns
+// how many it deleted.
+const deleteDownloads = async (connectAsync, email) =>
+  (await connectAsync(`DELETE FROM downloaders WHERE email = ${email}`))
+    .affectedRows
+
 const deleteUserRecords = async (connectAsync, userStats, isLast) => {
-  try {
-    const results = await connectAsync(
-      `DELETE FROM user_clients WHERE email = ${userStats.email}`
-    )
-
-    deletionSummary.emails.push(userStats.email)
-
-    if (userStats.clipTotal) {
-      await readlineLoop(
-        `\nWould you also like to delete the ${userStats.clipTotal} associated clips? \nThis CANNOT be reversed [Y/N] `,
-        {
-          y: async () =>
-            await deleteClipRecords(connectAsync, userStats, isLast),
-          n: () => processIteration(isLast),
-        }
+  // An account with votes or clips needs the helpers: they load before
+  // anything is deleted, so a missing server build stops the script here.
+  const hasVotes =
+    userStats.ids.length > 0 &&
+    (
+      await connectAsync(
+        '(SELECT 1 FROM votes WHERE client_id IN (?) LIMIT 1) UNION ALL (SELECT 1 FROM sentence_votes WHERE client_id IN (?) LIMIT 1)',
+        [userStats.ids, userStats.ids]
       )
-    } else {
-      processIteration(isLast)
+    ).length > 0
+  if (hasVotes || userStats.clipTotal) loadHelpers()
+
+  // One transaction: the account goes with its votes, sentence votes and
+  // dataset download records, and the clips and sentences it voted on are
+  // recomputed.
+  let approvedSentenceIds = []
+  await connectAsync('START TRANSACTION')
+  try {
+    const votedClipIds = userStats.ids.length
+      ? (
+          await connectAsync(
+            'SELECT DISTINCT clip_id FROM votes WHERE client_id IN (?)',
+            [userStats.ids]
+          )
+        ).map(r => r.clip_id)
+      : []
+    const votedSentenceIds = userStats.ids.length
+      ? (
+          await connectAsync(
+            'SELECT DISTINCT sentence_id FROM sentence_votes WHERE client_id IN (?)',
+            [userStats.ids]
+          )
+        ).map(r => r.sentence_id)
+      : []
+
+    // Reads, before the votes go: the sentences of these that are validated,
+    // in use, have no taxonomy entry and have 2 or more approving votes.
+    approvedSentenceIds = votedSentenceIds.length
+      ? await loadHelpers().approvedSentencesInUse(
+          connectAsync,
+          votedSentenceIds
+        )
+      : []
+
+    let downloads = 0
+    const deleteAccount = async () => {
+      await connectAsync(
+        `DELETE FROM user_clients WHERE email = ${userStats.email}`
+      )
+      downloads = await deleteDownloads(connectAsync, userStats.email)
     }
+
+    // Writes: reads which of these clips hold the state their votes give,
+    // deletes the account, then sets clips.is_valid and validated_at on
+    // those whose remaining votes give another state (undecided when none
+    // is left), and clears sentences.has_valid_clip where no validated clip
+    // is left. Returns how many rows it changed.
+    let counts = { clips: 0, sentences: 0 }
+    if (votedClipIds.length)
+      counts = await loadHelpers().recomputeAfterVotesDeleted(
+        connectAsync,
+        votedClipIds,
+        deleteAccount
+      )
+    else await deleteAccount()
+
+    // Writes: sets sentences.is_validated and is_used back to 0 on the
+    // sentences read above that are still validated and in use, have no
+    // taxonomy entry, no clip and fewer than 2 approvals left. Returns how
+    // many it set back.
+    const unvalidated = approvedSentenceIds.length
+      ? await loadHelpers().unvalidateSentencesAfterVotesDeleted(
+          connectAsync,
+          approvedSentenceIds
+        )
+      : 0
+    await connectAsync('COMMIT')
+    console.log(
+      `Votes on ${votedClipIds.length} clips and ${votedSentenceIds.length} sentences were deleted: ${counts.clips} clips changed state, ${counts.sentences} sentences lost their validated clip, ${unvalidated} sentences went back to unvalidated. ${downloads} dataset download records were deleted.\n`
+    )
   } catch (error) {
+    await connectAsync('ROLLBACK')
     throw error
+  }
+
+  deletionSummary.emails.push(userStats.email)
+
+  if (userStats.clipTotal) {
+    await readlineLoop(
+      `\nWould you also like to delete the ${userStats.clipTotal} associated clips? \nThis CANNOT be reversed [Y/N] `,
+      {
+        y: async () =>
+          await deleteClipRecords(
+            connectAsync,
+            userStats,
+            approvedSentenceIds,
+            isLast
+          ),
+        n: () => processIteration(isLast),
+      }
+    )
+  } else {
+    processIteration(isLast)
   }
 }
 
 const deleteUser = async (connectAsync, email, isLast) => {
-  try {
-    const results = await connectAsync(
-      `
-        SELECT email, u.client_id, COUNT(c.id) clip_count, c.created_at first_clip
-        FROM user_clients u
-        LEFT JOIN clips c ON u.client_id = c.client_id
-        WHERE email = ${email}
-        GROUP BY u.client_id
-        ORDER BY c.created_at ASC;
-      `
+  const results = await connectAsync(
+    `
+      SELECT email, u.client_id, COUNT(c.id) clip_count, MIN(c.created_at) first_clip
+      FROM user_clients u
+      LEFT JOIN clips c ON u.client_id = c.client_id
+      WHERE email = ${email}
+      GROUP BY u.client_id
+      ORDER BY first_clip ASC;
+    `
+  )
+
+  const userStats = parseResults(results, email)
+
+  if (userStats.length) {
+    printUserStats(userStats)
+
+    await readlineLoop(
+      `Are you sure you want to delete all data associated with ${email}? \nThis CANNOT be reversed [Y/N] `,
+      {
+        y: async () => await deleteUserRecords(connectAsync, userStats, isLast),
+        n: () => processIteration(isLast),
+      }
     )
-
-    const userStats = parseResults(results, email)
-
-    if (userStats.length) {
-      printUserStats(userStats)
-
-      await readlineLoop(
-        `Are you sure you want to delete all data associated with ${email}? \nThis CANNOT be reversed [Y/N] `,
-        {
-          y: async () =>
-            await deleteUserRecords(connectAsync, userStats, isLast),
-          n: () => processIteration(isLast),
-        }
-      )
-    } else {
+  } else {
+    const [{ downloads }] = await connectAsync(
+      `SELECT COUNT(*) AS downloads FROM downloaders WHERE email = ${email}`
+    )
+    if (!downloads) {
       console.log(
-        `There are no user accounts associated with the email address ${email}.`
+        `There are no user accounts or dataset download records associated with the email address ${email}.`
       )
       processIteration(isLast)
+      return
     }
-  } catch (error) {
-    throw error
+    await readlineLoop(
+      `There are no user accounts associated with the email address ${email}, but ${downloads} dataset download records. Delete them? \nThis CANNOT be reversed [Y/N] `,
+      {
+        y: async () => {
+          const deleted = await deleteDownloads(connectAsync, email)
+          deletionSummary.emails.push(email)
+          console.log(`${deleted} dataset download records were deleted.`)
+          processIteration(isLast)
+        },
+        n: () => processIteration(isLast),
+      }
+    )
   }
 }
 
