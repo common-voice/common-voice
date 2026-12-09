@@ -435,6 +435,7 @@ wbl = Wakhi
 wep = Vestfálština
 wes = Cameroon Pidgin
 wo = Volofština
+wuu = Čínština Wu
 xdq = Kaitag
 xh = Xhoština
 xhe = Ketrani
