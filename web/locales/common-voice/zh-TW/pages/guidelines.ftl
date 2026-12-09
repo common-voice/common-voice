@@ -186,11 +186,31 @@ tags-disfluency = 不流暢語句
 tags-unclear = 聽不清楚
 tags-noise = 噪音
 tags-laugh-explanation = 笑聲。
+tags-disfluency-explanation =
+    在說話者決定要說什麼時用作預留位置的詞彙或發音。
+    華語中常見的猶豫音有「啊」、「嗯」、「噢」等。
+tags-unclear-explanation = 聽不懂的一個或多個字詞。
+tags-noise-explanation =
+    其他類型的噪音，像是說話者的咳嗽聲或是清喉嚨的聲音，
+    汽車喇吧、有東西打到麥克風的聲音，電話鈴聲等。
+# Note: do not translate any tag, like [noise] or [laugh]
+special-tags-example-2 =
+    然後我 [噪音] 就去放假了。
+    呃[吵雜聲] [笑] 不是真的放假啦[笑]
+transcribe-the-audio-subheader-4-explanation-1 = 即興發言自然地有產生整個文字片段的假開頭。這些片段請儘可能轉錄完整文字，，並且在每個字後面加上 (-) 來表示是假開頭，範例：
+transcribe-the-audio-subheader-4-explanation-1-example = 他的名字是<underline>建-建文</underline>，姓陳。
+transcribe-the-audio-subheader-4-explanation-2 = 有時說話者會重複同一個字或句子多次。這也應該要被轉錄。範例：
+transcribe-the-audio-subheader-4-explanation-2-example = 然後我就去了<underline>去了去了床-</underline>房間
+transcribe-the-audio-subheader-5-explanation-1 = 即興發言自然可能有文法錯誤，當在轉錄時不應該更正，轉錄內容需要反應說話者的實際內容。
+transcribe-the-audio-subheader-5-explanation-2 = 說話者可能會使用在文法上可能被視為不正確的俗語，在英語中可能有「gona」、「coz」等。請依據實際的說話內容來轉錄，不需要改寫成符合文化的內容。
 
 ## Review the Transcription
 
 review-the-transcription = 審核轉錄文本
 review-the-transcription-subheader = 一般指南
+review-the-transcription-explanation-1 = 一般來說，我們建議檢查轉錄內容的不是原始的說話者，因為您很難檢查自己說的話！有多道檢查步驟能讓品管更好，而且能避免偏見與問題。
+review-the-transcription-explanation-2 = 請參考上面的轉錄指南以確認您轉錄的內容準確無誤。您可以提供編輯內容並送出。
+review-the-transcription-explanation-3 = 再次強調一下，您可以標示冒犯性、有害或其他方面令人擔心的內容，這些內容只會從您的瀏覽範圍移除，直到 Common Voice 團隊能夠審查並進行進一步調查。
 
 ## Code-Switching
 
@@ -212,8 +232,23 @@ code-switching-ask-bilingual-contexts-header = 詢問雙語環境
 code-switching-ask-bilingual-contexts-explanation = 請使用兩種語言都可以同時使用的場合例如家庭、學校、社區活動。範例：
 code-switching-ask-bilingual-contexts-explanation-example = 「你們跟表哥姊妹說話時會說西班牙語跟英語嗎？」
 code-switching-focus-emotional-header = 專注於情感或重要時刻
+code-switching-focus-emotional-explanation = 人們通常會在表達情緒或是緊急狀態是切換語言，範例：
+code-switching-focus-emotional-explanation-example = 「告訴我當你告訴他們你的重大新聞時你的父母怎麼說 — 他們怎麼說的。」
 code-switching-direct-quotes-header = 要求直接引述或重現原話情境
+code-switching-direct-quotes-explanation = 鼓勵參與者重現別人怎麼說。範例：
+code-switching-direct-quotes-explanation-example = 「你得知這件事時，原話是怎麼說的？」
+code-switching-cultural-topics-header = 選擇特定文化主題
+code-switching-cultural-topics-explanation = 飲食、傳統、節日以及家庭成員之間的互動常會切換語言。
+code-switching-cultural-topics-explanation-example = 「您會如何向只會說英語的人描述亡靈節？」
 code-switching-informal-scenarios-header = 探索非正式情境
+code-switching-informal-scenarios-explanation = 與朋友對話或是發簡訊時常會自然就語言切換。範例：
+code-switching-informal-scenarios-explanation-example = 「你的朋友們總是開什麼玩笑—他們怎麼說？」
+# What to Avoid
+code-switching-avoid-subheader = 應避免的事項
+code-switching-avoid-intro = 這類型的問題：
+code-switching-avoid-1 = 詢問個人隱私資訊
+code-switching-avoid-2 = 仇恨言論或是其他有害、冒犯性言論
+code-switching-avoid-3 = 可能會造成某人分享敏感內容或可能會觸發狀況的問題
 code-switching-dont-header = 不要這樣做
 code-switching-dont-1 = 不要使用太正式的語言
 # Reviewing a Question
@@ -238,3 +273,6 @@ code-switching-answer-bullet-4 = 沒有「完美」的回覆
 code-switching-authentic-header = 自然、真實地回答
 code-switching-authentic-speak = <bold>就像平常和親友聊天一樣自然地說話。</bold>如果你在日常生活中會混用不同語言，在這裡也可以這麼做。範例：
 code-switching-authentic-speak-example = 「阿玉，我跟她說我沒辦法去，但她就回我：『你最好給我出現！』」
+code-switching-use-both-languages = <bold>如果您經常自然使用兩種語言，就依據您的習慣說話。</bold>就算只是切換一兩個字也很有用。範例：
+code-switching-use-both-languages-example = 「伊真生氣，因為我沒有回她電話。」
+code-switching-authentic-direct-quotes = <bold>包含直接的引言或對白。</bold>依照某人說話的內容原意說話，而不要簡化或符合文法的版本。範例：

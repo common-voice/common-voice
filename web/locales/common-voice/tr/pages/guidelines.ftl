@@ -177,6 +177,8 @@ transcribe-the-audio-subheader-2-example-2-correct = <correct> Doğru</correct>:
 transcribe-the-audio-subheader-2-example-2-wrong = <wrong>Yanlış</wrong>: <underline>2015’te</underline> görüşürüz
 transcribe-the-audio-subheader-2-example-3-correct = <correct>Doğru</correct>: Yüzde yirmi indirim vardı
 transcribe-the-audio-subheader-2-example-3-wrong = <wrong>Yanlış</wrong>: %20 indirim vardı
+transcribe-the-audio-subheader-2-example-4-correct = <correct>Doğru</correct>: Geçen perşembe <underline>FBI</underline> tarafından tutuklandılar
+transcribe-the-audio-subheader-2-example-4-wrong = <wrong>Yanlış</wrong>: Geçen perşembe <underline>ef bi ay</underline> tarafından tutuklandılar
 tags-table-header-1 = Etiket
 tags-table-header-2 = Anlam
 tags-laugh = Gülme
@@ -185,6 +187,7 @@ tags-unclear = Net değil
 tags-noise = Gürültü
 tags-laugh-explanation = Gülme sesi.
 tags-unclear-explanation = Anlaşılamayan bir sözcük ya da sözcük dizisi.
+transcribe-the-audio-subheader-4-explanation-1-example = Onun adı <underline>Mu- Mus-</underline> Mustafa.
 transcribe-the-audio-subheader-4-explanation-2 = Bazen konuşmacılar bir kelimenin kendisini ya da bir kısmını tekrarlar. Bunların da yazıya geçirilmesi gerekir. Örnek:
 transcribe-the-audio-subheader-4-explanation-2-example = Sonra da yatak odasına <underline>gi- gi- git-</underline> gittim
 transcribe-the-audio-subheader-5-explanation-2 = Konuşmacılar ölçünlü dile göre doğru kabul edilmeyen ifadeler (“bilmiyom”, “gelcen mi?” vb.) kullanabilir. Bu ifadeler düzeltilmeden ve değiştirilmeden, olduğu gibi yazıya geçirilmelidir.
@@ -207,6 +210,7 @@ code-switching-adding-question-criteria-3 = Kötü veya saldırgan bir dil kulla
 code-switching-adding-question-note = Farklı bağlamları ve alanları da kapsamayı düşünebilirsiniz.
 # What types of questions to add
 code-switching-types-subheader = Ne tür sorular eklemelisiniz?
+code-switching-ask-bilingual-contexts-explanation-example = “Kuzenlerinle konuşurken İspanyolca ile İngilizceyi bir arada kullanıyor musun?”
 code-switching-cultural-topics-header = Kültüre özgü konuları seçin
 # What to Avoid
 code-switching-avoid-subheader = Kaçınılması gerekenler
@@ -214,6 +218,7 @@ code-switching-avoid-intro = Aşağıdakileri içerebilecek sorular:
 code-switching-avoid-1 = Kişisel bilgi isteme
 code-switching-avoid-2 = Nefret söylemi, önyargılı veya saldırgan ifadeler kullanma
 code-switching-dont-header = Bunları yapmayın
+code-switching-dont-1 = Aşırı resmi bir üslup kullanmayın
 # Reviewing a Question
 code-switching-review-subheader = Soru inceleme
 code-switching-review-intro = Sorunun ölçütlere uygun olduğundan emin olun:

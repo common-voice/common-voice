@@ -261,7 +261,8 @@ export default class Server {
   }
 
   /**
-   * Perform any scheduled maintenance on the data model.
+   * Perform any scheduled maintenance on the data model. A step that fails
+   * throws, and the steps after it do not run.
    */
   async performMaintenance(): Promise<void> {
     const start = Date.now()
@@ -285,8 +286,6 @@ export default class Server {
 
       await importTargetSegments()
       this.print('[maintenance] Maintenance complete')
-    } catch (err) {
-      this.print('[maintenance] Maintenance error', err)
     } finally {
       this.print(
         `[maintenance] ${getElapsedSeconds(start)}s to perform maintenance`
@@ -351,7 +350,9 @@ export default class Server {
     const { ENVIRONMENT } = getConfig()
 
     if (!ENVIRONMENT || ENVIRONMENT === 'local') {
-      await this.performMaintenance()
+      await this.performMaintenance().catch(e =>
+        this.print('[maintenance] Error during maintenance', e)
+      )
       return
     }
 
@@ -359,7 +360,8 @@ export default class Server {
       return
     }
 
-    // Try to acquire the lock - if another pod has it, wait for them to finish
+    // Try to acquire the lock - if another pod has it, this pod serves without
+    // running maintenance
     this.print('acquiring lock')
     let lock
     try {
@@ -378,12 +380,16 @@ export default class Server {
         return
       }
 
-      // Maintenance not done yet - exit and let Kubernetes restart us
-      // On restart, hasMigrated() will return true and we'll skip maintenance
-      throw new Error('[maintenance] Another pod is on it - exiting to retry')
+      // Maintenance not done yet: this pod serves without running it, and the
+      // next pod that starts once the lock is free runs it if it is still not
+      // done.
+      throw new Error(
+        '[maintenance] Another pod is on it - this pod serves without running it'
+      )
     }
 
-    // We have the lock - perform maintenance
+    // We have the lock - perform maintenance. The version is marked done only
+    // when it succeeds, so a failed one runs again at the next pod start.
     try {
       await this.performMaintenance()
       await redis.set(MAINTENANCE_VERSION_KEY, this.version)

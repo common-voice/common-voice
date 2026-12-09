@@ -2,81 +2,8 @@ import 'dotenv/config'
 import { program, Option } from 'commander'
 import { Queue } from 'bullmq'
 import { getRedisUrl, VERBOSITY_CHOICES } from '../config'
-import type { Settings } from '../types'
-
-const startDatasetRelease = async (args: any) => {
-  // -f is required for delta releases (defines the start of the time window)
-  if (args.type === 'delta' && args.from === '1970-01-01 00:00:00') {
-    console.error(
-      'Error: -f (--from) is required for -t delta.\n' +
-        'It defines the start of the time window for clips included in the delta.\n' +
-        "Example: -t delta -f '2025-09-05 00:00:00' -u '2026-03-09 23:59:59'",
-    )
-    process.exit(1)
-  }
-
-  // -p is required for full releases (bootstraps clips from previous tarball)
-  if (args.type === 'full' && !args.previousReleaseName) {
-    console.error(
-      'Error: -p (--previousReleaseName) is required for -t full.\n' +
-        'It specifies the previous release whose clips bootstrap the new one.\n' +
-        'Example: -t full -r cv-corpus-25.0-2026-03-09 -p cv-corpus-24.0-2025-12-05',
-    )
-    process.exit(1)
-  }
-
-  // -d is required for full releases (datasheets filename never matches release name)
-  if (args.type === 'full' && !args.datasheetsFile) {
-    console.error(
-      'Error: -d (--datasheets-file) is required for -t full.\n' +
-        'The datasheets JSON filename does not match the release name,\n' +
-        'so it must always be specified explicitly.\n' +
-        "Example: -d 'datasheets-2026-03-09.json'",
-    )
-    process.exit(1)
-  }
-
-  // -p is ignored for variants (source is always the same release, derived from -r)
-  if (args.type === 'variants' && args.previousReleaseName) {
-    console.warn(
-      'Warning: -p (--previousReleaseName) is ignored for -t variants.\n' +
-        'Variant releases use -r (releaseName) as the source full release.',
-    )
-  }
-
-  // -p is ignored for delta and statistics
-  if (
-    (args.type === 'delta' || args.type === 'statistics') &&
-    args.previousReleaseName
-  ) {
-    console.warn(
-      `Warning: -p (--previousReleaseName) is ignored for -t ${args.type}.`,
-    )
-  }
-
-  const job: Settings = {
-    type: args.type,
-    from: args.from,
-    until: args.until,
-    releaseName: args.releaseName,
-    previousReleaseName:
-      args.type === 'full' ? args.previousReleaseName : undefined,
-    languages: args.languages || [],
-    licenseMode: args.licenseMode || 'unlicensed',
-    datasheetsFile: args.datasheetsFile,
-    force: args.force || false,
-    verbosity: args.verbosity || 'normal',
-  }
-
-  const queue = new Queue('datasetRelease', {
-    connection: { host: getRedisUrl() },
-  })
-
-  await queue.add('init', job)
-  console.log(`Job enqueued: ${job.type} release "${job.releaseName}"`)
-  await queue.close()
-  process.exit(0)
-}
+import { askOnTerminal } from './confirmRerun'
+import { enqueueRelease } from './enqueueRelease'
 
 program
   .name('start-dataset-release')
@@ -133,6 +60,14 @@ program
     `,
     false,
   )
+  .option(
+    '-y, --yes',
+    `
+    Skip the confirmation a -l rerun (without --force) asks for. Required when
+    not run from a terminal. Use only once no job of this release is running.
+    `,
+    false,
+  )
   .addOption(
     new Option(
       '--license-mode <mode>',
@@ -160,6 +95,18 @@ program
       .choices([...VERBOSITY_CHOICES])
       .default('normal'),
   )
-  .action(startDatasetRelease)
+
+  .action(async args => {
+    process.exit(
+      await enqueueRelease(args, {
+        openQueue: () =>
+          new Queue('datasetRelease', {
+            connection: { host: getRedisUrl() },
+          }),
+        isTTY: Boolean(process.stdin.isTTY && process.stdout.isTTY),
+        ask: askOnTerminal,
+      }),
+    )
+  })
 
 program.parse()

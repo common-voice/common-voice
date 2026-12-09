@@ -135,7 +135,7 @@ export type AppEnv = Settings & {
   uploadPath: string // precomputed GCS path, e.g. "cv-corpus-25.0/cv-corpus-25.0-en.tar.gz"
   license?: string // specific license for this job (e.g., 'CC-BY-SA-4.0', or NULL for unlicensed)
   // Derived in processor.ts for 'full' releases: "${releaseName}-delta" (with "-licensed" suffix when processing a licensed job).
-  // When set, fetchAllClipsPipeline will download this tarball for new clips instead of pulling them individually from GCS
+  // When set, fetchAllClipsPipeline will download this tarball for most new clips instead of pulling them individually from GCS
   // This will prevent ~15 clips/sec bandwidth bottleneck and speed up the total time needed for releases.
   // Workflow change needed: Release the delta first!
   deltaReleaseName?: string
@@ -148,5 +148,4 @@ export type AppEnv = Settings & {
   problemClips: ProblemClip[] // mutable accumulator, freshly initialised per job
   clipCount: number // set after stats step; 0 until then
   startTimestamp: string // ISO 8601 -- set by deriveJobEnv at job start
-  errorMessage?: string // set on pipeline failure for process-log persistence
 }

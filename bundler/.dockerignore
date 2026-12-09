@@ -1,4 +1,24 @@
-**/node_modules
-.git
-*.md
-.dockerignore
+# Allow-list: the build context is only what the image is built from, so nothing else
+# in a dev checkout (build output, venvs, upload state, caches, .env) can reach it.
+# A new file the Dockerfile or the runtime reads must be added here.
+*
+
+# Bundler: npm ci + tsc; at runtime js/ (built), queries/ and src/cli/*.sh
+!package.json
+!package-lock.json
+!tsconfig.json
+!src
+!queries
+
+# Python: the image venv's hashed lock and CorporaCreator's pin; the uploader is built from
+# source (README.md is the package readme)
+!python/requirements.lock
+!python/corporacreator.txt
+!uploader/pyproject.toml
+!uploader/README.md
+!uploader/src
+
+# Never, even inside an allowed folder
+**/__pycache__
+**/*.py[cod]
+**/*.egg-info

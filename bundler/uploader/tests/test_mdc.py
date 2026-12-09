@@ -1,7 +1,9 @@
-"""Tests for mdc.py -- exception wrapping, retry logic, and response detail extraction."""
+"""Tests for mdc.py -- the submission steps, resume, recovery, and their MDC call policy."""
 
 from __future__ import annotations
 
+import threading
+from collections.abc import Iterator
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -9,135 +11,21 @@ from datacollective import Visibility
 from requests import Response
 from requests.exceptions import HTTPError
 
+from mdc_uploader.constants import UPLOAD_PART_SIZE
+from mdc_uploader.errors import RateLimitError
 from mdc_uploader.mdc import (
-    UPLOAD_PART_SIZE,
+    UPLOAD_MAX_WORKERS,
     MDCClient,
     OrphanedDraftError,
-    RateLimitError,
-    TransientError,
-    _extract_response_detail,
-    _is_retryable,
-    _wrap_exception,
 )
 from mdc_uploader.models import Modality, ReleaseSpec
 
 
-class TestWrapException:
-    """Tests for _wrap_exception categorization."""
-
-    def test_429_detected(self) -> None:
-        """429 in error message produces RateLimitError."""
-        exc = Exception("HTTP 429 Too Many Requests")
-        wrapped = _wrap_exception(exc)
-        assert isinstance(wrapped, RateLimitError)
-        assert wrapped.retry_after == 60  # default
-
-    def test_429_with_retry_after(self) -> None:
-        """Retry-After value is extracted from error message."""
-        exc = Exception("429 rate limit exceeded, Retry-After: 120")
-        wrapped = _wrap_exception(exc)
-        assert isinstance(wrapped, RateLimitError)
-        assert wrapped.retry_after == 120
-
-    def test_rate_limit_text(self) -> None:
-        """'rate limit' text triggers RateLimitError."""
-        exc = Exception("API rate limit reached")
-        wrapped = _wrap_exception(exc)
-        assert isinstance(wrapped, RateLimitError)
-
-    def test_500_is_transient(self) -> None:
-        """500 errors are wrapped as TransientError."""
-        exc = Exception("Internal Server Error 500")
-        wrapped = _wrap_exception(exc)
-        assert isinstance(wrapped, TransientError)
-
-    def test_502_is_transient(self) -> None:
-        """502 errors are wrapped as TransientError."""
-        exc = Exception("502 Bad Gateway")
-        wrapped = _wrap_exception(exc)
-        assert isinstance(wrapped, TransientError)
-
-    def test_503_is_transient(self) -> None:
-        """503 errors are wrapped as TransientError."""
-        exc = Exception("503 Service Unavailable")
-        wrapped = _wrap_exception(exc)
-        assert isinstance(wrapped, TransientError)
-
-    def test_timeout_is_transient(self) -> None:
-        """Timeout errors are wrapped as TransientError."""
-        exc = Exception("Request timeout after 30s")
-        wrapped = _wrap_exception(exc)
-        assert isinstance(wrapped, TransientError)
-
-    def test_connection_is_transient(self) -> None:
-        """Connection errors are wrapped as TransientError."""
-        exc = Exception("Connection refused by server")
-        wrapped = _wrap_exception(exc)
-        assert isinstance(wrapped, TransientError)
-
-    def test_400_is_not_retryable(self) -> None:
-        """400 errors pass through unwrapped."""
-        exc = Exception("400 Bad Request: invalid locale")
-        wrapped = _wrap_exception(exc)
-        assert wrapped is exc  # returned as-is
-
-    def test_generic_error_passes_through(self) -> None:
-        """Non-matching errors pass through unchanged."""
-        exc = ValueError("Invalid argument")
-        wrapped = _wrap_exception(exc)
-        assert wrapped is exc
-
-
-class TestIsRetryable:
-    """Tests for _is_retryable predicate."""
-
-    def test_rate_limit_within_max(self) -> None:
-        """RateLimitError with retry_after <= MAX is retryable."""
-        assert _is_retryable(RateLimitError(60)) is True
-
-    def test_rate_limit_exceeds_max(self) -> None:
-        """RateLimitError with retry_after > MAX is not retryable."""
-        assert _is_retryable(RateLimitError(7200)) is False
-
-    def test_transient_error(self) -> None:
-        """TransientError is retryable."""
-        assert _is_retryable(TransientError("server error")) is True
-
-    def test_raw_connection_error_not_retryable(self) -> None:
-        """Raw ConnectionError is not retryable -- must go through _wrap_exception first."""
-        assert _is_retryable(ConnectionError("refused")) is False
-
-    def test_raw_timeout_error_not_retryable(self) -> None:
-        """Raw TimeoutError is not retryable -- must go through _wrap_exception first."""
-        assert _is_retryable(TimeoutError("timed out")) is False
-
-    def test_raw_os_error_not_retryable(self) -> None:
-        """Raw OSError is not retryable (PermissionError inherits from OSError)."""
-        assert _is_retryable(OSError("network unreachable")) is False
-
-    def test_wrapped_connection_error_is_retryable(self) -> None:
-        """ConnectionError wrapped via _wrap_exception becomes retryable TransientError."""
-        wrapped = _wrap_exception(ConnectionError("refused"))
-        assert isinstance(wrapped, TransientError)
-        assert _is_retryable(wrapped) is True
-
-    def test_wrapped_timeout_error_is_retryable(self) -> None:
-        """TimeoutError wrapped via _wrap_exception becomes retryable TransientError."""
-        wrapped = _wrap_exception(TimeoutError("timed out"))
-        assert isinstance(wrapped, TransientError)
-        assert _is_retryable(wrapped) is True
-
-    def test_permission_error_not_retryable(self) -> None:
-        """PermissionError (403) is not retryable even though it inherits from OSError."""
-        assert _is_retryable(PermissionError("Access denied")) is False
-
-    def test_value_error_not_retryable(self) -> None:
-        """ValueError is not retryable."""
-        assert _is_retryable(ValueError("bad input")) is False
-
-    def test_generic_exception_not_retryable(self) -> None:
-        """Generic Exception is not retryable."""
-        assert _is_retryable(Exception("something")) is False
+@pytest.fixture(autouse=True)
+def no_retry_wait() -> Iterator[MagicMock]:
+    """call_mdc waits between attempts; no test here waits for real."""
+    with patch("mdc_uploader.errors.time.sleep") as sleep:
+        yield sleep
 
 
 def _make_http_error(status_code: int, body: str) -> HTTPError:
@@ -147,95 +35,6 @@ def _make_http_error(status_code: int, body: str) -> HTTPError:
     resp._content = body.encode("utf-8")  # noqa: SLF001  # pylint: disable=protected-access
     exc = HTTPError(f"{status_code} Client Error", response=resp)
     return exc
-
-
-def _make_response(
-    status_code: int, headers: dict[str, str] | None = None, body: str = ""
-) -> Response:
-    """Build a bare requests.Response with status, headers, and body."""
-    resp = Response()
-    resp.status_code = status_code
-    resp._content = body.encode("utf-8")  # noqa: SLF001  # pylint: disable=protected-access
-    if headers:
-        resp.headers.update(headers)
-    return resp
-
-
-class TestWrapExceptionSdk057:
-    """datacollective 0.5.7 raises its own RateLimitError (keyword-only `response`) on 429; verify
-    _wrap_exception maps it to a retryable uploader RateLimitError via status code + header."""
-
-    def test_sdk_rate_limit_error_maps_to_retryable(self) -> None:
-        """SDK RateLimitError.response(429, Retry-After) -> uploader RateLimitError, retryable."""
-        from datacollective.errors import RateLimitError as SdkRateLimitError
-
-        resp = _make_response(429, {"Retry-After": "90"}, "rate limited")
-        wrapped = _wrap_exception(SdkRateLimitError(response=resp))
-        assert isinstance(wrapped, RateLimitError)
-        assert wrapped.retry_after == 90
-        assert _is_retryable(wrapped) is True
-
-    def test_sdk_rate_limit_error_message_fallback(self) -> None:
-        """Without a response, the SDK message ('Rate limit exceeded') hits the string fallback."""
-        from datacollective.errors import RateLimitError as SdkRateLimitError
-
-        wrapped = _wrap_exception(SdkRateLimitError())
-        assert isinstance(wrapped, RateLimitError)
-
-
-class TestExtractResponseDetail:
-    """Tests for _extract_response_detail."""
-
-    def test_http_error_returns_status_and_body(self) -> None:
-        """HTTPError with .response yields (status_code, body_text)."""
-        exc = _make_http_error(400, '{"error":"locale invalid"}')
-        status, body = _extract_response_detail(exc)
-        assert status == 400
-        assert body == '{"error":"locale invalid"}'
-
-    def test_plain_exception_returns_none(self) -> None:
-        """Plain Exception without .response yields (None, None)."""
-        exc = ValueError("bad input")
-        status, body = _extract_response_detail(exc)
-        assert status is None
-        assert body is None
-
-    def test_none_response_returns_none(self) -> None:
-        """Exception with .response = None yields (None, None)."""
-        exc = Exception("fail")
-        exc.response = None  # type: ignore[attr-defined]
-        status, body = _extract_response_detail(exc)
-        assert status is None
-        assert body is None
-
-    def test_500_response(self) -> None:
-        """5xx responses are extracted correctly."""
-        exc = _make_http_error(502, "Bad Gateway")
-        status, body = _extract_response_detail(exc)
-        assert status == 502
-        assert body == "Bad Gateway"
-
-
-class TestWrapExceptionResponseLogging:
-    """Tests that _wrap_exception logs response body when available."""
-
-    @patch("mdc_uploader.mdc.logger")
-    def test_logs_response_body_on_http_error(self, mock_logger: MagicMock) -> None:
-        """_wrap_exception logs the response body for HTTPError."""
-        exc = _make_http_error(400, '{"message":"locale br invalid"}')
-        _wrap_exception(exc)
-        # First call should be the response body log
-        calls = mock_logger.error.call_args_list
-        assert any("Response body" in str(c) for c in calls)
-        assert any("locale br invalid" in str(c) for c in calls)
-
-    @patch("mdc_uploader.mdc.logger")
-    def test_no_response_body_log_for_plain_exception(self, mock_logger: MagicMock) -> None:
-        """_wrap_exception does not log response body for non-HTTP exceptions."""
-        exc = ConnectionError("refused")
-        _wrap_exception(exc)
-        calls = mock_logger.error.call_args_list
-        assert not any("Response body" in str(c) for c in calls)
 
 
 class TestOrphanedDraftError:
@@ -297,10 +96,10 @@ class TestCreateAndUpload:
         """Build an MDCClient without real env vars."""
         return MDCClient(api_key="test", api_url="http://test")
 
-    @patch("mdc_uploader.mdc.submit_submission")
-    @patch("mdc_uploader.mdc.update_submission")
-    @patch("mdc_uploader.mdc.upload_dataset_file")
-    @patch("mdc_uploader.mdc.create_submission_draft")
+    @patch("mdc_uploader.mdc.submit_submission", autospec=True)
+    @patch("mdc_uploader.mdc.update_submission", autospec=True)
+    @patch("mdc_uploader.mdc.upload_dataset_file", autospec=True)
+    @patch("mdc_uploader.mdc.create_submission_draft", autospec=True)
     def test_success_full_flow(
         self, mock_draft, mock_upload, mock_update, mock_submit,
     ) -> None:
@@ -323,10 +122,13 @@ class TestCreateAndUpload:
         assert ok is True
         mock_draft.assert_called_once()
         mock_upload.assert_called_once()
+        # Parallel parts, pinned explicitly so an SDK default change cannot alter memory use.
+        assert mock_upload.call_args.kwargs["max_workers"] == UPLOAD_MAX_WORKERS == 4
+        assert mock_upload.call_args.kwargs["part_size"] == UPLOAD_PART_SIZE
         mock_update.assert_called_once()
         mock_submit.assert_called_once()
 
-    @patch("mdc_uploader.mdc.create_submission_draft")
+    @patch("mdc_uploader.mdc.create_submission_draft", autospec=True)
     def test_draft_failure_no_orphan(self, mock_draft) -> None:
         """Draft failure raises directly, no OrphanedDraftError."""
         mock_draft.side_effect = RuntimeError("auth failed")
@@ -336,8 +138,8 @@ class TestCreateAndUpload:
                 "/fake/file.tar.gz", MagicMock(),
             )
 
-    @patch("mdc_uploader.mdc.upload_dataset_file")
-    @patch("mdc_uploader.mdc.create_submission_draft")
+    @patch("mdc_uploader.mdc.upload_dataset_file", autospec=True)
+    @patch("mdc_uploader.mdc.create_submission_draft", autospec=True)
     def test_upload_failure_orphaned_draft(
         self, mock_draft, mock_upload,
     ) -> None:
@@ -354,9 +156,9 @@ class TestCreateAndUpload:
         assert exc_info.value.submission_id == "sub-2"
         assert exc_info.value.file_upload_id is None
 
-    @patch("mdc_uploader.mdc.update_submission")
-    @patch("mdc_uploader.mdc.upload_dataset_file")
-    @patch("mdc_uploader.mdc.create_submission_draft")
+    @patch("mdc_uploader.mdc.update_submission", autospec=True)
+    @patch("mdc_uploader.mdc.upload_dataset_file", autospec=True)
+    @patch("mdc_uploader.mdc.create_submission_draft", autospec=True)
     def test_metadata_400_orphaned_with_ids(
         self, mock_draft, mock_upload, mock_update,
     ) -> None:
@@ -379,10 +181,10 @@ class TestCreateAndUpload:
         assert exc_info.value.file_upload_id == "fup-3"
         assert exc_info.value.response_body == '{"error":"bad locale"}'
 
-    @patch("mdc_uploader.mdc.submit_submission")
-    @patch("mdc_uploader.mdc.update_submission")
-    @patch("mdc_uploader.mdc.upload_dataset_file")
-    @patch("mdc_uploader.mdc.create_submission_draft")
+    @patch("mdc_uploader.mdc.submit_submission", autospec=True)
+    @patch("mdc_uploader.mdc.update_submission", autospec=True)
+    @patch("mdc_uploader.mdc.upload_dataset_file", autospec=True)
+    @patch("mdc_uploader.mdc.create_submission_draft", autospec=True)
     def test_submit_failure_orphaned_with_ids(
         self, mock_draft, mock_upload, mock_update, mock_submit,
     ) -> None:
@@ -410,9 +212,9 @@ class TestResumeAndUpload:
     def _client(self) -> MDCClient:
         return MDCClient(api_key="test", api_url="http://test")
 
-    @patch("mdc_uploader.mdc.submit_submission")
-    @patch("mdc_uploader.mdc.update_submission")
-    @patch("mdc_uploader.mdc.upload_dataset_file")
+    @patch("mdc_uploader.mdc.submit_submission", autospec=True)
+    @patch("mdc_uploader.mdc.update_submission", autospec=True)
+    @patch("mdc_uploader.mdc.upload_dataset_file", autospec=True)
     def test_success_skips_draft_and_finalizes(
         self, mock_upload, mock_update, mock_submit,
     ) -> None:
@@ -437,13 +239,14 @@ class TestResumeAndUpload:
             submission_id="sub-existing",
             state_path="/state/mdc-upload-fr.json",
             part_size=UPLOAD_PART_SIZE,
+            max_workers=UPLOAD_MAX_WORKERS,
             enable_logging=False,
             show_progress=False,
         )
         mock_update.assert_called_once()
         mock_submit.assert_called_once()
 
-    @patch("mdc_uploader.mdc.upload_dataset_file")
+    @patch("mdc_uploader.mdc.upload_dataset_file", autospec=True)
     def test_upload_failure_raises_orphaned_draft(self, mock_upload) -> None:
         """Resume upload failure raises OrphanedDraftError with submission_id."""
         mock_upload.side_effect = RuntimeError("connection lost")
@@ -458,8 +261,8 @@ class TestResumeAndUpload:
         assert exc_info.value.submission_id == "sub-existing"
         assert exc_info.value.file_upload_id is None
 
-    @patch("mdc_uploader.mdc.update_submission")
-    @patch("mdc_uploader.mdc.upload_dataset_file")
+    @patch("mdc_uploader.mdc.update_submission", autospec=True)
+    @patch("mdc_uploader.mdc.upload_dataset_file", autospec=True)
     def test_metadata_failure_orphaned_with_file_upload_id(
         self, mock_upload, mock_update,
     ) -> None:
@@ -486,8 +289,8 @@ class TestRecoverSubmission:
     def _client(self) -> MDCClient:
         return MDCClient(api_key="test", api_url="http://test")
 
-    @patch("mdc_uploader.mdc.submit_submission")
-    @patch("mdc_uploader.mdc.update_submission")
+    @patch("mdc_uploader.mdc.submit_submission", autospec=True)
+    @patch("mdc_uploader.mdc.update_submission", autospec=True)
     def test_recovery_success(
         self, mock_update, mock_submit,
     ) -> None:
@@ -505,7 +308,7 @@ class TestRecoverSubmission:
         assert sub_id == "sub-orphan"
         assert ok is True
 
-    @patch("mdc_uploader.mdc.update_submission")
+    @patch("mdc_uploader.mdc.update_submission", autospec=True)
     def test_recovery_metadata_failure(self, mock_update) -> None:
         """Recovery metadata failure raises OrphanedDraftError."""
         mock_update.side_effect = _make_http_error(
@@ -528,10 +331,10 @@ class TestStreamAndUpload:
     def _client(self, verbose: bool = False) -> MDCClient:
         return MDCClient(api_key="test", api_url="http://test", verbose=verbose)
 
-    @patch("mdc_uploader.mdc.submit_submission")
-    @patch("mdc_uploader.mdc.update_submission")
+    @patch("mdc_uploader.mdc.submit_submission", autospec=True)
+    @patch("mdc_uploader.mdc.update_submission", autospec=True)
     @patch("mdc_uploader.mdc.stream_upload_from_gcs")
-    @patch("mdc_uploader.mdc.create_submission_draft")
+    @patch("mdc_uploader.mdc.create_submission_draft", autospec=True)
     def test_success_full_flow(
         self, mock_draft, mock_stream, mock_update, mock_submit,
     ) -> None:
@@ -543,11 +346,14 @@ class TestStreamAndUpload:
         mock_update.return_value = {}
         mock_submit.return_value = {"submission": {"status": "submitted"}}
 
+        slots = threading.BoundedSemaphore(8)
         sub_id, ok = self._client().stream_and_upload(
             bucket_name="my-bucket",
             blob_path="release/test-en.tar.gz",
             submission=MagicMock(),
             state_path="/tmp/state.json",
+            max_workers=4,
+            part_slots=slots,
         )
         assert sub_id == "sub-s1"
         assert ok is True
@@ -558,12 +364,14 @@ class TestStreamAndUpload:
             submission_id="sub-s1",
             state_path="/tmp/state.json",
             locale="",
+            max_workers=4,
+            part_slots=slots,
         )
         mock_update.assert_called_once()
         mock_submit.assert_called_once()
 
     @patch("mdc_uploader.mdc.stream_upload_from_gcs")
-    @patch("mdc_uploader.mdc.create_submission_draft")
+    @patch("mdc_uploader.mdc.create_submission_draft", autospec=True)
     def test_stream_failure_orphaned_draft(
         self, mock_draft, mock_stream,
     ) -> None:
@@ -578,7 +386,7 @@ class TestStreamAndUpload:
             )
         assert exc_info.value.submission_id == "sub-s2"
 
-    @patch("mdc_uploader.mdc.create_submission_draft")
+    @patch("mdc_uploader.mdc.create_submission_draft", autospec=True)
     def test_draft_failure_no_orphan(self, mock_draft) -> None:
         """Draft failure raises directly, no OrphanedDraftError."""
         mock_draft.side_effect = RuntimeError("auth failed")
@@ -593,10 +401,10 @@ class TestStreamAndUpload:
 class TestVerbosePassthrough:
     """Tests for verbose flag passthrough to SDK."""
 
-    @patch("mdc_uploader.mdc.submit_submission")
-    @patch("mdc_uploader.mdc.update_submission")
-    @patch("mdc_uploader.mdc.upload_dataset_file")
-    @patch("mdc_uploader.mdc.create_submission_draft")
+    @patch("mdc_uploader.mdc.submit_submission", autospec=True)
+    @patch("mdc_uploader.mdc.update_submission", autospec=True)
+    @patch("mdc_uploader.mdc.upload_dataset_file", autospec=True)
+    @patch("mdc_uploader.mdc.create_submission_draft", autospec=True)
     def test_verbose_true_passed_to_sdk(
         self, mock_draft, mock_upload, mock_update, mock_submit,
     ) -> None:
@@ -615,10 +423,10 @@ class TestVerbosePassthrough:
         assert call_kwargs["enable_logging"] is True
         assert call_kwargs["show_progress"] is True
 
-    @patch("mdc_uploader.mdc.submit_submission")
-    @patch("mdc_uploader.mdc.update_submission")
-    @patch("mdc_uploader.mdc.upload_dataset_file")
-    @patch("mdc_uploader.mdc.create_submission_draft")
+    @patch("mdc_uploader.mdc.submit_submission", autospec=True)
+    @patch("mdc_uploader.mdc.update_submission", autospec=True)
+    @patch("mdc_uploader.mdc.upload_dataset_file", autospec=True)
+    @patch("mdc_uploader.mdc.create_submission_draft", autospec=True)
     def test_verbose_false_passed_to_sdk(
         self, mock_draft, mock_upload, mock_update, mock_submit,
     ) -> None:
@@ -636,3 +444,89 @@ class TestVerbosePassthrough:
         call_kwargs = mock_upload.call_args[1]
         assert call_kwargs["enable_logging"] is False
         assert call_kwargs["show_progress"] is False
+
+
+class TestStepRetryPolicy:
+    """Every MDC call goes through call_mdc: a 429 is waited out at every step; a dropped
+    connection is retried only where repeating the call is safe (the upload resumes from its
+    state file, the metadata PATCH is idempotent), never for draft creation or submit."""
+
+    STEPS = (
+        "create_submission_draft", "upload_dataset_file", "update_submission", "submit_submission",
+    )
+
+    def _run(self, failing: str, error: Exception) -> tuple[dict[str, MagicMock], tuple[str, bool]]:
+        mocks: dict[str, MagicMock] = {}
+        results = {
+            "create_submission_draft": {"submission": {"id": "sub-r"}},
+            "upload_dataset_file": MagicMock(fileUploadId="fup-r"),
+            "update_submission": {},
+            "submit_submission": {"submission": {"status": "submitted"}},
+        }
+        patches = [patch(f"mdc_uploader.mdc.{name}", autospec=True) for name in self.STEPS]
+        for name, p in zip(self.STEPS, patches, strict=True):
+            mocks[name] = p.start()
+            mocks[name].side_effect = (
+                [error, results[name]] if name == failing else [results[name]]
+            )
+        try:
+            client = MDCClient(api_key="t", api_url="http://t")
+            out = client.create_and_upload("/f.tar.gz", MagicMock())
+        finally:
+            for p in patches:
+                p.stop()
+        return mocks, out
+
+    @pytest.mark.parametrize("step", STEPS)
+    def test_a_rate_limit_is_waited_out_at_every_step(
+        self, step: str, no_retry_wait: MagicMock
+    ) -> None:
+        mocks, out = self._run(step, RateLimitError(7))
+        assert out == ("sub-r", True)
+        assert mocks[step].call_count == 2
+        no_retry_wait.assert_called_once_with(7.0)
+
+    @pytest.mark.parametrize("step", ["upload_dataset_file", "update_submission"])
+    def test_a_dropped_connection_is_retried_where_repeating_is_safe(
+        self, step: str, no_retry_wait: MagicMock
+    ) -> None:
+        mocks, out = self._run(step, ConnectionError("reset"))
+        assert out == ("sub-r", True)
+        assert mocks[step].call_count == 2
+
+    def test_a_dropped_connection_on_draft_creation_is_not_repeated(self) -> None:
+        with pytest.raises(ConnectionError):
+            self._run("create_submission_draft", ConnectionError("reset"))
+
+    def test_a_dropped_connection_on_submit_is_not_repeated(self) -> None:
+        with pytest.raises(OrphanedDraftError) as raised:
+            self._run("submit_submission", ConnectionError("reset"))
+        assert raised.value.file_upload_id == "fup-r"
+
+
+class TestUploadNewVersion:
+    """upload_new_version: one SDK upload under call_mdc (it resumes from its state file)."""
+
+    @patch("mdc_uploader.mdc.upload_dataset_file", autospec=True)
+    def test_rate_limit_is_waited_out(
+        self, mock_upload: MagicMock, no_retry_wait: MagicMock
+    ) -> None:
+        mock_upload.side_effect = [RateLimitError(9), MagicMock()]
+        client = MDCClient(api_key="t", api_url="http://t")
+        assert client.upload_new_version("/f.tar.gz", "sub") is True
+        assert mock_upload.call_count == 2
+        no_retry_wait.assert_called_once_with(9.0)
+
+    @patch("mdc_uploader.mdc.logger")
+    @patch("mdc_uploader.mdc.upload_dataset_file", autospec=True)
+    def test_failure_logs_the_response_body(
+        self, mock_upload: MagicMock, mock_logger: MagicMock
+    ) -> None:
+        err = _make_http_error(400, '{"message":"locale br invalid"}')
+        mock_upload.side_effect = err
+        with pytest.raises(HTTPError) as raised:
+            MDCClient(api_key="t", api_url="http://t").upload_new_version("/f.tar.gz", "sub")
+        assert raised.value is err
+        assert mock_upload.call_count == 1
+        logged = str(mock_logger.error.call_args_list)
+        assert "Response body" in logged and "locale br invalid" in logged

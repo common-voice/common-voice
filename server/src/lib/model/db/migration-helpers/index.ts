@@ -1,3 +1,5 @@
 export * from './common'
 export * from './accents-variants'
 export * from './datasets'
+export * from './clips'
+export * from './sentences'

@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 
 import httpx
 
-from mdc_disabler.constants import MDC_ORG_ID, MDC_SITE_BASE
+from mdc_disabler.constants import DATASET_ID_PATTERN, MDC_ORG_ID, MDC_SITE_BASE
 from mdc_uploader.gcs import gcs_read_text, gcs_write_text, is_gcs_uri
 from mdc_uploader.log import logger
 
@@ -34,7 +34,7 @@ _NAME_RE = re.compile(r"^Common Voice (Scripted|Spontaneous) Speech (\d+\.\d+) -
 
 # href="/datasets/{id}" with DOTALL to capture anchor inner HTML; caller strips via _TAG_RE.
 _LINK_RE = re.compile(
-    r'href="/datasets/([a-z0-9]{15,})"[^>]*>(.*?)</a>',
+    rf'href="/datasets/({DATASET_ID_PATTERN})"[^>]*>(.*?)</a>',
     re.DOTALL | re.IGNORECASE,
 )
 

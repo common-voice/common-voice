@@ -15,11 +15,11 @@ record-error-too-quiet = Le registration era troppo quiete.
 record-error-empty-recording = Necun audio era capturate. Verifica tu microphono e retenta.
 record-error-unknown-format = Impossibile determinar formato de audio. Tenta usar un navigator differente.
 record-error-uploaded-clip-corrupted =
-    Tu registration audio pare esser corrumpite. Isto pote evenir per:
+    Tu registration audio pare esser corrupte. Isto pote evenir per:
     • problemas de compatibilitate del navigator (tenta usar un navigator differente)
     • problemas de driver audio o de microphono 
     • interruptiones de rete durante le registration
-    Retenta.
+    Retenta registrar.
 record-cancel = Cancellar le re-registration
 record-instruction = { $actionType }<recordIcon></recordIcon> pois lege le phrase in alte voce
 record-stop-instruction = { $actionType }<stopIcon></stopIcon> quando facite
@@ -54,7 +54,7 @@ first-cta-header-text = Gratias pro donar tu registrationes vocal!
 first-cta-subtitle-text = Contante nos re te mesme, tu adjutara le disveloppatores a producer technologias plus inclusive
 why-donate = Perque demanda tu?
 why-donate-explanation-1 = Fornir iste informationes es optional: tu deberea solo adder illo si tu te senti commode. Quando nos publica le insimul de datos, nos pseudonymisa tote le informationes personal, e verifica que le informationes como tu nomine e email non es connectite a informationes demographic como etate o sexo.
-why-donate-explanation-2 = Proque le technologia functiona ben pro totes, le datos que adjuta le disveloppatores a producer technologia debe reflecte un grande varietate de gente. Per exemplo, si nos non include ulle parlantes con un particular accento, pois le technologia non functionara ben pro gente con ille accento. <learnMore>Pro saper plus re perque metadatos importa.</learnMore>
+why-donate-explanation-2 = Proque le technologia functiona ben pro totes, le datos que adjuta le disveloppatores a producer technologia debe reflecter un grande varietate de gente. Per exemplo, si nos non include alcun parlate con un accento particular, pois le technologia non functionara ben pro gente con ille accento. <learnMore>Pro saper plus re perque le metadatos es importante.</learnMore>
 add-information-button = Adder informationes
 continue-speaking-button = No gratias, continuar a parlar
 create-profile-text = Vole tu salvar tu informationes? <createProfile>Crea un profilo</createProfile>

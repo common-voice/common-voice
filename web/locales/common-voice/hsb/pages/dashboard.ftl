@@ -42,17 +42,17 @@ lose-changes-warning = Hdyž nětko přetorhnjeće, zhubiće swoje změny
 build-custom-goal = Swójski cil wutworić
 help-reach-hours-pluralized =
     { $hours ->
-        [one] Pomhajće z wosobinskim cilom{ $hours } hodźinuw rěči { $language } docpěć
-        [two] Pomhajće z wosobinskim cilom{ $hours } hodźinjew rěči { $language } docpěć
-        [few] Pomhajće z wosobinskim cilom{ $hours } hodźinyw rěči { $language } docpěć
-       *[other] Pomhajće z wosobinskim cilom{ $hours } hodźinw rěči { $language } docpěć
+        [one] Pomhajće z wosobinskim cilom { $hours } hodźinu w rěči { $language } docpěć
+        [two] Pomhajće z wosobinskim cilom { $hours } hodźinje w rěči { $language } docpěć
+        [few] Pomhajće z wosobinskim cilom { $hours } hodźiny w rěči { $language } docpěć
+       *[other] Pomhajće z wosobinskim cilom { $hours } hodźin w rěči { $language } docpěć
     }
 help-reach-hours-general-pluralized =
     { $hours ->
-        [one] Pomhajće Common Voice z wosobinskim cilom { $hours } hodźinuw rěči docpěć
-        [two] Pomhajće Common Voice z wosobinskim cilom { $hours } hodźinjew rěči docpěć
-        [few] Pomhajće Common Voice z wosobinskim cilom { $hours } hodźinyw rěči docpěć
-       *[other] Pomhajće Common Voice z wosobinskim cilom { $hours } hodźinw rěči docpěć
+        [one] Pomhajće Common Voice z wosobinskim cilom { $hours } hodźinu w rěči docpěć
+        [two] Pomhajće Common Voice z wosobinskim cilom { $hours } hodźinje w rěči docpěć
+        [few] Pomhajće Common Voice z wosobinskim cilom { $hours } hodźiny w rěči docpěć
+       *[other] Pomhajće Common Voice z wosobinskim cilom { $hours } hodźin w rěči docpěć
     }
 set-a-goal = Cil stajić
 cant-decide = Njemóžeće so rozsudźić?

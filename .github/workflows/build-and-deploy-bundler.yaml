@@ -52,10 +52,43 @@ jobs:
       - name: Run tests
         run: npm test
 
+  uploader_test:
+    name: Uploader Tests
+    if: ${{ inputs.run_tests }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bundler/uploader
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.git_ref }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13' # what the bundler image runs (Debian trixie)
+
+      - name: Install dependencies (hash-checked lock)
+        run: |
+          pip install --require-hashes -r requirements-dev.lock
+          pip install --no-deps -e .
+
+      - name: Run tests
+        run: pytest
+
+      - name: Type check
+        run: mypy src/
+
+      - name: Lint
+        run: ruff check .
+
   build_and_push:
     name: Build and Push Bundler Image
-    needs: [test]
-    if: ${{ always() && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
+    needs: [test, uploader_test]
+    # Both test jobs must pass or be skipped (run_tests=false)
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     runs-on: ubuntu-latest
     environment: build
     permissions:

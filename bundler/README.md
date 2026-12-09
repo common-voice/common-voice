@@ -75,18 +75,19 @@ cd bundler/js/cli    # local
 
 ### Flags
 
-| Flag               | Required                         | Description                                                                                   |
-| ------------------ | -------------------------------- | --------------------------------------------------------------------------------------------- |
-| `-t <type>`        | always                           | Release type: `full`, `delta`, `statistics`, `variants`                                       |
-| `-u <datetime>`    | always                           | End of clip time window                                                                       |
-| `-r <name>`        | always                           | Release name (e.g. `cv-corpus-25.0-2026-03-09`)                                               |
-| `-p <name>`        | `full` only                      | Previous release to bootstrap clips from                                                      |
-| `-d <file or URL>` | `full` only                      | Datasheets JSON filename or URL (see below)                                                   |
-| `-f <datetime>`    | `delta` only                     | Start of clip time window (defaults to epoch)                                                 |
-| `-l <locales...>`  | optional                         | Restrict to specific locales                                                                  |
-| `--license-mode`   | optional (default: `unlicensed`) | `unlicensed`, `licensed`, or `both`                                                           |
-| `--force`          | optional                         | Kill any in-progress run, flush its logs, and re-create all tarballs from scratch (see below) |
-| `--verbosity`      | optional (default: `normal`)     | Output detail: `quiet`, `normal`, `verbose`, `debug` (see below)                              |
+| Flag               | Required                            | Description                                                                                    |
+| ------------------ | ----------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `-t <type>`        | always                              | Release type: `full`, `delta`, `statistics`, `variants`                                        |
+| `-u <datetime>`    | always                              | End of clip time window                                                                        |
+| `-r <name>`        | always                              | Release name (e.g. `cv-corpus-25.0-2026-03-09`)                                                |
+| `-p <name>`        | `full` only                         | Previous release to bootstrap clips from                                                       |
+| `-d <file or URL>` | `full` only                         | Datasheets JSON filename or URL (see below)                                                    |
+| `-f <datetime>`    | `delta` only                        | Start of clip time window (defaults to epoch)                                                  |
+| `-l <locales...>`  | optional                            | Restrict to specific locales                                                                   |
+| `--license-mode`   | optional (default: `unlicensed`)    | `unlicensed`, `licensed`, or `both`                                                            |
+| `--force`          | optional                            | Kill any in-progress run, flush its logs, and re-create all tarballs from scratch (see below)  |
+| `--verbosity`      | optional (default: `normal`)        | Output detail: `quiet`, `normal`, `verbose`, `debug` (see below)                               |
+| `-y, --yes`        | `-l` without `--force`, no terminal | Skip the rerun confirmation (see the `-l` example); only once no job of the release is running |
 
 ### Datasheets (`-d`)
 
@@ -136,6 +137,9 @@ node start-dataset-release.js \
   -t full -u '2026-03-09 23:59:59' \
   -r cv-corpus-25.0-2026-03-09 -p cv-corpus-24.0-2025-12-05 \
   -d 'datasheets-2026-03-09.json' -l en tr de
+# -l without --force asks "Are you sure? ..." on a terminal: its init clears the
+# release's processing guard and resets its counters, so run it only once no job
+# of the release is running. With no terminal it refuses unless --yes is passed.
 
 # Full release -- licensed locales only
 node start-dataset-release.js \
@@ -204,11 +208,11 @@ Surgically re-processes only the specified locales without disrupting the rest o
 
 ### Crash recovery (without `--force`)
 
-If a pod crashes mid-run, K8s restarts it and the worker resumes picking up jobs from the queue. Locales that were being processed by the crashed pod are automatically reclaimed after 20 minutes (stale-entry detection in the processing guard). No manual intervention is needed.
+If a pod crashes mid-run, K8s restarts it and the worker resumes picking up jobs from the queue. A locale the crashed pod was processing is reclaimed when its re-dispatched job finds the processing entry older than 20 minutes. When the entry is still fresh, or the job stalls a second time, the locale has no row and the worker logs the rerun: once no job of the release is running, rerun it with `-l <locale>` (see `DEVELOPER.md`, Crash recovery).
 
 ### End-of-run cleanup
 
-After all locale jobs complete successfully, the bundler automatically:
+After all locale jobs have ended, failed ones included, the bundler automatically:
 
 - Deletes all release-scoped Redis keys (logs, counters, done/processing state)
 - Drains all remaining BullMQ jobs from the queue

@@ -51,6 +51,7 @@ accept-privacy-and-terms = Sunt de acord cu <termsLink>Termenii</termsLink> și 
 ms-MY = Malaeză
 el-CY = Greacă cipriotă
 pt-BR = Portugheză braziliană
+ts-MZ = Xichangana
 
 ## Language search component
 

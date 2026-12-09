@@ -134,14 +134,14 @@ const ANNOUNCEMENTS: AnnouncementItem[] = [
     buttonTextKey: 'announcement-mdc-button-text',
     buttonHref: URLS.MDC_ROOT,
     startDate: '2026-12-05T00:00:00Z',
-    endDate: '2026-12-09T23:59:59Z',
+    endDate: '2026-12-11T23:59:59Z',
   },
   {
     id: 'release-202612',
     textKey: 'announcement-release',
     buttonTextKey: 'announcement-mdc-button-text',
     buttonHref: URLS.MDC_DATASETS,
-    startDate: '2026-12-10T00:00:00Z',
+    startDate: '2026-12-12T00:00:00Z',
     endDate: '2026-12-23T23:59:59Z',
   },
 ]

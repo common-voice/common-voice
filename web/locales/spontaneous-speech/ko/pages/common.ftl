@@ -29,6 +29,7 @@ accept-privacy-and-terms = Common Voice의 <termsLink>약관</termsLink> 및 <pr
 # Locales-Variants
 ms-MY = 바하사 말레이어
 pt-BR = 브라질 포르투갈어
+ts-MZ = 시창가나어
 
 ## Language search component
 
