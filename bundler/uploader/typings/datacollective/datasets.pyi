@@ -1,5 +1,6 @@
-"""Type stubs for datacollective.datasets (v0.5.2)."""
+"""Type stubs for datacollective.datasets (v0.8.1)."""
 
-from typing import Any
+from datacollective.models import DatasetDetails
 
-def get_dataset_details(dataset_id: str) -> dict[str, Any]: ...
+# Sends no API key since 0.8.1: `submissionId` is then absent (owner-only field).
+def get_dataset_details(dataset_id: str) -> DatasetDetails: ...

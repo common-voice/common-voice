@@ -1,12 +1,137 @@
 import * as crypto from 'node:crypto'
+import * as fs from 'node:fs'
+import * as os from 'node:os'
+import * as path from 'node:path'
 
 jest.mock('../infrastructure/redis')
 jest.mock('../infrastructure/queue')
 jest.mock('../infrastructure/storage')
 jest.mock('../infrastructure/database')
 
-import { TSV_COLUMNS, logError } from './clips'
+import { TSV_COLUMNS, fetchAllClipsPipeline, logError } from './clips'
 import { hashClientId } from './clients'
+import { getQueriesDir } from '../config'
+import { streamingQuery } from '../infrastructure/database'
+import { placeholderContexts } from '../test-helpers/sql'
+
+// The text before each placeholder of a query, comments dropped and spaces folded
+describe('fetchAllClipsPipeline: the clip query binds', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'clips-binds-'))
+  afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
+
+  // Votes cast after the cut-off are left out of the counts and the bucket
+  it('binds the cut-off at every created_at bound, and one value per placeholder', async () => {
+    const mockStreamingQuery = streamingQuery as jest.Mock
+    mockStreamingQuery.mockReset()
+    mockStreamingQuery.mockImplementation(() => {
+      throw new Error('stop after the binds')
+    })
+
+    await fetchAllClipsPipeline(
+      'oc',
+      '2026-01-01 00:00:00',
+      '2026-12-04 00:00:00',
+      path.join(tmp, 'clips'),
+      tmp,
+      [],
+    )()
+
+    const [sql, params] = mockStreamingQuery.mock.calls[0]
+    const contexts = placeholderContexts(sql)
+    expect(params).toHaveLength(contexts.length)
+    contexts.forEach((before, i) => {
+      if (/created_at <= $/i.test(before)) {
+        expect(params[i]).toBe('2026-12-04 00:00:00')
+      }
+    })
+    expect(contexts.filter(c => /v\.created_at <= $/i.test(c))).toHaveLength(1)
+    // the vote cut-off, the clip window, the language, the licence three times
+    expect(params).toEqual([
+      '2026-12-04 00:00:00',
+      '2026-01-01 00:00:00',
+      '2026-12-04 00:00:00',
+      'oc',
+      null,
+      null,
+      null,
+    ])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// bundleLocale.sql -- the clip query
+// ---------------------------------------------------------------------------
+
+describe('bundleLocale.sql', () => {
+  const sql = fs
+    .readFileSync(path.join(getQueriesDir(), 'bundleLocale.sql'), 'utf-8')
+    .replace(/--.*$/gm, '')
+    .replace(/\s+/g, ' ')
+
+  // Each clip's votes are counted on their own, so a join that returns several rows per
+  // clip (a speaker's accents, a sentence's terms) does not repeat them
+  it('counts the votes of each clip apart from the other joins', () => {
+    expect(sql).not.toMatch(/\bJOIN votes\b/i)
+    expect(sql).toMatch(
+      /JOIN LATERAL \( SELECT COALESCE\(SUM\(v\.is_valid\), 0\) AS up_votes, COALESCE\(SUM\(NOT v\.is_valid\), 0\) AS down_votes FROM votes v WHERE v\.clip_id = clips\.id AND v\.created_at <= \? \) clip_votes ON TRUE/i,
+    )
+  })
+
+  it('joins no accent rows outside the accent list', () => {
+    expect(sql).not.toMatch(/\bJOIN user_client_accents accents\b/i)
+  })
+
+  // A derived table that groups is built over the whole table, for every language: 37 s of a
+  // 38 s query for a 453-clip language
+  it('joins no grouped derived table', () => {
+    const derived = sql.split(/\bJOIN (?:LATERAL )?\(/i).slice(1).map(body => {
+      let depth = 1
+      let end = 0
+      while (depth > 0 && end < body.length) {
+        if (body[end] === '(') depth++
+        if (body[end] === ')') depth--
+        end++
+      }
+      return body.slice(0, end - 1)
+    })
+    expect(derived.length).toBeGreaterThan(0)
+    for (const body of derived) {
+      expect(body).not.toMatch(/\b(GROUP BY|GROUP_CONCAT)\b/i)
+    }
+  })
+
+  // An unordered list changes with the query plan, so a rebuild would not give the same file
+  it('orders every list it builds', () => {
+    const lists = sql.match(/GROUP_CONCAT\([^()]*\)/gi) ?? []
+    expect(lists).toHaveLength(2)
+    for (const list of lists) {
+      expect(list).toMatch(/\bORDER BY\b/i)
+    }
+  })
+
+  // sentence_domains holds copies of a row, so a clip listed general,general,general and the
+  // stats counted each copy
+  it('lists each domain of the sentence once', () => {
+    expect(sql).toMatch(/GROUP_CONCAT\(DISTINCT d\.domain ORDER BY d\.domain\)/i)
+  })
+
+  // The segment comes from the Target Segments taxonomy, never another term such as a licence
+  it('takes the segment from the Target Segments taxonomy only', () => {
+    expect(sql).toMatch(
+      /SELECT MIN\(tt\.term_name\)[^()]*WHERE te\.sentence_id = clips\.original_sentence_id AND tx\.tax_name = 'Target Segments' \), ''\) AS segment/i,
+    )
+  })
+})
+
+describe('the clip queries', () => {
+  // Only bundleLocale.sql is read; the others carried the same vote count
+  it.each(['deltaBundleLocale.sql', 'fyNl2021-02.sql', 'singleWord.sql'])(
+    '%s is gone',
+    file => {
+      expect(fs.existsSync(path.join(getQueriesDir(), file))).toBe(false)
+    },
+  )
+})
 
 // ---------------------------------------------------------------------------
 // TSV_COLUMNS

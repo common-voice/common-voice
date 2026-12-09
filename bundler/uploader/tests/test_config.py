@@ -284,3 +284,47 @@ class TestUploaderConfigFromCli:
             mdc_api_url=None,
         )
         assert config.no_stream is True
+
+
+class TestPartWorkers:
+    """Streaming: parallel parts only for large tarballs."""
+
+    @staticmethod
+    def _config(**kwargs) -> UploaderConfig:
+        return UploaderConfig.from_cli(
+            release="cv-corpus-25.0-2026-03-09",
+            upload_target="dev",
+            base_dir=None,
+            release_type="full",
+            locales=None,
+            submission_id=None,
+            dry_run=False,
+            verbose=False,
+            mdc_api_key="test",
+            mdc_api_url=None,
+            **kwargs,
+        )
+
+    def test_defaults(self) -> None:
+        config = self._config()
+        assert (config.part_workers, config.part_workers_min_gb, config.max_parts_in_memory) == (
+            4, 10.0, 24,
+        )
+
+    def test_threshold_is_inclusive_gib(self) -> None:
+        config = self._config(part_workers=6, part_workers_min_gb=2.5)
+        gib = 1024**3
+        assert config.part_workers_for(int(2.5 * gib)) == 6
+        assert config.part_workers_for(int(2.5 * gib) - 1) == 1
+        assert config.part_workers_for(0) == 1
+
+    def test_zero_threshold_applies_to_all(self) -> None:
+        assert self._config(part_workers_min_gb=0).part_workers_for(1) == 4
+
+    @pytest.mark.parametrize(
+        "kwargs",
+        [{"part_workers": 0}, {"part_workers_min_gb": -1}, {"max_parts_in_memory": 0}],
+    )
+    def test_rejects_invalid(self, kwargs) -> None:
+        with pytest.raises(ValueError):
+            self._config(**kwargs)

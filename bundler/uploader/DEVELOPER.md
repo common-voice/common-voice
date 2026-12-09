@@ -21,7 +21,8 @@ pipeline.py ------> naming.py (release parsing, path construction)
     |               ThreadPoolExecutor (-j N concurrent workers)
     |
     +--[streaming]--> streaming.py --> GCS range reads --> MDC presigned URLs
-    |                                  (no temp files, 256 MB memory per stream)
+    |                                  (no temp files; large files upload parts in
+    |                                   parallel, shared cap on parts in memory)
     |
     +--[no-stream]--> mdc.py -------> datacollective SDK (upload_dataset_file)
     |                                  (download to temp, then upload)
@@ -69,7 +70,8 @@ Dev and prod use separate MDC accounts. Set the key matching your `-ut` target.
 | `models.py`    | Data models: `Modality`, `UploadResult`, release/job types                                    |
 | `naming.py`    | Release name parsing, tarball/datasheet path construction                                     |
 | `language.py`  | `LanguageRegistry` class -- fetches locale names from CV API + hardcoded extras               |
-| `mdc.py`       | `MDCClient` -- step-by-step SDK calls, resume, recovery, 429 retry                            |
+| `errors.py`    | Error types, `classify_error`, `is_permanent_error`, `call_mdc` (the one MDC call retry policy) |
+| `mdc.py`       | `MDCClient` -- step-by-step SDK calls (each under `call_mdc`), resume, recovery                 |
 | `streaming.py` | GCS-to-MDC direct streaming: range reads -> presigned URL PUTs, resume via state file         |
 | `pipeline.py`  | Per-locale orchestration, streaming/non-streaming routing, concurrency                        |
 | `state.py`     | `BatchState` JSON persistence (thread-safe), orphaned extraction, log-to-storage upload       |
@@ -79,7 +81,7 @@ Dev and prod use separate MDC accounts. Set the key matching your `-ut` target.
 
 ### `mdc_disabler` package (`mdc-disable`)
 
-Companion tool that sets prior dataset versions to private. Reuses the uploader's `log`, `gcs`, `config.resolve_base_dir`, `mdc` (error classes + 429 helpers), and `constants` (`MDC_API_URLS`, `MAX_RETRY_AFTER_SECONDS`). The dependency is one-way: `mdc_disabler` → `mdc_uploader`.
+Companion tool that sets prior dataset versions to private. Reuses the uploader's `log`, `gcs`, `config.resolve_base_dir`, `errors` (`call_mdc` and the error classes), and `constants` (`MDC_API_URLS`, `MAX_RETRY_AFTER_SECONDS`). The dependency is one-way: `mdc_disabler` → `mdc_uploader`.
 
 | Module         | Purpose                                                                                       |
 | -------------- | --------------------------------------------------------------------------------------------- |
@@ -87,7 +89,7 @@ Companion tool that sets prior dataset versions to private. Reuses the uploader'
 | `config.py`    | `DisablerConfig` dataclass, env var + CLI arg resolution                                      |
 | `constants.py` | Org-page host + org id per target (`MDC_SITE_URLS`, `MDC_ORG_IDS`)                            |
 | `org_page.py`  | Org-page scrape + cached GCS snapshot (`OrgDataset`, load/fetch, 48h staleness)               |
-| `client.py`    | `DisableClient` -- resolve dataset id -> submission id, PATCH visibility=private, 429 backoff |
+| `client.py`    | `DisableClient` -- resolve dataset id -> submission id, PATCH visibility=private, via `call_mdc` |
 | `core.py`      | Target selection (modality + exact version), resumable serial disable loop, JSON resume state |
 
 ---
@@ -110,7 +112,9 @@ In GKE, the GCS bucket is mounted as a local filesystem at `/gcs` via the GCSFus
 GCS bucket --[range reads]--> 256 MB chunk --[presigned PUT]--> MDC storage (no disk)
 ```
 
-When `--base-dir` is a `gs://` URI, streaming is the default. Each tarball is read in 256 MB chunks via GCS range reads and each chunk is PUT directly to an MDC presigned URL. No temp files, no disk usage. Supports `-j N` concurrent uploads.
+When `--base-dir` is a `gs://` URI, streaming is the default. Each tarball is read in 256 MB chunks via GCS range reads and each chunk is PUT directly to an MDC presigned URL. The client chooses the part size: `constants.UPLOAD_PART_SIZE` (256 MB) is the only one, on every upload path (since SDK 0.8 the server sends none), and a streaming state file cut at another size starts fresh instead of resuming, so a memory slot is always one such part. No temp files, no disk usage. Supports `-j N` concurrent uploads.
+
+Inside one locale, `stream_upload_from_gcs(max_workers=N)` follows the SDK's `upload_dataset_file` design: the calling thread reads and hashes parts in order (the SHA-256 covers the whole file), a thread pool uploads up to N parts at once, and only the calling thread records ETags and writes the state file. Parts that already ended are recorded before each new part is submitted, so once a part has failed no new part is sent (at most the part being read meanwhile was read in vain); in-flight parts are waited for and saved, and the error is re-raised, so `--resume` skips everything that finished. `pipeline.run_batch` picks N per locale with `UploaderConfig.part_workers_for(file_size)` (`--part-workers` at or above `--part-workers-min-gb`, else 1) and passes one `BoundedSemaphore(--max-parts-in-memory)` to every locale: a slot is held from a part's range read until its buffer is gone. The buffer lives only in the part's one-element `parcel` list. The reader empties it and frees the slot for a part it does not hand off (resumed as done, or an error first). A handed-off part's worker takes the buffer out and returns only once nothing else holds it: it notes the buffer's reference count while it is the sole owner and compares after the PUT, whatever the outcome. The PUT can leave the buffer held: a failed PUT's error holds it (so the worker raises `PartUploadError`, which keeps the error's text, its causes' text (the SDK raises a part's last connection error as the cause), HTTP status and response body as plain values), and after a connection error the SDK's retry loop keeps that error in its own frame, a reference cycle that outlives the call even when a later attempt succeeds. Only then does the worker run `gc.collect()`, one worker at a time (`_COLLECT_LOCK`: a collection started while another thread is collecting returns at once and frees nothing) (and logs a warning if the buffer is still held). The future's done-callback then frees the slot, also for a part cancelled unrun, so no slot leaks and none is freed early.
 
 ### 3. gs:// URI without streaming (--no-stream fallback)
 
@@ -198,7 +202,7 @@ Additionally, `_preserve_sdk_state_local()` copies SDK state from next to the ta
 `language.py` uses a `LanguageRegistry` class to resolve locale codes to English/native name pairs.
 
 1. Fetches all locales from `commonvoice.mozilla.org/api/v1/languagedata`
-2. Appends hardcoded extras for locales missing from the API (el-CY, ms-MY, pt-BR)
+2. Appends hardcoded extras for locales missing from the API (el-CY, ms-MY, pt-BR, ts-MZ)
 3. API entries take priority -- extras only fill gaps
 4. All locales are kept regardless of `is_contributable` flag (SPS locales may have `is_contributable=0`)
 5. API failure is fatal -- language names are required for correct MDC metadata
@@ -389,19 +393,19 @@ ls -t .state/mdc-upload-*.log | tail -n +3 | xargs rm -f
 
 ## Error Handling
 
-### 429 Rate Limiting
+### One Retry Policy per MDC Call (`errors.call_mdc`)
 
-The `MDCClient` in `mdc.py` handles 429 responses:
+Every MDC API call goes through `call_mdc`: draft creation, the file upload (SDK `upload_dataset_file`, new or resumed, and new versions), the streaming path's upload initiation, part URL requests and completion, metadata update, submit, and both `mdc-disable` calls. At most `MDC_CALL_ATTEMPTS` (3) tries per call; `mdc-disable` passes its own (5).
 
-1. Parses the `Retry-After` header from the error message
-2. Waits the specified duration before retrying
-3. If `Retry-After` exceeds 1 hour (3600s), marks the locale as failed
-4. Maximum 3 attempts per API call
-5. On final failure, continues to the next locale (batch never aborts)
+- **429:** the server did nothing, so it is waited out on every call: `Retry-After` (header, else the message, else 60s), unless it exceeds `MAX_RETRY_AFTER_SECONDS` (1h). In streaming, a part's URL request is waited out by that part's worker, so one rate-limited part does not fail the locale.
+- **Transient (5xx, dropped connection, timeout):** the server may have acted, so retried (10s, 30s backoff) only where repeating the call is safe, `idempotent=True`: GETs, the metadata PATCH, and the SDK upload (a second call resumes from its state file). Never for draft creation, upload initiation, completion or submit: a repeat could create a second draft or upload.
+- **Anything else, or the last attempt:** the original error is raised, with its response, and the step's own handling applies (an orphaned draft after step 1).
 
-### Transient Errors (5xx, timeouts)
+The batch loop (`run_batch`, 3 tries) runs above this and tries the whole locale again, without a wait, only when `UploadResult.retryable`.
 
-Retried with exponential backoff: 10s, 30s, 90s. Maximum 3 attempts.
+### Errors a Retry Cannot Help (401, 403, 404, 410)
+
+Never retried, at any level. Since SDK 0.8 these statuses come with no response object, as `AuthenticationError` (401), the builtin `PermissionError` (403), the builtin `FileNotFoundError` (404) and its subclass `ResourceRemovedError` (410); their message holds the request URL, whose ids can contain `500`–`504`, so they are told apart by type, never by text. `is_permanent_error()` in `errors.py` is the one definition; the builtins also cover local file errors (EACCES, ENOENT), which no retry fixes either, and GCS's own `NotFound` / `Forbidden` count the same way. A missing tarball is one of these. Finding a tarball and fetching it are separate steps: `_locate_tarball` runs first in every mode that uploads, before a dry run returns and before a draft exists, checks the local file or GCS object is there (`FileNotFoundError` when not) and reads the datasheet, downloading nothing; `_local_tarball` fetches a local copy only where the SDK uploads a file (`--no-stream`, resume, new version), letting a failed download's own error through (a dropped connection is retried). So a dry run never downloads, a missing blob never leaves an orphaned streaming draft, and `process_locale` classifies every failure in one place. A GCS tarball's temp copy belongs to `process_locale` (`_Download`) from the moment it is complete, so its `finally` removes it whatever fails next; `_local_tarball` removes a partial download itself. `classify_error()` is the one per-call classification, used by `call_mdc`; the batch loop tries a locale again only when `UploadResult.retryable` (not after an orphaned draft or a permanent error). A revoked key or a deleted submission fails each locale once.
 
 ### Orphaned Drafts
 
@@ -419,8 +423,8 @@ By default, unhandled exceptions show a single-line error message. Use `-v` for 
 
 ## Sorting Strategy
 
-**Single-pod mode** (current): locales sorted smallest-first by file size.
-Rationale: completes more locales faster, gives early feedback, and if interrupted the remaining work is concentrated in fewer files.
+**Single-pod mode** (current): locales sorted largest-first by file size.
+Rationale: with `-j N` the largest locales start together, so the batch does not end with one huge locale streaming alone (SCS 27.0: `ps` is 110.7 GB, ~74 min on one stream). Smallest-first finished more locales early but stretched the total time.
 
 **Multi-pod mode** (planned, iteration 2): largest-first via BullMQ queue so big files start processing immediately while smaller ones fill gaps.
 
@@ -452,10 +456,22 @@ All shared type aliases, Literal types, and TypedDicts live in `typedef.py`:
 
 ```bash
 cd bundler/uploader
-python3 -m venv .venv
+python3.13 -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
+pip install --require-hashes -r requirements-dev.lock
+pip install --no-deps -e .
 ```
+
+### Dependency locks
+
+`requirements.lock` (runtime, for a local install) and `requirements-dev.lock` (runtime + dev
+tools, used for local setup and CI) pin every package with hashes, for Linux / Python 3.13. The
+image has its own lock, `bundler/python/requirements.lock`: the whole `/opt/venv` it shares with
+CorporaCreator (pinned by commit in `bundler/python/corporacreator.txt`), constrained to the
+versions `requirements.lock` pins, plus the build backends both packages are built with. After
+changing dependencies in `pyproject.toml`, regenerate all three with the command in each file's
+header (needs [uv](https://docs.astral.sh/uv/); this lock first, the image lock last, from its
+folder), then rebuild the image: its `pip check` covers both packages.
 
 ### Run Tests
 
@@ -467,7 +483,7 @@ python -m pytest tests/ -v
 python -m pytest tests/test_naming.py -v
 
 # Single test
-python -m pytest tests/test_mdc.py::TestWrapException::test_429_detected -v
+python -m pytest tests/test_errors.py::TestClassifyError::test_429_detected -v
 ```
 
 ### Linting and Formatting
@@ -505,19 +521,19 @@ Ruff is the primary linter and formatter (replaces black, isort, flake8). Pylint
 
 Runtime:
 
-- `datacollective>=0.4.5,<1.0` -- MDC Python SDK (150 GB upload limit)
+- `datacollective==0.8.1` -- MDC Python SDK, pinned exactly: we call its private upload
+  functions, so every bump needs `tests/test_sdk_contract.py` and the stubs in `typings/`
 - `click>=8.1` -- CLI framework
-- `tenacity>=8.2` -- retry with backoff
-- `httpx>=0.27` -- HTTP client for language API
+- `httpx>=0.27,<1.0` -- HTTP client for language API
 - `tqdm>=4.66` -- progress bars
 
 GCS support:
 
-- `google-cloud-storage>=2.14` -- used for `gs://` URI mode (see Data Flow above)
+- `google-cloud-storage>=3.17,<4.0` -- used for `gs://` URI mode (see Data Flow above)
 
 Dev:
 
-- `pytest>=8.0`, `pytest-mock>=3.12`
+- `pytest>=9.0,<10.0`, `pytest-mock>=3.12`
 - `ruff>=0.4` -- linting + formatting
 - `mypy>=1.10` -- type checking
 - `types-tqdm>=4.66` -- tqdm type stubs
@@ -600,11 +616,15 @@ The shell wrapper is the primary entry point in both container and local environ
 
 ### Dockerfile additions
 
-The Dockerfile installs the uploader into a dedicated venv at `/opt/venv`:
+The Dockerfile installs the uploader into the venv at `/opt/venv` (shared with CorporaCreator).
+Every package, the build backends included, comes from the image's hash-checked lock; then both
+packages are built from source with those backends, resolving and fetching nothing else:
 
 ```dockerfile
-RUN python3 -m venv /opt/venv \
-    && /opt/venv/bin/pip install --no-cache-dir ./uploader
+RUN pip install --no-cache-dir --require-hashes -r /tmp/python/requirements.lock \
+    && pip install --no-cache-dir --no-deps --no-build-isolation \
+        -r /tmp/python/corporacreator.txt /tmp/uploader/ \
+    && pip check
 ```
 
 The shell script at `src/cli/mdc-upload.sh` must be executable (`chmod +x`). Git tracks this via the `100755` file mode.

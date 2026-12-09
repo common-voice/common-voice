@@ -11,6 +11,7 @@ import { pipe } from 'fp-ts/lib/function'
 import { AppEnv, ProcessLocaleJob, VariantInfo } from '../types'
 import {
   getDatasetBundlerBucketName,
+  getEnvironment,
   getTmpDir,
   RELEASE_LOG_KEY_TTL_SEC,
   redisKeys,
@@ -23,23 +24,19 @@ import { extractTar } from '../infrastructure/tar'
 import { concatFiles } from '../infrastructure/filesystem'
 import { prepareDir } from '../infrastructure/filesystem'
 import { CORPORA_CREATOR_CLIP_SPLIT_FILES, CORPORA_CREATOR_FILES } from '../infrastructure/corporaCreator'
-import { TSV_COLUMNS } from '../core/clips'
-import { flushReleaseLogs } from '../core/releaseLogger'
+import { flushReleaseLogs, ReleaseOutcome } from '../core/releaseLogger'
 import { compressPipeline } from '../core/compress'
 import { uploadDataset } from '../core/upload'
 import { statsPipeline } from '../core/stats'
 import { scanLocaleData } from '../core/localeData'
 import { metadataPipeline } from '../core/metadata'
 import { corporaCreatorPipeline } from '../infrastructure/corporaCreator'
-import { runFilterProblemClips, runPushProblemClips } from '../core/problemClips'
+import { runRuleOfFive } from '../core/ruleOfFive'
 import { cleanUp } from '../core/cleanUp'
 
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
-
-const VARIANT_COL_IDX = TSV_COLUMNS.indexOf('variant')
-const LOCALE_COL_IDX = TSV_COLUMNS.indexOf('locale')
 
 /** CC output files that contain a locale column and need rewriting */
 const CC_FILES_WITH_LOCALE = [...CORPORA_CREATOR_FILES] as string[]
@@ -67,22 +64,32 @@ export const filterClipsTsvForVariant = async (
   const writeStream = fs.createWriteStream(dstClipsTsv, { encoding: 'utf-8' })
   const rl = createInterface({ input: readStream, crlfDelay: Infinity })
 
-  let isHeader = true
+  // Columns are found by header name
+  let variantIdx: number | undefined
+  let localeIdx = -1
   let count = 0
 
   for await (const line of rl) {
-    if (isHeader) {
+    if (variantIdx === undefined) {
+      const header = line.split('\t')
+      variantIdx = header.indexOf('variant')
+      localeIdx = header.indexOf('locale')
+      if (variantIdx === -1 || localeIdx === -1) {
+        rl.close()
+        readStream.destroy()
+        writeStream.destroy()
+        throw Error(`${srcClipsTsv} has no variant or locale column`)
+      }
       writeStream.write(line + '\n')
-      isHeader = false
       continue
     }
     if (!line.trim()) continue
     const cols = line.split('\t')
-    if (cols[VARIANT_COL_IDX] === variantName) {
+    if (cols[variantIdx] === variantName) {
       // HACK: Rewrite locale to compound so CC creates output in the
       // correct subdirectory (CC uses `os.path.join(directory, self.locale)`).
       // This will be undone after CC runs -- see rewriteLocaleColumn call below.
-      cols[LOCALE_COL_IDX] = compoundLocale
+      cols[localeIdx] = compoundLocale
       writeStream.write(cols.join('\t') + '\n')
       count++
     }
@@ -371,12 +378,12 @@ const reconstructClipsTsv = (
   // an earlier pipeline run (e.g. the full release that produced the tarball)
   // would survive tar extraction (clips.tsv is excluded from the tarball) and
   // the CC output rows would be appended to it, doubling the entries.
-  if (fs.existsSync(clipsTsvPath)) {
-    fs.rmSync(clipsTsvPath)
-  }
-
+  // Inside the TaskEither, so a failed removal is a Left like the rest.
   return pipe(
-    TE.Do,
+    TE.tryCatch(
+      () => fs.promises.rm(clipsTsvPath, { force: true }),
+      reason => (reason instanceof Error ? reason : Error(String(reason))),
+    ),
     TE.chain(() => concatFiles(filepaths[0], clipsTsvPath)),
     TE.chain(() =>
       concatFiles(filepaths[1], clipsTsvPath, { skipFirstLine: true }),
@@ -412,19 +419,21 @@ export const processVariants = async (job: Job<ProcessLocaleJob>) => {
     TE.getOrElse(() => T.of(false)),
   )()
 
-  if (!fullExists) {
-    logger.error(
-      'VARIANTS',
-      `[${locale}] Full release tarball not found at ${fullTarGcsPath}. ` +
-        `Run -t full first before -t variants.`,
-    )
-    // Flush error status for each variant so progress counters stay accurate
+  // A failure before the variants: each variant gets its error row with the reason,
+  // so progress counters stay accurate.
+  const failAll = async (reason: string) => {
+    logger.error('VARIANTS', `[${locale}] ${reason}`)
     for (const variant of variants) {
       const env = deriveVariantEnv(job.data, variant, tmpDir)
       env.clipCount = variant.clipCount
-      await flushReleaseLogs(env, 'error')
+      await flushReleaseLogs(env, { error: reason })
     }
-    return
+  }
+
+  if (!fullExists) {
+    return failAll(
+      `Full release tarball not found at ${fullTarGcsPath}. Run -t full first before -t variants.`,
+    )
   }
 
   // 3. Download + extract full release tarball
@@ -442,26 +451,14 @@ export const processVariants = async (job: Job<ProcessLocaleJob>) => {
   )()
 
   if (E.isLeft(downloadResult)) {
-    logger.error('VARIANTS', `[${locale}] Failed to download full tarball: ${String(downloadResult.left)}`)
-    for (const variant of variants) {
-      const env = deriveVariantEnv(job.data, variant, tmpDir)
-      env.clipCount = variant.clipCount
-      await flushReleaseLogs(env, 'error')
-    }
-    return
+    return failAll(`Failed to download full tarball: ${String(downloadResult.left)}`)
   }
 
   // Extract into tmpDir -- tar will recreate the releaseName/locale/ structure
   logger.info('VARIANTS', `[${locale}] Extracting full release tarball`)
   const extractResult = await extractTar(fullTarLocalPath, tmpDir)()
   if (E.isLeft(extractResult)) {
-    logger.error('VARIANTS', `[${locale}] Failed to extract tarball: ${String(extractResult.left)}`)
-    for (const variant of variants) {
-      const env = deriveVariantEnv(job.data, variant, tmpDir)
-      env.clipCount = variant.clipCount
-      await flushReleaseLogs(env, 'error')
-    }
-    return
+    return failAll(`Failed to extract tarball: ${String(extractResult.left)}`)
   }
 
   // The tarball extracts to releaseName/locale/ structure
@@ -472,13 +469,7 @@ export const processVariants = async (job: Job<ProcessLocaleJob>) => {
   logger.info('VARIANTS', `[${locale}] Reconstructing clips.tsv from CC output`)
   const clipsTsvResult = await reconstructClipsTsv(locale, fullReleaseDir)()
   if (E.isLeft(clipsTsvResult)) {
-    logger.error('VARIANTS', `[${locale}] Failed to reconstruct clips.tsv: ${String(clipsTsvResult.left)}`)
-    for (const variant of variants) {
-      const env = deriveVariantEnv(job.data, variant, tmpDir)
-      env.clipCount = variant.clipCount
-      await flushReleaseLogs(env, 'error')
-    }
-    return
+    return failAll(`Failed to reconstruct clips.tsv: ${String(clipsTsvResult.left)}`)
   }
 
   const srcClipsTsv = path.join(fullLocaleDir, 'clips.tsv')
@@ -491,6 +482,19 @@ export const processVariants = async (job: Job<ProcessLocaleJob>) => {
     const compoundLocale = `${locale}-${variant.variantToken}`
     const env = deriveVariantEnv(job.data, variant, tmpDir)
     env.clipCount = variant.clipCount
+    // Every exit below goes through the finally: the working files removed, one log flush
+    let outcome: ReleaseOutcome = { error: 'ended before its outcome' }
+    // A failed step: its log line and its row's reason read the same.
+    const fail = (step: string, err: unknown): ReleaseOutcome => {
+      const reason = `${step} failed: ${String(err)}`
+      logger.error('VARIANTS', `[${compoundLocale}] ${reason}`)
+      return { error: reason }
+    }
+    // Where compress writes a local tarball; a stream to GCS writes none
+    const tarballFilepath = path.join(
+      env.releaseTarballsDirPath,
+      generateTarFilename(compoundLocale, releaseName),
+    )
 
     logger.info('', '-- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --')
     logger.info(
@@ -507,7 +511,7 @@ export const processVariants = async (job: Job<ProcessLocaleJob>) => {
 
         if (isDoneInRedis) {
           logger.info('VARIANTS', `[${compoundLocale}] Already done (Redis), skipping`)
-          await flushReleaseLogs(env, 'skipped')
+          outcome = 'skipped'
           continue
         }
 
@@ -523,7 +527,7 @@ export const processVariants = async (job: Job<ProcessLocaleJob>) => {
           await redisClient.sadd(redisKeys.done(effectiveReleaseName), compoundLocale)
           await redisClient.expire(redisKeys.done(effectiveReleaseName), RELEASE_LOG_KEY_TTL_SEC)
           logger.info('VARIANTS', `[${compoundLocale}] Already exists in GCS, skipping`)
-          await flushReleaseLogs(env, 'skipped')
+          outcome = 'skipped'
           continue
         }
       }
@@ -540,7 +544,7 @@ export const processVariants = async (job: Job<ProcessLocaleJob>) => {
 
       if (matchCount === 0) {
         logger.warn('VARIANTS', `[${compoundLocale}] No clips matched variant "${variant.variantName}", skipping`)
-        await flushReleaseLogs(env, 'skipped')
+        outcome = 'skipped'
         continue
       }
 
@@ -563,26 +567,27 @@ export const processVariants = async (job: Job<ProcessLocaleJob>) => {
         clipPaths = await reconcileClipsTsv(variantClipsTsv, missingSet)
       }
 
-      // 5d. Filter clip_durations.tsv
+      // 5d. Filter clip_durations.tsv (the full archive's, already past the problem-clip
+      // filter) to this variant's clips.
       const variantDurationsPath = path.join(variantDir, 'clip_durations.tsv')
-      const rawDurationInMs = await filterClipDurationsForVariant(
+      const totalDurationInMs = await filterClipDurationsForVariant(
         srcDurationsPath,
         variantDurationsPath,
         clipPaths,
       )
-      logger.info('VARIANTS', `[${compoundLocale}] Total duration: ${rawDurationInMs} ms`)
+      logger.info('VARIANTS', `[${compoundLocale}] Total duration: ${totalDurationInMs} ms`)
 
-      // 5e. Problem-clip filter (reads clip_durations.tsv, rewrites clips.tsv)
-      const problemClipResult = await runFilterProblemClips(rawDurationInMs)(env)()
-      const totalDurationInMs = E.isRight(problemClipResult)
-        ? problemClipResult.right
-        : rawDurationInMs
+      // 5e. The rule of five on this variant's own speakers (the full archive counts all of the language's)
+      const ruleResult = await runRuleOfFive()(env)()
+      if (E.isLeft(ruleResult)) {
+        outcome = fail('Rule of five', ruleResult.left)
+        continue
+      }
 
       // 5f. Run CorporaCreator
       const ccResult = await corporaCreatorPipeline(compoundLocale, env.releaseDirPath)()
       if (E.isLeft(ccResult)) {
-        logger.error('VARIANTS', `[${compoundLocale}] CorporaCreator failed: ${String(ccResult.left)}`)
-        await flushReleaseLogs(env, 'error')
+        outcome = fail('CorporaCreator', ccResult.left)
         continue
       }
 
@@ -612,8 +617,7 @@ export const processVariants = async (job: Job<ProcessLocaleJob>) => {
       )()
 
       if (E.isLeft(compressResult)) {
-        logger.error('VARIANTS', `[${compoundLocale}] Compress failed: ${String(compressResult.left)}`)
-        await flushReleaseLogs(env, 'error')
+        outcome = fail('Compress', compressResult.left)
         continue
       }
 
@@ -623,8 +627,7 @@ export const processVariants = async (job: Job<ProcessLocaleJob>) => {
       if (!cr.streamed) {
         const uploadResult = await uploadDataset(cr.tarballFilepath, effectiveReleaseName)()
         if (E.isLeft(uploadResult)) {
-          logger.error('VARIANTS', `[${compoundLocale}] Upload failed: ${String(uploadResult.left)}`)
-          await flushReleaseLogs(env, 'error')
+          outcome = fail('Upload', uploadResult.left)
           continue
         }
       }
@@ -661,28 +664,26 @@ export const processVariants = async (job: Job<ProcessLocaleJob>) => {
         logger.warn('VARIANTS', `[${compoundLocale}] Failed to scan locale data for stats: ${String(scanResult.left)}`)
       }
 
-      // 5l. Cleanup variant dir + tarball
-      const cleanResult = await cleanUp(
-        compoundLocale,
-        env.releaseDirPath,
-        cr.tarballFilepath,
-      )()
-      if (E.isLeft(cleanResult)) {
-        logger.warn('VARIANTS', `[${compoundLocale}] Cleanup failed: ${String(cleanResult.left)}`)
-      }
-
-      // 5m. Push problem clips
-      await runPushProblemClips()(env)()
-
-      // 5n. Mark done + flush release logs
+      // 5l. Mark done
       await redisClient.sadd(redisKeys.done(effectiveReleaseName), compoundLocale)
       await redisClient.expire(redisKeys.done(effectiveReleaseName), RELEASE_LOG_KEY_TTL_SEC)
-      await flushReleaseLogs(env, 'success')
+      outcome = 'success'
 
       logger.info('VARIANTS', `[${compoundLocale}] Variant completed successfully`)
     } catch (err) {
-      logger.error('VARIANTS', `[${compoundLocale}] Unexpected error: ${String(err)}`)
-      await flushReleaseLogs(env, 'error')
+      outcome = { error: `Unexpected error: ${String(err)}` }
+      logger.error('VARIANTS', `[${compoundLocale}] ${outcome.error}`)
+    } finally {
+      // 5m. Cleanup variant dir + tarball. A failed variant's files stay on a local run
+      // for debugging, as a failed language's do.
+      if (typeof outcome === 'string' || getEnvironment() !== 'local') {
+        const cleanResult = await cleanUp(compoundLocale, env.releaseDirPath, tarballFilepath)()
+        if (E.isLeft(cleanResult)) {
+          logger.warn('VARIANTS', `[${compoundLocale}] Cleanup failed: ${String(cleanResult.left)}`)
+        }
+      }
+      // 5n. Flush release logs
+      await flushReleaseLogs(env, outcome)
     }
   }
 

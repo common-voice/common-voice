@@ -1,12 +1,24 @@
 action-click = နိုပ်
 action-tap = တို့ထိ
 contribute = ပါဝင်ကူညီခြင်း
+review = ပြန်လည်သုံးသပ်ချက်
 skip = ကျော်ရန်
 shortcuts = အလွယ်နည်းများ
 clips-with-count-pluralized =
     { $count ->
        *[other] ကလစ်<bold>{ $count }</bold>ခု
     }
+goal-help-recording = ကျွန်ုပ်တို့ရဲ့ Common Voice { $goalValue } ရည်မှန်းချက်ရဲ့ <goalPercentage></goalPercentage> ကို ရောက်ရှိအောင်  ကို သင်ကူညီပေးခဲ့ပါတယ်။
+goal-help-validation = ကျွန်ုပ်တို့ရဲ့ Common Voice { $goalValue } ရည်မှန်းချက်ရဲ့ <goalPercentage></goalPercentage> ကို ရောက်ရှိအောင်  ကို သင်ကူညီပေးခဲ့ပါတယ်။
+contribute-more = နောက် { $count } ခု လုပ်ဖို့ အဆင်သင့်ဖြစ်ပြီလား။
+speak-empty-state = ဒီဘာသာစကားနဲ့ မှတ်တမ်းတင်ဖို့ စာကြောင်းတွေ ကုန်သွားပါပြီ...
+no-sentences-for-variants = သင့်ဘာသာစကားရဲ့ ဒေသစကားအတွက် စာကြောင်းတွေ ကုန်သွားပါပြီ။ အကယ်၍ သင် စိတ်ဝင်စားပါက သင့်ဘာသာစကားအတွင်းက တခြား ဒေသစကားများကို မြင်ရဖို့ သင့်ဆက်တင်များကို ပြောင်းလဲနိုင်ပါတယ်။
+speak-empty-state-cta = စာကြောင်းများ ထည့်ပါ
+speak-loading-error = သင်ပြောရန် စာကြောင်းများကို ကျွန်ုပ်တို့ ရှာမတွေ့ပါ။ နောက်မှ ထပ်မံကြိုးစားပါ။
+record-button-label = သင့်အသံကို အသံသွင်းပါ။
+share-title-new = အခြားအသံများ ရှာဖွေရန် <bold>ကျွန်ုပ်တို့ကို ကူညီပါ။</bold>
+keep-track-profile = ပရိုဖိုင်ဖန်တီးပြီး သင့်ပံ့ပိုးမှုနှင့် မှတ်တိုင်များကို မှတ်တမ်းတင်ပါ။
+login-to-get-started = စတင်ရန် loginဝင်ပါ သို့မဟုတ် အကောင့်ဖွင့်ပါ
 target-segment-learn-more = ပိုမို လေ့လာရန်
 
 ## Reporting

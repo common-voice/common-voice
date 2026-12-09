@@ -80,6 +80,33 @@ describe('filterClipsTsvForVariant', () => {
     expect(result).not.toContain('b.mp3')
   })
 
+  // The source is CorporaCreator's files: the columns are found by name
+  it('reads the variant and locale columns by name, in any order', async () => {
+    const srcPath = path.join(tmpDir, 'clips.tsv')
+    const dstPath = path.join(tmpDir, 'out', 'clips.tsv')
+    const header = ['path', 'locale', 'variant', 'client_id'].join('\t')
+    const rows = ['a.mp3\tcy\tSouthern Welsh\tx', 'b.mp3\tcy\tNorthern Welsh\ty']
+    fs.writeFileSync(srcPath, [header, ...rows].join('\n') + '\n', 'utf-8')
+
+    const count = await filterClipsTsvForVariant(srcPath, dstPath, 'Southern Welsh', 'cy-southwes')
+
+    expect(count).toBe(1)
+    expect(fs.readFileSync(dstPath, 'utf-8')).toBe(`${header}\na.mp3\tcy-southwes\tSouthern Welsh\tx\n`)
+  })
+
+  it.each([
+    ['variant', 'path\tlocale\na.mp3\tcy\n'],
+    ['locale', 'path\tvariant\na.mp3\tSouthern Welsh\n'],
+  ])('fails on a source with no %s column', async (_column, content) => {
+    const srcPath = path.join(tmpDir, 'clips.tsv')
+    const dstPath = path.join(tmpDir, 'out', 'clips.tsv')
+    fs.writeFileSync(srcPath, content, 'utf-8')
+
+    await expect(
+      filterClipsTsvForVariant(srcPath, dstPath, 'Southern Welsh', 'cy-southwes'),
+    ).rejects.toThrow('no variant or locale column')
+  })
+
   it('rewrites locale column to compound locale', async () => {
     const srcPath = path.join(tmpDir, 'clips.tsv')
     const dstPath = path.join(tmpDir, 'out', 'clips.tsv')

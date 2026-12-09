@@ -5,16 +5,36 @@ import { createInterface } from 'node:readline'
 import { readerTaskEither as RTE, taskEither as TE } from 'fp-ts'
 import { constVoid, pipe } from 'fp-ts/lib/function'
 
-import { AppEnv, ProblemClipReason } from '../types'
+import { AppEnv, ProblemClip, ProblemClipReason } from '../types'
 import {
+  getDatasetBundlerBucketName,
   CLIP_DURATION_WARN_MS,
   MAX_AUDIO_DURATION_MS,
   MIN_AUDIO_DURATION_MS,
+  MIN_AUDIO_SIZE_BYTES,
   RELEASE_LOG_KEY_TTL_SEC,
   redisKeys,
 } from '../config'
 import { redisClient } from '../infrastructure/redis'
 import { logger } from '../infrastructure/logger'
+import { downloadFileFromBucket, uploadToBucket } from '../infrastructure/storage'
+import { sanitizeLicenseName } from './compress'
+
+// ---------------------------------------------------------------------------
+// The exclusion rules: one per measurement, used by the download, the filter and the carry
+// ---------------------------------------------------------------------------
+
+/** The reason a clip of this size in storage is left out, if any. */
+export const sizeExclusion = (bytes: number): ProblemClipReason | undefined =>
+  bytes <= MIN_AUDIO_SIZE_BYTES ? ProblemClipReason.TOO_SMALL : undefined
+
+/** The reason a clip of this duration is left out, if any. */
+export const durationExclusion = (ms: number): ProblemClipReason | undefined =>
+  ms === 0
+    ? ProblemClipReason.DURATION_ZERO
+    : ms > MAX_AUDIO_DURATION_MS
+      ? ProblemClipReason.TOO_LONG
+      : undefined
 
 // ---------------------------------------------------------------------------
 // runFilterProblemClips
@@ -31,7 +51,8 @@ import { logger } from '../infrastructure/logger'
  *      delivered to dataset users reflects only the clean subset.
  * Returns the corrected total duration (raw minus the sum of TOO_LONG durations).
  *
- * No-op for statistics releases only. Runs for full, variants, and delta releases.
+ * Runs for full and delta releases; a variant is cut from the full archive, which it
+ * already filtered. No-op for statistics releases.
  */
 export const runFilterProblemClips = (
   rawDurationInMs: number,
@@ -86,21 +107,12 @@ export const runFilterProblemClips = (
         const excludedClips = new Set<string>()
 
         for (const [clip, durationMs] of durationMap) {
-          if (durationMs === 0) {
+          const excludedFor = durationExclusion(durationMs)
+          if (excludedFor) {
             problemClips.push({
               path: clip,
               locale,
-              reason: ProblemClipReason.DURATION_ZERO,
-              status: 'EXCLUDED',
-              timestamp: now,
-              value: 0,
-            })
-            excludedClips.add(clip)
-          } else if (durationMs > MAX_AUDIO_DURATION_MS) {
-            problemClips.push({
-              path: clip,
-              locale,
-              reason: ProblemClipReason.TOO_LONG,
+              reason: excludedFor,
               status: 'EXCLUDED',
               timestamp: now,
               value: durationMs,
@@ -246,20 +258,112 @@ export const runFilterProblemClips = (
   )
 
 // ---------------------------------------------------------------------------
-// runPushProblemClips
+// The problem-clip file (read by the next full build) and the report rows
 // ---------------------------------------------------------------------------
 
 export const PROBLEM_CLIPS_HEADER = 'path\tlocale\treason\tstatus\ttimestamp\tvalue'
 
+/** One archive's problem clips in the bundler bucket; the next full build reads them. */
+export const problemClipLogPath = (
+  releaseName: string,
+  locale: string,
+  license?: string,
+) =>
+  `${releaseName}/logs/problem-clips/${locale}${license ? `-${sanitizeLicenseName(license)}` : ''}.tsv`
+
+// Reasons measured in the audio itself, by the rule that gives each from its value. A
+// FAILED_DOWNLOAD is not carried: storage is asked again.
+const CARRIED_RULES: ReadonlyMap<string, (value: number) => ProblemClipReason | undefined> = new Map([
+  [ProblemClipReason.TOO_SMALL, sizeExclusion],
+  [ProblemClipReason.TOO_LONG, durationExclusion],
+  [ProblemClipReason.DURATION_ZERO, durationExclusion],
+])
+
 /**
- * Full-release step that serialises `env.problemClips` and:
- *   1. Writes a per-locale TSV file to `<releaseDirPath>/logs/`.
- *   2. Appends each row to the Redis list for cross-pod aggregation.
+ * The excluded clips of an earlier release's archive whose reason today's rule still gives
+ * from the logged value, by clip file name; a row with no value is not kept. No file or a
+ * failed read gives none, with a warning: every clip missing on disk is then asked from
+ * storage (slower, never wrong).
+ */
+export const readCarriedProblemClips = async (
+  releaseName: string,
+  locale: string,
+  license?: string,
+): Promise<Map<string, ProblemClip>> => {
+  const logPath = problemClipLogPath(releaseName, locale, license)
+  const file = await downloadFileFromBucket(getDatasetBundlerBucketName())(logPath)()
+  const carried = new Map<string, ProblemClip>()
+  if (file._tag === 'Left') {
+    logger.warn(
+      'PROBLEM-CLIPS',
+      `[${locale}] No problem-clip file ${logPath} (${file.left.message}): every missing clip is asked from storage`,
+    )
+    return carried
+  }
+  for (const line of file.right.toString('utf-8').split('\n').slice(1)) {
+    const [clipPath, clipLocale, reason, status, timestamp, value] = line.split('\t')
+    const rule = CARRIED_RULES.get(reason)
+    const measured = Number(value)
+    if (status !== 'EXCLUDED' || !rule || !value || rule(measured) !== reason) continue
+    carried.set(clipPath, {
+      path: clipPath,
+      locale: clipLocale,
+      reason: reason as ProblemClipReason,
+      status,
+      timestamp,
+      value: measured,
+    })
+  }
+  return carried
+}
+
+const serialise = (problemClips: ProblemClip[]) =>
+  problemClips.map(
+    ({ path: p, locale: l, reason, status, timestamp, value }) =>
+      `${p}\t${l}\t${reason}\t${status}\t${timestamp}\t${value ?? ''}`,
+  )
+
+/**
+ * Full-release step, right after the problem-clip filter: uploads `env.problemClips` as
+ * this archive's problem-clip file (`problemClipLogPath`), the header alone when there are
+ * none, so the next full build can tell "none" from "no file". It runs before anything of
+ * the archive is published: a failed upload fails the language, and a rerun builds it whole.
+ *
+ * No-op for other releases: a delta's clips are carried by the next full release, and a
+ * variant is cut from the full archive, whose file holds its clips.
+ */
+export const runUploadProblemClips = (): RTE.ReaderTaskEither<AppEnv, Error, void> =>
+  pipe(
+    RTE.ask<AppEnv>(),
+    RTE.chainTaskEitherK(({ type, locale, license, releaseName, problemClips }) => {
+      if (type !== 'full') {
+        return TE.right(constVoid())
+      }
+
+      return TE.tryCatch(async () => {
+        const rows = serialise(problemClips)
+        const logPath = problemClipLogPath(releaseName, locale, license)
+        const tsvContent = [PROBLEM_CLIPS_HEADER, ...rows].join('\n') + '\n'
+        const uploaded = await uploadToBucket(getDatasetBundlerBucketName())(logPath)(
+          Buffer.from(tsvContent, 'utf-8'),
+        )()
+        if (uploaded._tag === 'Left') throw uploaded.left
+        logger.info(
+          'PROBLEM-CLIPS',
+          `[${locale}] Uploaded ${rows.length} problem-clip row(s) to ${logPath}`,
+        )
+      }, err => Error(String(err)))
+    }),
+  )
+
+/**
+ * Full-release step, after the archive is published: appends each row of
+ * `env.problemClips` to the Redis list for cross-pod aggregation, once per built archive.
  *
  * The Redis list is read by `releaseLogger.flushReleaseLogs` which uploads a
  * combined TSV snapshot to GCS every N locales and at the end of the release.
  *
- * No-op for delta and statistics releases, or when there are no problem clips.
+ * No-op for other releases, or when there are no problem clips.
  */
 export const runPushProblemClips = (): RTE.ReaderTaskEither<
   AppEnv,
@@ -268,29 +372,13 @@ export const runPushProblemClips = (): RTE.ReaderTaskEither<
 > =>
   pipe(
     RTE.ask<AppEnv>(),
-    RTE.chainTaskEitherK(({ type, locale, releaseName, releaseDirPath, problemClips }) => {
-      if ((type !== 'full' && type !== 'variants') || problemClips.length === 0) {
+    RTE.chainTaskEitherK(({ type, locale, releaseName, problemClips }) => {
+      if (type !== 'full' || problemClips.length === 0) {
         return TE.right(constVoid())
       }
 
       return TE.tryCatch(async () => {
-        const rows = problemClips.map(
-          ({ path: p, locale: l, reason, status, timestamp, value }) =>
-            `${p}\t${l}\t${reason}\t${status}\t${timestamp}\t${value ?? ''}`,
-        )
-
-        // 1. Write per-locale TSV to local filesystem.
-        const logsDir = path.join(releaseDirPath, 'logs')
-        await fs.promises.mkdir(logsDir, { recursive: true })
-        const tsvContent = [PROBLEM_CLIPS_HEADER, ...rows].join('\n') + '\n'
-        const localPath = path.join(logsDir, `problem-clips-${locale}.tsv`)
-        await fs.promises.writeFile(localPath, tsvContent, 'utf-8')
-        logger.info(
-          'PROBLEM-CLIPS',
-          `[${locale}] Wrote ${rows.length} problem-clip row(s) to ${localPath}`,
-        )
-
-        // 2. Push to Redis for cross-pod aggregation.
+        const rows = serialise(problemClips)
         const key = redisKeys.problemClips(releaseName)
         await redisClient.rpush(key, ...rows)
         await redisClient.expire(key, RELEASE_LOG_KEY_TTL_SEC)

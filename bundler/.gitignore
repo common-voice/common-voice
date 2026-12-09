@@ -31,6 +31,7 @@ build
 *.csv
 *.tsv
 *.txt
+!/python/corporacreator.txt
 *.mp3
 *.tar.gz
 

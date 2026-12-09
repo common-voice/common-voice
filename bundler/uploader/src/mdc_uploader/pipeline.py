@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 import os
+import shutil
 import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass
+from typing import Any
 
 from mdc_uploader import language
 from mdc_uploader.config import UploaderConfig
+from mdc_uploader.constants import UPLOAD_PART_SIZE
+from mdc_uploader.errors import is_permanent_error
 from mdc_uploader.gcs import (
     gcs_list_tarballs,
     gcs_read_text,
@@ -87,7 +92,7 @@ def _build_jobs_gcs(  # pylint: disable=too-many-locals
     jobs: list[LocaleUploadJob] = []
     for locale, size in locale_sizes:
         # For GCS mode, tarball_path is the relative blob path
-        # (downloaded to a temp file in _resolve_file_and_datasheet)
+        # (downloaded to a temp file in _local_tarball)
         tb_blob = f"{subdir}/{tarball_filename(locale, config.release_name, license_name)}"
         ds_blob = datasheet_path("", release_spec, locale, license_name)
 
@@ -116,7 +121,9 @@ def _build_jobs_gcs(  # pylint: disable=too-many-locals
             )
         )
 
-    jobs.sort(key=lambda j: j.file_size)
+    # Largest first: with -j N the big locales start together instead of finishing
+    # alone at the end (SCS 27.0: ps 110.7 GB would otherwise run solo for ~74 min).
+    jobs.sort(key=lambda j: j.file_size, reverse=True)
     return jobs
 
 
@@ -182,7 +189,9 @@ def _build_jobs_local(
             )
         )
 
-    jobs.sort(key=lambda j: j.file_size)
+    # Largest first: with -j N the big locales start together instead of finishing
+    # alone at the end (SCS 27.0: ps 110.7 GB would otherwise run solo for ~74 min).
+    jobs.sort(key=lambda j: j.file_size, reverse=True)
     return jobs
 
 
@@ -198,81 +207,86 @@ def build_jobs(
     return _build_jobs_local(config, release_spec, license_name)
 
 
-def _resolve_file_and_datasheet(
-    job: LocaleUploadJob,
-    base_dir: str,
-) -> tuple[str | None, str, str | None]:  # (tarball_local_path, datasheet_text, error)
-    """Resolve tarball file path and datasheet text.
+@dataclass
+class _Download:
+    """The temp copy of a GCS tarball. process_locale owns it and removes it in its finally."""
 
-    For gs:// URIs: downloads tarball to temp via google-cloud-storage.
-    For local paths (including GCSFuse mounts): reads directly from filesystem.
+    path: str | None = None
 
-    Returns (tarball_local_path_or_None, datasheet_text, error_or_None).
+
+def _tarball_blob(job: LocaleUploadJob, base_dir: str) -> tuple[Any, str]:
+    """The GCS blob of a job's tarball, and its gs:// URI."""
+    from google.cloud import storage as gcs_storage  # noqa: E501,I001  # pylint: disable=import-outside-toplevel
+
+    bucket_name, base_prefix = parse_gcs_uri(base_dir)
+    blob_path = f"{base_prefix}/{job.tarball_path}" if base_prefix else job.tarball_path
+    blob = gcs_storage.Client().bucket(bucket_name).blob(blob_path)
+    return blob, f"gs://{bucket_name}/{blob_path}"
+
+
+def _locate_tarball(job: LocaleUploadJob, base_dir: str) -> str:
+    """Check the job's tarball is there and return its datasheet text; download nothing.
+
+    Runs first in every mode that uploads, before a dry run returns and before a draft
+    exists: a missing tarball fails at once as FileNotFoundError (no retry can help) and
+    leaves nothing behind.
     """
-    tarball_local: str | None = None
-    datasheet_text = ""
-
     if is_gcs_uri(base_dir):
-        # GCS mode: tarball_path is a blob path
-        tmp_dir: str | None = None
-        try:
-            # File must persist for the upload -- caller handles cleanup.
-            from google.cloud import storage as gcs_storage  # noqa: E501,I001  # pylint: disable=import-outside-toplevel
+        blob, uri = _tarball_blob(job, base_dir)
+        if not blob.exists():
+            raise FileNotFoundError(f"GCS blob not found: {uri}")
+    elif not os.path.exists(job.tarball_path):
+        raise FileNotFoundError(f"Tarball not found: {job.tarball_path}")
+    return _read_datasheet(job, base_dir)
 
-            bucket_name, base_prefix = parse_gcs_uri(base_dir)
-            gcs_client = gcs_storage.Client()
-            bucket = gcs_client.bucket(bucket_name)
-            blob_path = f"{base_prefix}/{job.tarball_path}" if base_prefix else job.tarball_path
-            blob = bucket.blob(blob_path)
 
-            if not blob.exists():
-                return None, "", f"GCS blob not found: gs://{bucket_name}/{blob_path}"
-
-            # Use the original tarball filename so MDC logs/stores a meaningful name
-            original_name = os.path.basename(job.tarball_path)
-            tmp_dir = tempfile.mkdtemp()
-            tmp_path = os.path.join(tmp_dir, original_name)
-            blob.download_to_filename(tmp_path)
-            # Drop page cache after download -- large datasets fill the cache
-            # and cause pressure.  The upload re-faults pages on demand.
-            _try_fadvise(tmp_path, getattr(os, "POSIX_FADV_DONTNEED", 0))
-            logger.info("GCS", "[%s] Downloaded %s", job.locale, blob_path)
-            tarball_local = tmp_path
-        except Exception as exc:  # pylint: disable=broad-exception-caught
-            # Clean up temp dir/file on download failure to avoid leaking disk space
-            if tmp_dir:
-                try:
-                    for name in os.listdir(tmp_dir):
-                        os.unlink(os.path.join(tmp_dir, name))
-                    os.rmdir(tmp_dir)
-                except OSError:
-                    pass
-            logger.error("GCS", "[%s] Download failed: %s", job.locale, exc)
-            return None, "", f"GCS download failed: {exc}"
-
-        # Read datasheet
-        if job.datasheet_path:
-            text = gcs_read_text(base_dir, job.datasheet_path)
-            if text:
-                datasheet_text = text
-            else:
-                logger.warning("UPLOAD", "[%s] No datasheet found in GCS", job.locale)
-
-        return tarball_local, datasheet_text, None
-
-    # Local/GCSFuse: paths are filesystem paths
-    tarball_local = job.tarball_path if os.path.exists(job.tarball_path) else None
-
-    if job.datasheet_path and os.path.exists(job.datasheet_path):
-        with open(job.datasheet_path, encoding="utf-8") as f:
-            datasheet_text = f.read()
-    elif job.datasheet_path is None:
+def _read_datasheet(job: LocaleUploadJob, base_dir: str) -> str:
+    """The job's datasheet text, from GCS or the filesystem; "" (logged) when there is none."""
+    if job.datasheet_path is None:
         logger.warning("UPLOAD", "[%s] No datasheet found -- proceeding without", job.locale)
-    else:
+        return ""
+    text: str | None = None
+    if is_gcs_uri(base_dir):
+        text = gcs_read_text(base_dir, job.datasheet_path)
+    elif os.path.exists(job.datasheet_path):
+        with open(job.datasheet_path, encoding="utf-8") as f:
+            text = f.read()
+    if not text:
         logger.warning("UPLOAD", "[%s] Datasheet not found at %s", job.locale, job.datasheet_path)
+    return text or ""
 
-    error = f"Tarball not found: {job.tarball_path}" if tarball_local is None else None
-    return tarball_local, datasheet_text, error
+
+def _local_tarball(job: LocaleUploadJob, base_dir: str, download: _Download) -> str:
+    """The tarball as a local file, for the SDK's file upload; called only to upload.
+
+    Local paths (including GCSFuse mounts) are used as they are. A gs:// tarball is
+    downloaded to a temp file, recorded in *download* as soon as it is complete, so the
+    caller removes it whatever fails next; a partial download is removed here and the
+    download's own error raised, so the caller classifies it by type (a dropped
+    connection is retried, a missing object is not).
+    """
+    if not is_gcs_uri(base_dir):
+        path = job.tarball_path
+    else:
+        blob, uri = _tarball_blob(job, base_dir)
+        # Use the original tarball filename so MDC logs/stores a meaningful name
+        tmp_dir = tempfile.mkdtemp()
+        path = os.path.join(tmp_dir, os.path.basename(job.tarball_path))
+        try:
+            blob.download_to_filename(path)
+        except Exception as exc:
+            # A partial download is still ours: remove it before raising.
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+            logger.error("GCS", "[%s] Download failed: %s", job.locale, exc)
+            raise
+        download.path = path
+        # Drop page cache after download -- large datasets fill the cache
+        # and cause pressure.  The upload re-faults pages on demand.
+        _try_fadvise(path, getattr(os, "POSIX_FADV_DONTNEED", 0))
+        logger.info("GCS", "[%s] Downloaded %s", job.locale, uri)
+    # The upload reads the file once, in order.
+    _try_fadvise(path, getattr(os, "POSIX_FADV_SEQUENTIAL", 0))
+    return path
 
 
 def _cleanup_gcs_temp(
@@ -291,8 +305,6 @@ def _cleanup_gcs_temp(
 
         # Copy state files before touching tarball so they survive on tarball removal failure.
         if tmp_dir and tmp_dir != os.getcwd():
-            import shutil  # pylint: disable=import-outside-toplevel
-
             dest_fname = (
                 _sdk_state_fname(release_name, release_type, locale)
                 if release_name and release_type
@@ -359,8 +371,6 @@ def _preserve_sdk_state_local(
     if not os.path.exists(sdk_state):
         return
     try:
-        import shutil  # pylint: disable=import-outside-toplevel
-
         dest = os.path.join(STATE_DIR, _sdk_state_fname(release_name, release_type, locale))
         os.makedirs(STATE_DIR, exist_ok=True)
         shutil.copy2(sdk_state, dest)
@@ -378,13 +388,7 @@ def _process_orphan_recovery(
     start: float,
 ) -> UploadResult:
     """Steps 3-4 only: recover an orphaned draft without re-downloading the tarball."""
-    datasheet_text = ""
-    if job.datasheet_path:
-        if is_gcs_uri(base_dir):
-            datasheet_text = gcs_read_text(base_dir, job.datasheet_path) or ""
-        elif os.path.exists(job.datasheet_path):
-            with open(job.datasheet_path, encoding="utf-8") as f:
-                datasheet_text = f.read()
+    datasheet_text = _read_datasheet(job, base_dir)
     submission = client.build_submission(
         release_spec=job.release_spec,
         english_name=english_name,
@@ -420,22 +424,12 @@ def _process_resume(
     english_name: str,
     native_name: str,
     base_dir: str,
+    datasheet_text: str,
     start: float,
-) -> tuple[UploadResult, str | None]:
-    """Resume a partial upload from SDK state. Returns (result, tmp_file); caller owns cleanup."""
-    tarball_local, datasheet_text, resolve_error = _resolve_file_and_datasheet(job, base_dir)
-    if tarball_local is None:
-        return UploadResult(
-            locale=job.locale,
-            status="failed",
-            size_bytes=job.file_size,
-            duration_seconds=time.monotonic() - start,
-            error=resolve_error or f"Tarball not found: {job.tarball_path}",
-            attempts=0,
-        ), None
-
-    tmp_file: str | None = tarball_local if is_gcs_uri(base_dir) else None
-    _try_fadvise(tarball_local, getattr(os, "POSIX_FADV_SEQUENTIAL", 0))
+    download: _Download,
+) -> UploadResult:
+    """Resume a partial upload from SDK state. The caller owns *download*'s cleanup."""
+    tarball_local = _local_tarball(job, base_dir, download)
 
     submission = client.build_submission(
         release_spec=job.release_spec,
@@ -464,7 +458,7 @@ def _process_resume(
         size_bytes=job.file_size,
         duration_seconds=time.monotonic() - start,
         attempts=1,
-    ), tmp_file
+    )
 
 
 def process_locale(  # pylint: disable=too-many-return-statements,too-many-branches,too-many-locals
@@ -473,11 +467,17 @@ def process_locale(  # pylint: disable=too-many-return-statements,too-many-branc
     dry_run: bool,
     base_dir: str = "",
     use_streaming: bool = False,
+    part_workers: int = 1,
+    part_slots: threading.Semaphore | None = None,
 ) -> UploadResult:
-    """Process a single locale upload."""
+    """Process a single locale upload.
+
+    *part_workers* and *part_slots* apply to GCS streaming only: parallel parts
+    for this file and the batch-wide cap on parts held in memory.
+    """
     locale = job.locale
     start = time.monotonic()
-    tmp_file: str | None = None  # track temp files for GCS cleanup
+    download = _Download()  # a GCS tarball's temp copy, removed in the finally below
     upload_succeeded = False
 
     try:
@@ -501,120 +501,54 @@ def process_locale(  # pylint: disable=too-many-return-statements,too-many-branc
             upload_succeeded = result.status == "success"
             return result
 
+        # Every other mode uploads the tarball: check it is there first, before a dry
+        # run returns and before a draft exists. Nothing is downloaded yet.
+        datasheet_text = _locate_tarball(job, base_dir)
+        streaming = use_streaming and is_gcs_uri(base_dir)
+
         # Resume mode: reuse existing draft, resume partial multipart upload.
         if job.resume_state_path and job.resume_submission_id:
             if client is None:
                 raise RuntimeError("MDC client required for resume (not dry-run)")
-            result, tmp_file = _process_resume(
-                job, client, english_name, native_name, base_dir, start
+            result = _process_resume(
+                job, client, english_name, native_name, base_dir, datasheet_text, start,
+                download,
             )
             upload_succeeded = result.status == "success"
             return result
 
-        # -- Streaming path: skip download, read datasheet from GCS directly --
-        if use_streaming and is_gcs_uri(base_dir):
-            datasheet_text = ""
-            if job.datasheet_path:
-                datasheet_text = gcs_read_text(base_dir, job.datasheet_path) or ""
-                if not datasheet_text:
-                    logger.warning("UPLOAD", "[%s] No datasheet found in GCS", locale)
-
-            if dry_run:
-                logger.info(
-                    "UPLOAD",
-                    "[%s] DRY RUN (stream) -- would upload %s (%s) as '%s'",
-                    locale,
-                    os.path.basename(job.tarball_path),
-                    format_size(job.file_size),
-                    f"Common Voice {job.release_spec.modality_display} "
-                    f"{job.release_spec.version} - {english_name}",
-                )
-                return UploadResult(
-                    locale=locale,
-                    status="skipped",
-                    size_bytes=job.file_size,
-                    duration_seconds=time.monotonic() - start,
-                )
-
-            if client is None:
-                raise RuntimeError("MDC client required for streaming upload (not dry-run)")
-            submission = client.build_submission(
-                release_spec=job.release_spec,
-                english_name=english_name,
-                native_name=native_name,
+        if dry_run:
+            logger.info(
+                "UPLOAD",
+                "[%s] DRY RUN%s -- would upload %s (%s) as '%s'",
+                locale,
+                " (stream)" if streaming else "",
+                os.path.basename(job.tarball_path),
+                format_size(job.file_size),
+                f"Common Voice {job.release_spec.modality_display} "
+                f"{job.release_spec.version} - {english_name}",
+            )
+            return UploadResult(
                 locale=locale,
-                license_name=job.license_type,
-                datasheet_text=datasheet_text,
-            )
-            tarball_local = None  # no temp file in streaming mode
-        else:
-            # -- Non-streaming path: download to temp, resolve datasheet ------
-            tarball_local, datasheet_text, resolve_error = _resolve_file_and_datasheet(
-                job, base_dir
+                status="skipped",
+                size_bytes=job.file_size,
+                duration_seconds=time.monotonic() - start,
             )
 
-            if tarball_local is None:
-                return UploadResult(
-                    locale=locale,
-                    status="failed",
-                    size_bytes=job.file_size,
-                    duration_seconds=time.monotonic() - start,
-                    error=resolve_error or f"Tarball not found: {job.tarball_path}",
-                    attempts=0,
-                )
-
-            # Track temp file for cleanup in GCS mode
-            if is_gcs_uri(base_dir):
-                tmp_file = tarball_local
-
-            if dry_run:
-                logger.info(
-                    "UPLOAD",
-                    "[%s] DRY RUN -- would upload %s (%s) as '%s'",
-                    locale,
-                    os.path.basename(job.tarball_path),
-                    format_size(job.file_size),
-                    f"Common Voice {job.release_spec.modality_display} "
-                    f"{job.release_spec.version} - {english_name}",
-                )
-                return UploadResult(
-                    locale=locale,
-                    status="skipped",
-                    size_bytes=job.file_size,
-                    duration_seconds=time.monotonic() - start,
-                )
-
-            if client is None:
-                raise RuntimeError("MDC client required for upload (not dry-run)")
-            submission = client.build_submission(
-                release_spec=job.release_spec,
-                english_name=english_name,
-                native_name=native_name,
-                locale=locale,
-                license_name=job.license_type,
-                datasheet_text=datasheet_text,
-            )
-
-            # Sequential readahead hint for non-streaming path.
-            _try_fadvise(tarball_local, getattr(os, "POSIX_FADV_SEQUENTIAL", 0))
+        if client is None:
+            raise RuntimeError("MDC client required for upload (not dry-run)")
+        submission = client.build_submission(
+            release_spec=job.release_spec,
+            english_name=english_name,
+            native_name=native_name,
+            locale=locale,
+            license_name=job.license_type,
+            datasheet_text=datasheet_text,
+        )
 
         if job.submission_id:
-            # Version update: needs local file; download now if streaming left tarball_local=None.
-            if tarball_local is None and is_gcs_uri(base_dir):
-                tarball_local, _, resolve_error = _resolve_file_and_datasheet(
-                    job, base_dir
-                )
-                if tarball_local is None:
-                    return UploadResult(
-                        locale=locale,
-                        status="failed",
-                        size_bytes=job.file_size,
-                        duration_seconds=time.monotonic() - start,
-                        error=resolve_error or "Tarball download failed for version update",
-                        attempts=0,
-                    )
-                tmp_file = tarball_local
-            assert tarball_local is not None
+            # Version update: the SDK uploads a local file (in GCS mode, a download).
+            tarball_local = _local_tarball(job, base_dir, download)
             logger.info(
                 "UPLOAD",
                 "[%s] Uploading new version to %s (%s)",
@@ -645,7 +579,7 @@ def process_locale(  # pylint: disable=too-many-return-statements,too-many-branc
         )
         os.makedirs(os.path.dirname(state_path), exist_ok=True)
 
-        if use_streaming and is_gcs_uri(base_dir):
+        if streaming:
             # Streaming: GCS range reads -> MDC presigned URLs, no temp file.
             bucket_name, base_prefix = parse_gcs_uri(base_dir)
             blob_path = (
@@ -659,12 +593,12 @@ def process_locale(  # pylint: disable=too-many-return-statements,too-many-branc
                 submission=submission,
                 state_path=state_path,
                 locale=locale,
+                max_workers=part_workers,
+                part_slots=part_slots,
             )
         else:
-            if tarball_local is None:
-                raise RuntimeError(f"No local tarball resolved for {locale}")
             submission_id, _ = client.create_and_upload(
-                file_path=tarball_local,
+                file_path=_local_tarball(job, base_dir, download),
                 submission=submission,
                 state_path=state_path,
             )
@@ -696,11 +630,12 @@ def process_locale(  # pylint: disable=too-many-return-statements,too-many-branc
             size_bytes=job.file_size,
             duration_seconds=time.monotonic() - start,
             error=str(exc),
+            permanent_error=is_permanent_error(exc),
         )
     finally:
-        if tmp_file and os.path.exists(tmp_file):
+        if download.path and os.path.exists(download.path):
             _cleanup_gcs_temp(
-                tmp_file, locale, upload_succeeded,
+                download.path, locale, upload_succeeded,
                 job.release_spec.release_name, job.release_type.value,
             )
         elif not upload_succeeded:
@@ -859,7 +794,7 @@ def run_batch(config: UploaderConfig) -> bool:
         if jobs:
             logger.info(
                 "UPLOAD",
-                "Order (smallest-first): %s (%s) -> ... -> %s (%s)",
+                "Order (largest-first): %s (%s) -> ... -> %s (%s)",
                 jobs[0].locale,
                 format_size(jobs[0].file_size),
                 jobs[-1].locale,
@@ -888,6 +823,22 @@ def run_batch(config: UploaderConfig) -> bool:
         elif not use_streaming and config.jobs > 1:
             logger.info("UPLOAD", "Parallel disabled: non-streaming mode uses temp files")
 
+        # Streaming: parallel parts for large tarballs, one memory cap for the batch.
+        part_slots = threading.BoundedSemaphore(config.max_parts_in_memory)
+        if use_streaming:
+            large = [j for j in jobs if config.part_workers_for(j.file_size) > 1]
+            logger.info(
+                "UPLOAD",
+                "Parts: %d in parallel for %d locales >= %.0f GB, 1 for the other %d; "
+                "at most %d parts (%s) in memory",
+                config.part_workers,
+                len(large),
+                config.part_workers_min_gb,
+                len(jobs) - len(large),
+                config.max_parts_in_memory,
+                format_size(config.max_parts_in_memory * UPLOAD_PART_SIZE),
+            )
+
         # Process locales
         progress = batch_progress(len(jobs))
         completed_count = 0
@@ -901,11 +852,10 @@ def run_batch(config: UploaderConfig) -> bool:
                 result = process_locale(
                     job, client, config.dry_run, config.base_dir,
                     use_streaming,
+                    part_workers=config.part_workers_for(job.file_size),
+                    part_slots=part_slots,
                 )
-                if result.status != "failed":
-                    break
-                # Orphaned drafts: don't retry — each retry creates a new draft; use --retry-failed.
-                if result.orphaned_draft:
+                if result.status != "failed" or not result.retryable:
                     break
                 if attempt < max_retries:
                     logger.warning(

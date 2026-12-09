@@ -1,4 +1,4 @@
-import { Worker } from 'bullmq'
+import { Job, Worker } from 'bullmq'
 import { io as IO, taskEither as TE } from 'fp-ts'
 import { pipe, constVoid } from 'fp-ts/lib/function'
 import { processLocale } from './processor'
@@ -10,6 +10,30 @@ import { forceFlushLogs } from '../core/releaseLogger'
 import { applyVerbosity, getVerbosity, logger } from '../infrastructure/logger'
 import { redisClient } from '../infrastructure/redis'
 import { cleanCacheDir } from '../infrastructure/cleanCacheDir'
+
+/** The CLI arguments that rerun a failed job of a language, by job name. */
+const RERUN: Record<string, (locale: string) => string> = {
+  processLocale: locale => `-l ${locale}`,
+  processVariants: locale => `-t variants -l ${locale}`,
+  generateStatistics: locale => `-t statistics -l ${locale}`,
+}
+
+/**
+ * Logs every job BullMQ fails, with its reason. A job that stalls twice is
+ * failed without running again and may have no row, so a language's job also
+ * names its rerun, for once no job of the release is running: a rerun's init
+ * clears the release's processing HASH and resets its counters, which a
+ * running release still relies on.
+ */
+export const logFailedJob = (job: Job | undefined, err: Error): void => {
+  const locale: unknown = job?.data?.locale
+  const rerun = job && typeof locale === 'string' ? RERUN[job.name]?.(locale) : undefined
+  const failed = `${job?.name ?? 'A job'} failed: ${err.message}`
+  logger.error(
+    'WORKER',
+    rerun ? `[${locale}] ${failed}. Once no job of this release is running, rerun it with ${rerun}` : failed,
+  )
+}
 
 export const createWorker: IO.IO<void> = () => {
   const worker = new Worker(
@@ -145,9 +169,11 @@ export const createWorker: IO.IO<void> = () => {
       // Lock & stall settings.
       //
       // Redis uses allkeys-lru eviction, which can evict BullMQ lock keys and
-      // trigger false stall re-dispatches. Correctness is handled by the
-      // processing HASH guard in processor.ts (stale entries are reclaimed),
-      // so re-dispatches are either harmless skips or crash recovery.
+      // trigger false stall re-dispatches. The processing HASH guard in
+      // processor.ts keeps a re-dispatch from running a locale twice: it skips
+      // while the entry is fresh and reclaims it once stale. A skip after the
+      // owner died leaves the locale with no row; it is logged as a warning
+      // with the rerun, and every job BullMQ fails is logged with its rerun.
       //
       // lockDuration is kept moderate to reduce "could not renew lock" log spam.
       // removeOnComplete/Fail keeps Redis lean (fewer keys -> less LRU pressure).
@@ -169,6 +195,8 @@ export const createWorker: IO.IO<void> = () => {
     }
     logger.error('WORKER', `Unexpected error: ${err?.stack ?? msg}`)
   })
+
+  worker.on('failed', logFailedJob)
 
   worker.on('completed', job => {
     switch (job.name) {

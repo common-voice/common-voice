@@ -6,11 +6,12 @@ SELECT
      FROM sentence_metadata sm
      JOIN variants v ON v.id = sm.variant_id
      WHERE sm.sentence_id = s.id
+     ORDER BY sm.id
      LIMIT 1),
     ''
   ) AS variant,
   COALESCE(
-    (SELECT GROUP_CONCAT(DISTINCT d.domain)
+    (SELECT GROUP_CONCAT(DISTINCT d.domain ORDER BY d.domain)
      FROM sentence_domains sd
      JOIN domains d ON sd.domain_id = d.id
      WHERE sd.sentence_id = s.id),
@@ -24,6 +25,7 @@ FROM
   JOIN locales l ON l.id = s.locale_id
 WHERE
   s.is_validated = 1
+  AND s.created_at <= ?
   AND l.name = ?
   AND (
     -- For unlicensed (NULL): exclude sentences with any license

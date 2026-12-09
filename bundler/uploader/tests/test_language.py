@@ -12,7 +12,7 @@ from mdc_uploader.language import LanguageRegistry
 
 
 @pytest.fixture(autouse=True)
-def _reset_language_singleton() -> Generator[None, None, None]:
+def _reset_language_singleton() -> Generator[None]:
     yield
     _lang_module._instance._initialized = False
     _lang_module._instance._registry.clear()
@@ -77,7 +77,7 @@ class TestLanguageRegistryInit:
 
     @patch("mdc_uploader.language.httpx.Client")
     def test_extras_appended(self, mock_client_cls: MagicMock) -> None:
-        """Extras (el-CY, ms-MY, pt-BR) are appended after API fetch."""
+        """Extras (el-CY, ms-MY, pt-BR, ts-MZ) are appended after API fetch."""
         _mock_api(
             mock_client_cls,
             [
@@ -94,6 +94,8 @@ class TestLanguageRegistryInit:
         assert ms["english_name"] == "Bahasa Malay"
         pt = reg.find("pt-BR")
         assert pt["english_name"] == "Brazilian Portuguese"
+        ts = reg.find("ts-MZ")
+        assert ts["english_name"] == "Xichangana"
 
     @patch("mdc_uploader.language.httpx.Client")
     def test_extras_dont_override_api(self, mock_client_cls: MagicMock) -> None:

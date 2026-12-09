@@ -38,12 +38,20 @@ const BAR_WIDTH = 100
 // buildProcessLogRow (exported for unit-testing)
 // ---------------------------------------------------------------------------
 
+/** How a tarball's job ended: an error always carries its reason. */
+export type ReleaseOutcome = 'success' | 'skipped' | { error: string }
+
+/** The process-log status of an outcome. */
+const statusOf = (outcome: ReleaseOutcome): 'success' | 'skipped' | 'error' =>
+  typeof outcome === 'string' ? outcome : 'error'
+
 /** Builds a single TSV row for the process log. Accepts explicit timestamps for testability. */
 export const buildProcessLogRow = (
   env: AppEnv,
   finishTimestamp: string,
-  status: 'success' | 'error' | 'skipped',
+  outcome: ReleaseOutcome,
 ): string => {
+  const status = statusOf(outcome)
   const durationMs =
     new Date(finishTimestamp).getTime() - new Date(env.startTimestamp).getTime()
   const durationSec = (durationMs / TimeUnitsMs.SECOND).toFixed(2)
@@ -53,7 +61,7 @@ export const buildProcessLogRow = (
       ? '0.00'
       : (env.clipCount / (durationMs / TimeUnitsMs.SECOND)).toFixed(2)
   // Sanitize error message for TSV (replace tabs/newlines to keep single-row)
-  const errorMsg = (env.errorMessage ?? '').replace(/[\t\r\n]/g, ' ').slice(0, 500)
+  const errorMsg = (typeof outcome === 'string' ? '' : outcome.error).replace(/[\t\r\n]/g, ' ').slice(0, 500)
   return [
     env.locale,
     env.type,
@@ -75,7 +83,8 @@ export const buildProcessLogRow = (
 // ---------------------------------------------------------------------------
 
 /**
- * Called at the end of every locale job (success, error, or skipped).
+ * Called at the end of every locale job that writes a row (success, error, or
+ * skipped): all but the skip of a locale another pod holds.
  *
  * 1. Pushes a process-log row to the Redis list `scripted:log:process:<releaseName>`.
  * 2. Increments job and clip counters.
@@ -94,16 +103,17 @@ export const buildProcessLogRow = (
  */
 export const flushReleaseLogs = async (
   env: AppEnv,
-  status: 'success' | 'error' | 'skipped',
+  outcome: ReleaseOutcome,
 ): Promise<void> => {
   const { locale, releaseName } = env
+  const status = statusOf(outcome)
 
   try {
     const finishTimestamp = new Date().toISOString()
 
     // 1. Push process-log row (all types, all statuses).
     const logKey = redisKeys.processLog(releaseName)
-    const logRow = buildProcessLogRow(env, finishTimestamp, status)
+    const logRow = buildProcessLogRow(env, finishTimestamp, outcome)
     await redisClient.rpush(logKey, logRow)
     await redisClient.expire(logKey, RELEASE_LOG_KEY_TTL_SEC)
 
@@ -209,17 +219,7 @@ export const flushReleaseLogs = async (
         ? new Date(finishTimestamp).getTime() - new Date(timeStartStr).getTime()
         : 0
 
-      // Count statuses from process-log rows (status is column index 9)
-      let okCount = 0
-      let errCount = 0
-      let skipCount = 0
-      for (const row of logRows) {
-        const cols = row.split('\t')
-        const st = cols[9]
-        if (st === 'success') okCount++
-        else if (st === 'error') errCount++
-        else if (st === 'skipped') skipCount++
-      }
+      const { okCount, skipCount, failed } = summariseTarballs(logRows)
 
       logger.info('', '== == == == == == == == == == == == == == == == == == ==')
       logger.info(
@@ -228,8 +228,11 @@ export const flushReleaseLogs = async (
       )
       logger.info(
         'FINISHED',
-        `processed: ${okCount} | skipped: ${skipCount} | errors: ${errCount} | duration: ${formatEta(elapsedMs)}`,
+        `processed: ${okCount} | skipped: ${skipCount} | errors: ${failed.length} | duration: ${formatEta(elapsedMs)}`,
       )
+      if (failed.length > 0) {
+        logger.error('FINISHED', `${releaseName} | ${failed.length} failed: ${failed.join(', ')}`)
+      }
       logger.info('', '== == == == == == == == == == == == == == == == == == ==')
 
       // 10. End-of-run cleanup, gated on pending groups counter.
@@ -254,6 +257,49 @@ export const flushReleaseLogs = async (
       'RELEASE-LOGGER',
       `[${locale}] Failed to flush release logs: ${String(err)}`,
     )
+  }
+}
+
+/**
+ * The licence in a licensed tarball's path, as generateTarFilename writes it
+ * (sanitised: `CC-BY 4.0` is `CC-BY_4.0`):
+ * `<release>-licensed/<release>-licensed-<locale>-<licence>.tar.gz`.
+ * Undefined for any other path.
+ */
+const licenceOfPath = (path: string, locale: string): string | undefined => {
+  const [dir, file] = path.split('/')
+  if (!file || !dir.endsWith('-licensed')) return undefined
+  const prefix = `${dir}-${locale}-`
+  const name = file.replace(/\.tar\.gz$/, '')
+  return name.startsWith(prefix) ? name.slice(prefix.length) : undefined
+}
+
+/**
+ * The tarballs of a process log, each by its last row: a tarball is its
+ * `final_path`, so a rerun's later row replaces the earlier one. Counts the
+ * successes and skips; lists the failures, sorted, as the locale or
+ * `locale (licence)` for a licensed tarball.
+ */
+const summariseTarballs = (
+  logRows: string[],
+): { okCount: number; skipCount: number; failed: string[] } => {
+  const last = new Map<string, { locale: string; status: string }>()
+  for (const row of logRows) {
+    const cols = row.split('\t')
+    last.set(cols[2], { locale: cols[0], status: cols[9] })
+  }
+  const tarballs = [...last]
+  const failed = tarballs
+    .filter(([, o]) => o.status === 'error')
+    .map(([path, o]) => {
+      const licence = licenceOfPath(path, o.locale)
+      return licence ? `${o.locale} (${licence})` : o.locale
+    })
+    .sort()
+  return {
+    okCount: tarballs.filter(([, o]) => o.status === 'success').length,
+    skipCount: tarballs.filter(([, o]) => o.status === 'skipped').length,
+    failed,
   }
 }
 

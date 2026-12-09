@@ -35,7 +35,7 @@ cs-tag-dataset-name = Datu kopa [{ $datasetName }]
 
 ## Guidelines
 
-learn-how-to-use = Uzziniet, kā lietot šo lapu
+learn-how-to-use = Uzzini, kā izmantot šo lapu
 read-full-guidelines-here = <guidanceLink>Izlasiet visas vadlīnijas šeit</guidanceLink>
 
 ## Answer Page Guidelines

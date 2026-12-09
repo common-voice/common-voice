@@ -50,6 +50,7 @@ accept-privacy-and-terms = Amoneĩ umi <termsLink>Ñe’ẽkuaa</termsLink> ha C
 # Locales-Variants
 ms-MY = Bahasa Malay
 el-CY = Griego Chipriota
+pt-BR = Portugués Brasil-gua
 
 ## Language search component
 

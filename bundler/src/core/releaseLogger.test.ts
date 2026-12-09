@@ -6,6 +6,8 @@ jest.mock('../infrastructure/queue')
 
 import { redisClient } from '../infrastructure/redis'
 import { uploadToBucket } from '../infrastructure/storage'
+import { logger } from '../infrastructure/logger'
+import { generateTarFilename } from './compress'
 
 const mockRedis = redisClient as jest.Mocked<typeof redisClient>
 
@@ -128,7 +130,18 @@ describe('buildProcessLogRow', () => {
   })
 
   it('includes status column', () => {
-    expect(buildProcessLogRow(makeEnv(), FINISH, 'error').split('\t')[9]).toBe('error')
+    expect(buildProcessLogRow(makeEnv(), FINISH, 'skipped').split('\t')[9]).toBe('skipped')
+  })
+
+  it('writes an error with its reason, on one line', () => {
+    const cols = buildProcessLogRow(makeEnv(), FINISH, { error: 'Error: create-corpora exited with code 1:\tValueError\r\nat line 2' }).split('\t')
+    expect(cols[9]).toBe('error')
+    expect(cols[11]).toBe('Error: create-corpora exited with code 1: ValueError  at line 2')
+  })
+
+  it('cuts an error reason to 500 characters', () => {
+    const cols = buildProcessLogRow(makeEnv(), FINISH, { error: 'x'.repeat(600) }).split('\t')
+    expect(cols[11]).toBe('x'.repeat(500))
   })
 
   it('includes problem_clips count', () => {
@@ -285,5 +298,69 @@ describe('flushReleaseLogs', () => {
   it('swallows errors without throwing (protects the locale job)', async () => {
     mockRedis.rpush.mockRejectedValue(new Error('Redis down'))
     await expect(flushReleaseLogs(makeEnv(), 'success')).resolves.toBeUndefined()
+  })
+})
+
+// A failed language is named, not only counted; a tarball's last row decides.
+describe('flushReleaseLogs: FINISHED names the failed languages', () => {
+  const RELEASE = 'cv-corpus-25.0-2026-03-06'
+  const row = (locale: string, status: 'success' | 'error' | 'skipped', uploadPath?: string) =>
+    buildProcessLogRow(
+      makeEnv({ locale, uploadPath: uploadPath ?? `${RELEASE}/${RELEASE}-${locale}.tar.gz` }),
+      FINISH,
+      status === 'error' ? { error: 'Error: failed' } : status,
+    )
+  const finish = async (rows: string[]) => {
+    mockRedis.incr.mockResolvedValue(rows.length)
+    mockRedis.get.mockImplementation(async key => {
+      if (key.includes('last-flush')) return new Date().toISOString()
+      if (key.includes('time:start')) return START
+      return String(rows.length)
+    })
+    mockRedis.lrange.mockResolvedValueOnce([]).mockResolvedValueOnce(rows)
+    await flushReleaseLogs(makeEnv(), 'success')
+  }
+  let errorSpy: jest.SpyInstance
+  let infoSpy: jest.SpyInstance
+
+  beforeEach(() => {
+    mockRedis.lrange.mockReset()
+    mockRedis.rpush.mockReset() // an earlier test leaves it rejecting
+    // One group still running: the cleanup is deferred, not run.
+    Object.assign(mockRedis, { decr: jest.fn(async () => 1) })
+    errorSpy = jest.spyOn(logger, 'error').mockImplementation(() => undefined)
+    infoSpy = jest.spyOn(logger, 'info').mockImplementation(() => undefined)
+  })
+  afterEach(() => {
+    errorSpy.mockRestore()
+    infoSpy.mockRestore()
+  })
+
+  it('names a language whose last row is an error, not one a rerun fixed', async () => {
+    await finish([row('de', 'error'), row('de', 'success'), row('rw', 'error')])
+    expect(errorSpy).toHaveBeenCalledWith('FINISHED', `${RELEASE} | 1 failed: rw`)
+  })
+
+  it('names every failed language, sorted', async () => {
+    await finish([row('rw', 'error'), row('de', 'error')])
+    expect(errorSpy).toHaveBeenCalledWith('FINISHED', `${RELEASE} | 2 failed: de, rw`)
+  })
+
+  it('counts each tarball once, by its last row, as the failed list does', async () => {
+    await finish([row('de', 'error'), row('de', 'success'), row('rw', 'error')])
+    expect(infoSpy).toHaveBeenCalledWith('FINISHED', expect.stringMatching(/^processed: 1 \| skipped: 0 \| errors: 1 \|/))
+  })
+
+  it('names a licensed tarball with the licence as its file name has it', async () => {
+    const licensedRelease = `${RELEASE}-licensed`
+    const licensed = `${licensedRelease}/${generateTarFilename('en', licensedRelease, 'CC-BY 4.0')}`
+    await finish([row('en', 'success'), row('en', 'error', licensed)])
+    expect(errorSpy).toHaveBeenCalledWith('FINISHED', `${RELEASE} | 1 failed: en (CC-BY_4.0)`)
+  })
+
+  it('names nothing when no language failed', async () => {
+    await finish([row('de', 'success'), row('rw', 'skipped')])
+    expect(infoSpy).toHaveBeenCalledWith('FINISHED', expect.stringMatching(/^processed: 1 \| skipped: 1 \| errors: 0/))
+    expect(errorSpy).not.toHaveBeenCalled()
   })
 })

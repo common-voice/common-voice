@@ -1,7 +1,7 @@
 ## Error pages
 
 banner-error-slow-1 = Atvainojamies! Common Voice darbojas lēni. Paldies par interesi!
-banner-error-slow-2 = Mēs saņemam daudz pieprasījumu un pašlaik risinām problēmas.
+banner-error-slow-2 = Mēs saņemam daudz pieprasījumu un pašlaik izmeklējam sarežģījumus.
 banner-error-slow-link = Statusa lapa
 error-something-went-wrong = Piedodiet, kaut kas nogāja greizi
 error-clip-upload = Šī ieraksta augšupielāde joprojām neizdodas. Mēģināt vēlreiz?
