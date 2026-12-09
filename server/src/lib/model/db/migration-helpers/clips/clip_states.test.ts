@@ -405,6 +405,36 @@ describe('recomputeAllClipStates', () => {
     expect((await flags()).s1).toBe(1)
   })
 
+  it('clears a sentence flag when votes validate and then unvalidate its clip between the read and the update', async () => {
+    // s9's only clip is undecided, and its two up votes say validated: the
+    // range read finds it stale at NULL. Before its list runs, live votes
+    // validate it (saveVote stores 1), then two down votes are cast and the
+    // list sets it to NULL before saveVote does: s9 is left with no validated
+    // clip, though the clip was read at NULL.
+    await query("INSERT INTO sentences (id, has_valid_clip) VALUES ('s9', 1)")
+    await addClip('validatedBetween', 's9', null, [1, 1])
+    let raced = false
+    const racing: Query = async (sql, params) => {
+      if (!raced && /^\s*UPDATE clips/.test(sql)) {
+        raced = true
+        await query('UPDATE clips SET is_valid = 1 WHERE id = ?', [
+          ids.validatedBetween,
+        ])
+        await query(
+          "INSERT INTO votes (clip_id, client_id, is_valid) VALUES (?, 'late-0', 0), (?, 'late-1', 0)",
+          [ids.validatedBetween, ids.validatedBetween]
+        )
+      }
+      return query(sql, params)
+    }
+
+    await recomputeAllClipStates(racing, { batchSize: 100 })
+
+    expect(raced).toBe(true)
+    expect((await clip('validatedBetween')).is_valid).toBeNull()
+    expect((await flags()).s9).toBe(0)
+  })
+
   it('counts a NULL vote as neither up nor down, but as a vote', async () => {
     await query("INSERT INTO sentences (id, has_valid_clip) VALUES ('s8', 1)")
     // Two up and two NULL: validated, as two NULL down votes would not allow.
@@ -986,6 +1016,31 @@ describe('restoreClipStateBackup', () => {
     expect(await flags()).toMatchObject({ s1: 0, s3: 0 })
   })
 
+  // The votes changed, but their up and down counts did not: a count would
+  // not see it.
+  it('leaves a clip whose votes changed since, though their counts did not', async () => {
+    // invalidatedNowValid (up, up): a new up vote, and voter-0's goes with
+    // its account.
+    await query(
+      "INSERT INTO votes (clip_id, client_id, is_valid) VALUES (?, 'voter-8', 1)",
+      [ids.invalidatedNowValid]
+    )
+    await query(
+      "DELETE FROM votes WHERE clip_id = ? AND client_id = 'voter-0'",
+      [ids.invalidatedNowValid]
+    )
+    // invalidatedNowUndecided (up, down): each vote is changed the other way.
+    await query('UPDATE votes SET is_valid = 1 - is_valid WHERE clip_id = ?', [
+      ids.invalidatedNowUndecided,
+    ])
+
+    const counts = await restoreClipStateBackup(query, BACKUP)
+
+    expect(counts.clips).toBe(STALE.length - 2)
+    expect((await clip('invalidatedNowValid')).is_valid).toBe(1)
+    expect((await clip('invalidatedNowUndecided')).is_valid).toBeNull()
+  })
+
   it('restores in id lists of 1000 at most', async () => {
     let longestList = 0
     const counting: Query = (sql, params) => {
@@ -994,10 +1049,10 @@ describe('restoreClipStateBackup', () => {
       return query(sql, params)
     }
     await query(
-      'INSERT INTO ?? (id, is_valid, is_valid_after, up_votes, down_votes) VALUES ?',
+      'INSERT INTO ?? (id, is_valid, is_valid_after, votes_digest) VALUES ?',
       [
         BACKUP.clips,
-        Array.from({ length: 2500 }, (_, i) => [1_000_000 + i, 1, null, 0, 0]),
+        Array.from({ length: 2500 }, (_, i) => [1_000_000 + i, 1, null, 0]),
       ]
     )
 
@@ -1016,16 +1071,10 @@ describe('restoreClipStateBackup', () => {
         return query(sql, params)
       }
       await query(
-        'INSERT INTO ?? (id, is_valid, is_valid_after, up_votes, down_votes) VALUES ?',
+        'INSERT INTO ?? (id, is_valid, is_valid_after, votes_digest) VALUES ?',
         [
           BACKUP.clips,
-          Array.from({ length: 1500 }, (_, i) => [
-            1_000_000 + i,
-            1,
-            null,
-            0,
-            0,
-          ]),
+          Array.from({ length: 1500 }, (_, i) => [1_000_000 + i, 1, null, 0]),
         ]
       )
       await query('COMMIT')

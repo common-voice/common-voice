@@ -26,6 +26,13 @@ const STATE_BY_VOTES = `CASE
     WHEN SUM(v.is_valid = 0) >= 2 AND SUM(v.is_valid = 0) > SUM(v.is_valid = 1) THEN 0
   END`
 
+// A fingerprint of a clip's vote rows, over `votes v`: 64 bits of each row's
+// id and value, XORed. Any vote added, deleted or changed changes it (vote ids
+// are unique, so no two rows cancel); its order does not. A clip with no vote
+// gives 0, in a GROUP BY and in a subquery alike.
+const VOTES_DIGEST = `BIT_XOR(CAST(CONV(LEFT(SHA2(
+    CONCAT(v.id, ':', COALESCE(v.is_valid, 'n')), 256), 16), 16, 10) AS UNSIGNED))`
+
 // HAVING sees c.is_valid only through the select list: every query that uses
 // these conditions selects c.is_valid.
 
@@ -39,8 +46,11 @@ const CHANGED = `NOT (${VOTE_DRIVEN})`
 // not the one its votes give, and it has a vote or is stored as validated. An
 // invalidated clip with no vote stays as it is. An invalidated clip with a
 // vote is recomputed even when markInvalid set it: the stored state does not
-// say which wrote it, and bucket.ts marks a broken file again the next time it
-// would serve it.
+// say which wrote it. Made undecided, it goes back to the listen pool, and
+// bucket.ts checks its file again before serving it. Made validated (two or
+// more up votes), it is not served and its file is not checked again: such a
+// 0 comes from a storage error or from serving an already validated clip, so
+// the file is most likely good, and the release reads only the votes.
 const STALE = `${CHANGED} AND (COUNT(v.id) > 0 OR c.is_valid = 1)`
 
 const staleClips = (where: string) => `
@@ -55,8 +65,7 @@ const staleClips = (where: string) => `
 const changing = (having: string) => `
   SELECT c.id, c.is_valid AS state_now, c.validated_at AS validated_at_now,
     ${STATE_BY_VOTES} AS state,
-    COALESCE(SUM(v.is_valid = 1), 0) AS up_votes,
-    COALESCE(SUM(v.is_valid = 0), 0) AS down_votes
+    ${VOTES_DIGEST} AS votes_digest
   FROM clips c
   LEFT JOIN votes v ON v.clip_id = c.id
   WHERE c.id IN (?)
@@ -73,14 +82,14 @@ const updateClips = (having: string) => `
       upd.is_valid = t.state`
 
 // A clip's state and validated_at before the change, the state written, and
-// the up and down votes it was written from. A clip changed twice keeps the
+// the fingerprint of the votes it was written from. A clip changed twice keeps the
 // state it had before the first change, and the rest of the last change.
 const backUpClips = (having: string) => `
-  INSERT INTO ?? (id, is_valid, validated_at, is_valid_after, up_votes, down_votes)
-  SELECT t.id, t.state_now, t.validated_at_now, t.state, t.up_votes, t.down_votes
+  INSERT INTO ?? (id, is_valid, validated_at, is_valid_after, votes_digest)
+  SELECT t.id, t.state_now, t.validated_at_now, t.state, t.votes_digest
   FROM (${changing(having)}) t
   ON DUPLICATE KEY UPDATE is_valid_after = VALUES(is_valid_after),
-    up_votes = VALUES(up_votes), down_votes = VALUES(down_votes)`
+    votes_digest = VALUES(votes_digest)`
 
 // A sentence whose flag says it has a validated clip, and that has none left.
 // The flag is only cleared here: setting it on a sentence would drop its
@@ -132,11 +141,12 @@ export const clearValidClipFlags = (
 ): Promise<number> => clearFlags(query, sentenceIds)
 
 // Writes the given stale clips, and clears the flag of the sentences they
-// leave with no validated clip. The update skips a clip that a vote cast since
-// the read made agree with its state again; the flag is cleared from what the
-// update left, so such a clip keeps its sentence's flag. A sentence whose
-// clips span two calls is cleared by the second: the first has written its
-// clips by then.
+// leave with no validated clip. Every decision is made from reads in the
+// caller's transaction, not from the given rows: the update keeps only the
+// clips that still meet having, and every sentence of the list is checked,
+// whatever state its clip was read in, since a vote can change a clip after
+// the read. A sentence whose clips span two calls is cleared by the second:
+// the first has written its clips by then.
 const write = async (
   query: Query,
   stale: StaleClip[],
@@ -147,11 +157,9 @@ const write = async (
   if (backup) await query(backUpClips(having), [backup.clips, ids])
   const clips = (await query(updateClips(having), [ids])).affectedRows
 
-  const losing = stale.filter(r => Number(r.state_now) === 1)
-  if (losing.length === 0) return { clips, sentences: 0 }
   const sentences = await clearFlags(
     query,
-    losing.map(r => r.sentence_id),
+    stale.map(r => r.sentence_id),
     backup
   )
   return { clips, sentences }
@@ -279,7 +287,8 @@ export const recomputeAllClipStates = async (
 /**
  * Creates the backup tables recomputeAllClipStates fills, when they are
  * missing: a changed clip's id, its state and validated_at before the change,
- * the state written and the up and down votes it was written from; a cleared
+ * the state written and the fingerprint of the votes it was written from
+ * (VOTES_DIGEST); a cleared
  * sentence's id. The columns taken from clips and sentences are copied, so
  * their types and collation are the same.
  */
@@ -289,8 +298,7 @@ export const createClipStateBackup = async (
 ): Promise<void> => {
   await query(
     `CREATE TABLE IF NOT EXISTS ?? (
-       up_votes int unsigned DEFAULT NULL,
-       down_votes int unsigned DEFAULT NULL,
+       votes_digest bigint unsigned DEFAULT NULL,
        PRIMARY KEY (id)
      )
      SELECT id, is_valid, validated_at, is_valid AS is_valid_after
@@ -321,8 +329,9 @@ const nextIds = async (
 /**
  * Puts back what recomputeAllClipStates changed, from the backup tables: a
  * clip's state and validated_at, where the clip still holds the state the
- * recompute wrote and still has the up and down votes it was written from (a
- * vote cast, changed or deleted since decided it anew, and it stays), and a
+ * recompute wrote and its votes are still the ones it was written from, by
+ * their fingerprint (a vote cast, changed or deleted since decided it anew,
+ * and it stays), and a
  * sentence's flag, where it is still cleared and the sentence has a validated
  * clip again. Returns how many of each it put back. Each list of 1,000 is one
  * statement in its own transaction (run again on a deadlock), so a live vote
@@ -345,13 +354,8 @@ export const restoreClipStateBackup = async (
             `UPDATE clips c INNER JOIN ?? b ON b.id = c.id
              SET c.is_valid = b.is_valid, c.validated_at = b.validated_at
              WHERE b.id IN (?) AND c.is_valid <=> b.is_valid_after
-               AND b.up_votes = (
-                 SELECT COUNT(*) FROM votes v
-                 WHERE v.clip_id = c.id AND v.is_valid = 1
-               )
-               AND b.down_votes = (
-                 SELECT COUNT(*) FROM votes v
-                 WHERE v.clip_id = c.id AND v.is_valid = 0
+               AND b.votes_digest = (
+                 SELECT ${VOTES_DIGEST} FROM votes v WHERE v.clip_id = c.id
                )`,
             [tables.clips, ids]
           )
