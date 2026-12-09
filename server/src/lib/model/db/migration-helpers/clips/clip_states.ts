@@ -27,9 +27,12 @@ const STATE_BY_VOTES = `CASE
   END`
 
 // A fingerprint of a clip's vote rows, over `votes v`: 64 bits of each row's
-// id and value, XORed. Any vote added, deleted or changed changes it (vote ids
-// are unique, so no two rows cancel); its order does not. A clip with no vote
-// gives 0, in a GROUP BY and in a subquery alike.
+// id and value, XORed. Any vote added or deleted, or left with another value,
+// changes it (vote ids are unique, so no two rows cancel); its order does not.
+// A vote recast with the same value, or changed and changed back, keeps its
+// row and value (saveVote updates the row in place), and does not: nothing in
+// votes or clips records it. A clip with no vote gives 0, in a GROUP BY and in
+// a subquery alike.
 const VOTES_DIGEST = `BIT_XOR(CAST(CONV(LEFT(SHA2(
     CONCAT(v.id, ':', COALESCE(v.is_valid, 'n')), 256), 16), 16, 10) AS UNSIGNED))`
 
@@ -329,10 +332,11 @@ const nextIds = async (
 /**
  * Puts back what recomputeAllClipStates changed, from the backup tables: a
  * clip's state and validated_at, where the clip still holds the state the
- * recompute wrote and its votes are still the ones it was written from, by
- * their fingerprint (a vote cast, changed or deleted since decided it anew,
- * and it stays), and a
- * sentence's flag, where it is still cleared and the sentence has a validated
+ * recompute wrote and its vote rows (ids and values) are still the ones it was
+ * written from, by their fingerprint (VOTES_DIGEST): a vote cast or deleted
+ * since, or left with another value, decided it anew, and it stays. A vote
+ * recast with the same value, or changed and changed back, leaves no trace,
+ * and the clip is put back. And a sentence's flag, where it is still cleared and the sentence has a validated
  * clip again. A clip put back out of validated can leave its sentence with
  * none: each clip list rechecks the sentences of its clips in the same
  * transaction, and clears the flag where no validated clip is left (not
