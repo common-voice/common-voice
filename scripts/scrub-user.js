@@ -204,24 +204,18 @@ const deleteUserRecords = async (
       // Locking reads: the account and its votes as they are now, not as a
       // snapshot, held until the transaction ends, so none changes unseen; the
       // helpers' reads are locking ones too. The account must be the one
-      // shown: its client ids, and its clip count, a plain read that sees the
-      // clips as they are once the account is locked.
+      // shown: its client ids. Its clips are not held: one recorded while the
+      // scrub runs is the account's too, and goes with the rest (the report
+      // names how many).
       const ids = (
         await connectAsync(
           'SELECT client_id FROM user_clients WHERE email = ? FOR UPDATE',
           [userStats.email]
         )
       ).map(r => r.client_id)
-      const [{ clipCount }] = await connectAsync(
-        'SELECT COUNT(*) AS clipCount FROM clips WHERE client_id IN (?)',
-        [ids.length ? ids : ['']]
-      )
-      if (
-        !sameIds(ids, userStats.ids) ||
-        Number(clipCount) !== userStats.clipTotal
-      )
+      if (!sameIds(ids, userStats.ids))
         throw new Error(
-          `The account of ${userStats.email} changed after it was shown (its client_ids or its clips): nothing was deleted for it or the emails after it. Run the script again from this email.`
+          `The account of ${userStats.email} changed after it was shown (its client_ids): nothing was deleted for it or the emails after it. Run the script again from this email.`
         )
 
       const votedClipIds = (
@@ -322,8 +316,13 @@ const deleteUserRecords = async (
   deletionSummary.emails.push(userStats.email)
 
   if (result.deletedClips) {
+    const recordedSince = result.deletedClips - userStats.clipTotal
     console.log(
-      `Records for ${result.deletedClips} clips were deleted: ${result.clearedByClips} sentences lost their validated clip.\n`
+      `Records for ${result.deletedClips} clips were deleted${
+        recordedSince > 0
+          ? ` (${recordedSince} recorded after the account was shown)`
+          : ''
+      }: ${result.clearedByClips} sentences lost their validated clip.\n`
     )
     deletionSummary.s3Ids.push(...userStats.ids)
     if (userStats.inPastDataset)
