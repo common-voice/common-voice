@@ -187,6 +187,10 @@ tags-unclear = Net değil
 tags-noise = Gürültü
 tags-laugh-explanation = Gülme sesi.
 tags-unclear-explanation = Anlaşılamayan bir sözcük ya da sözcük dizisi.
+# Note: do not translate any tag, like [noise] or [laugh]
+special-tags-example-2 =
+    Ondan sonra [gürültü] tatile gittim.
+    Gerçi [gürültü] [kahkaha] tam da tatil denemez [kahkaha]
 transcribe-the-audio-subheader-4-explanation-1-example = Onun adı <underline>Mu- Mus-</underline> Mustafa.
 transcribe-the-audio-subheader-4-explanation-2 = Bazen konuşmacılar bir kelimenin kendisini ya da bir kısmını tekrarlar. Bunların da yazıya geçirilmesi gerekir. Örnek:
 transcribe-the-audio-subheader-4-explanation-2-example = Sonra da yatak odasına <underline>gi- gi- git-</underline> gittim
