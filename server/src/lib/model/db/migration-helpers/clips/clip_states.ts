@@ -333,9 +333,12 @@ const nextIds = async (
  * their fingerprint (a vote cast, changed or deleted since decided it anew,
  * and it stays), and a
  * sentence's flag, where it is still cleared and the sentence has a validated
- * clip again. Returns how many of each it put back. Each list of 1,000 is one
- * statement in its own transaction (run again on a deadlock), so a live vote
- * waits for one list at most, whatever the connection's autocommit.
+ * clip again. A clip put back out of validated can leave its sentence with
+ * none: each clip list rechecks the sentences of its clips in the same
+ * transaction, and clears the flag where no validated clip is left (not
+ * counted). Returns how many of each it put back. Each list of 1,000 runs in
+ * its own transaction (run again on a deadlock), so a live vote waits for one
+ * list at most, whatever the connection's autocommit.
  */
 export const restoreClipStateBackup = async (
   query: Query,
@@ -348,9 +351,15 @@ export const restoreClipStateBackup = async (
     ids = await nextIds(query, tables.clips, ids[ids.length - 1])
   )
     counts = add(counts, {
-      clips: (
-        await runInTransaction(query, () =>
-          query(
+      clips: await runInTransaction(query, async () => {
+        const sentenceIds = (
+          await query(
+            'SELECT DISTINCT original_sentence_id AS id FROM clips WHERE id IN (?)',
+            [ids]
+          )
+        ).map((r: { id: string }) => r.id)
+        const restored = (
+          await query(
             `UPDATE clips c INNER JOIN ?? b ON b.id = c.id
              SET c.is_valid = b.is_valid, c.validated_at = b.validated_at
              WHERE b.id IN (?) AND c.is_valid <=> b.is_valid_after
@@ -359,8 +368,10 @@ export const restoreClipStateBackup = async (
                )`,
             [tables.clips, ids]
           )
-        )
-      ).affectedRows,
+        ).affectedRows
+        await clearFlags(query, sentenceIds)
+        return restored
+      }),
       sentences: 0,
     })
   for (

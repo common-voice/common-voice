@@ -1041,6 +1041,18 @@ describe('restoreClipStateBackup', () => {
     expect((await clip('invalidatedNowUndecided')).is_valid).toBeNull()
   })
 
+  // s5 had no validated clip; the migration validated invalidatedNowValid,
+  // and a recording since set s5's flag from it, as saveClip does. Putting
+  // the clip back to invalidated leaves s5 with no validated clip.
+  it('clears the flag of a sentence whose last validated clip it puts back out of validated', async () => {
+    await query("UPDATE sentences SET has_valid_clip = 1 WHERE id = 's5'")
+
+    await restoreClipStateBackup(query, BACKUP)
+
+    expect((await clip('invalidatedNowValid')).is_valid).toBe(0)
+    expect((await flags()).s5).toBe(0)
+  })
+
   it('restores in id lists of 1000 at most', async () => {
     let longestList = 0
     const counting: Query = (sql, params) => {
