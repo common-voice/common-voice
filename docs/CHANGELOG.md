@@ -33,11 +33,25 @@
 
 ### Changes merged after current release
 
+- Update Dec. 2026 release announcement date by [@moz-bozden](https://github.com/moz-bozden) in [#5600](https://github.com/common-voice/common-voice/pull/5600) (in v.1.161.1)
+- Bundler: Recompute clip and sentence states after votes are deleted by [@moz-bozden](https://github.com/moz-bozden) in [#5599](https://github.com/common-voice/common-voice/pull/5599) (in v.1.161.1)
+- Bundler: Never end a language silently by [@moz-bozden](https://github.com/moz-bozden) in [#5598](https://github.com/common-voice/common-voice/pull/5598) (in v.1.161.1)
+- Bundler: Fix minor bundler problems by [@moz-bozden](https://github.com/moz-bozden) in [#5597](https://github.com/common-voice/common-voice/pull/5597) (in v.1.161.1)
+- Chore: Update bundler and uploader dependencies, speed up large uploads, and add the `ts-MZ` uploader locale by [@moz-bozden](https://github.com/moz-bozden) in [#5593](https://github.com/common-voice/common-voice/pull/5593), [#5591](https://github.com/common-voice/common-voice/pull/5591) (in v.1.161.1)
+
 #### Data Changes after current release
+
+- Welcome to new language Wu Chinese (`wuu`) (in v.1.161.1)
 
 #### Spontaneous Speech Changes after current release
 
+- Update Dec. 2026 release date by [@moz-bozden](https://github.com/moz-bozden) in [#572](https://github.com/common-voice/spontaneous-speech/pull/572) (in v.1.161.1)
+- Bundler: Fix empty corpus file headers and the `--until` cut-off by [@moz-bozden](https://github.com/moz-bozden) in [#571](https://github.com/common-voice/spontaneous-speech/pull/571) (in v.1.161.1)
+- Chore: Update bundler and post-process-corpus dependencies by [@moz-bozden](https://github.com/moz-bozden) in [#570](https://github.com/common-voice/spontaneous-speech/pull/570) (in v.1.161.1)
+
 ##### SS Data Changes after current release
+
+- Add Nyungwe (`nyu`) questions by [@moz-acfort](https://github.com/moz-acfort) in [#569](https://github.com/common-voice/spontaneous-speech/pull/569) (in v.1.161.1)
 
 ---
 
