@@ -3,6 +3,7 @@ import {
   BANNER_COLORS,
   BRANDING,
   buildCookieControlConfig,
+  CONSENT_COOKIE_NAME,
   COOKIE_CONTROL_PRODUCT,
   NECESSARY_COOKIES,
 } from './config'
@@ -44,6 +45,15 @@ describe('buildCookieControlConfig', () => {
     const config = buildCookieControlConfig('test-key', STRINGS)
 
     expect(config.subDomains).toBe(false)
+  })
+
+  it("uses its own consent cookie, not other mozilla.org sites' one", () => {
+    const config = buildCookieControlConfig('test-key', STRINGS)
+
+    expect(config.ccCookie).toBe(CONSENT_COOKIE_NAME)
+    expect(CONSENT_COOKIE_NAME).toBe('cv-cookie-consent')
+    // Civic would otherwise delete other sites' consent cookie
+    expect(config.necessaryCookies).toContain('CookieControl')
   })
 
   it('applies the Common Voice branding without a page overlay', () => {
