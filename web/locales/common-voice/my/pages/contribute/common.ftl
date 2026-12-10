@@ -47,6 +47,8 @@ report-different-language = မတူသော ဘာသာစကားရွေ
 report-different-language-detail = ကျွန်ုပ်ပြောနေသည့် ဘာသာစကားနှင့် မတူသော ဘာသာစကားဖြင့် ရေးသားထားသည်။
 report-difficult-pronounce = အသံထွက်ရခက်သည်
 report-difficult-pronounce-detail = ဖတ်ရန် သို့မဟုတ် အသံထွက်ရန် ခက်ခဲသော စကားလုံးများ သို့မဟုတ် စကားစုများ ပါဝင်သည်။
+report-offensive-speech = ရိုင်းစိုင်းသော အပြောအဆို
+report-offensive-speech-detail = ဗီဒီယိုကလစ်တွင် ရိုင်းစိုင်းသော စကားလုံးများ ပါဝင်သည်။
 report-other-comment =
     .placeholder = မှတ်ချက်
 success = အောင်မြင်သည်
@@ -85,3 +87,12 @@ shortcut-vote-yes = y
 # Must be one letter that appears in the { vote-no } string.
 # Must be different from { shortcut-skip }, { shortcut-vote-yes } and { shortcut-play-toggle }
 shortcut-vote-no = n
+
+## Validation criteria
+
+contribution-criteria-nav = စံနှုန်းများ
+contribution-criteria-link = ပံ့ပိုးကူညီမှု စံနှုန်းများကို နားလည်ရန်
+contribution-criteria-page-title = ပံ့ပိုးကူညီမှု စံနှုန်းများ
+contribution-criteria-page-description = အသံကလစ်များကို နားထောင်သည့်အခါ မည်သည့်အရာကို ရှာဖွေရမည်ကို နားလည်လျှင် သင့်အသံသွင်းချက်များလည်း ပိုမိုကောင်းမွန်လာပါမည်
+contribution-for-example = ဥပမာအားဖြင့်
+contribution-misreadings-title = မှားယွင်းစွာဖတ်ခြင်း
