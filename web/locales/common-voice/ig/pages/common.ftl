@@ -15,6 +15,7 @@ af = Ásụ̀sụ́ Áfị́rị́káǹsị̀
 aii = Suret
 ajg = Adja
 aln = Gheg Albanian
+alt = Ndịda Altai
 am = Ásụ̀sụ́ Ámáráị̀kị̀
 an = Ásụ̀sụ́ Àrágónìsì
 apc = Asụsụ Arabic nke Levantine
