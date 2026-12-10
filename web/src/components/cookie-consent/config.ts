@@ -16,6 +16,12 @@ export const COOKIE_CONTROL_SCRIPT_URL =
 
 export const COOKIE_CONTROL_PRODUCT = 'PRO_MULTISITE'
 
+// The cookie Civic saves the visitor's choice in. Civic's default name,
+// "CookieControl", is also used by other mozilla.org sites on Civic, such as
+// foundation.mozilla.org, which save it on .mozilla.org where this site can
+// read it. A name of our own means a choice made there doesn't apply here.
+export const CONSENT_COOKIE_NAME = 'cv-cookie-consent'
+
 type ConsentState = 'granted' | 'denied'
 
 type ConsentParams = Partial<Record<'analytics_storage', ConsentState>>
@@ -89,6 +95,7 @@ export type CookieControlConfig = {
   notifyDismissButton: boolean
   toggleType: 'slider' | 'checkbox'
   logConsent: boolean
+  ccCookie: string
   subDomains: boolean
   branding: CookieControlBranding
   text: CookieControlText
@@ -135,7 +142,7 @@ export function updateGoogleConsent(params: ConsentParams): void {
 }
 
 // Cookies the site needs to work. Civic never deletes these.
-// Civic's own consent cookie ("CookieControl") is handled by Civic itself.
+// Civic's own consent cookie (CONSENT_COOKIE_NAME) is handled by Civic itself.
 export const NECESSARY_COOKIES = [
   // Common Voice
   'mcv_session', // login session (server/src/auth-router.ts)
@@ -153,6 +160,11 @@ export const NECESSARY_COOKIES = [
   'hmt_id',
   '__cf_bm',
   '__cflb',
+  // Other mozilla.org sites' Civic consent cookie (Civic's default name).
+  // Civic deletes unlisted cookies on every parent domain, .mozilla.org
+  // included, so without this a visit here would erase the choice a visitor
+  // made on foundation.mozilla.org. We never read it (see CONSENT_COOKIE_NAME).
+  'CookieControl',
   // Google's NID (set by Google Pay in the donation form) is left out on
   // purpose: it isn't necessary, and as a google.com cookie Civic can't
   // remove it. foundation.mozilla.org doesn't list it either.
@@ -209,10 +221,11 @@ export function buildCookieControlConfig(
     notifyDismissButton: true,
     toggleType: 'slider',
     logConsent: true,
-    // Keep the consent cookie on commonvoice.mozilla.org. Civic's default
-    // saves it on .mozilla.org, which would share it with
-    // foundation.mozilla.org (also on Civic, with its own "analytics"
-    // category), so a choice made there would apply here too.
+    // Our own cookie name, so other mozilla.org sites' choices aren't read
+    // here (see CONSENT_COOKIE_NAME).
+    ccCookie: CONSENT_COOKIE_NAME,
+    // Save the cookie on commonvoice.mozilla.org only. Civic's default saves
+    // it on .mozilla.org, where every other mozilla.org site could read it.
     // Spontaneous Speech is on the same host, so it still shares the cookie.
     subDomains: false,
     branding: BRANDING,
