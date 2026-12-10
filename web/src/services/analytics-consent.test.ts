@@ -1,4 +1,6 @@
 import {
+  CONSENT_COOKIE_NAME,
+  OTHER_SITES_CONSENT_COOKIE,
   getStoredAnalyticsChoice,
   hasDoNotTrack,
   hasGlobalPrivacyControl,
@@ -7,8 +9,9 @@ import {
 } from './analytics-consent'
 
 // What Civic saves after a choice (trimmed: the real cookie has more fields).
-const civicCookie = (analytics: string) =>
-  `CookieControl=${JSON.stringify({
+// `name` is the cookie name, ours unless a test says otherwise.
+const civicCookie = (analytics: string, name = CONSENT_COOKIE_NAME) =>
+  `${name}=${JSON.stringify({
     necessaryCookies: ['mcv_session'],
     optionalCookies: { analytics },
     interactedWith: true,
@@ -56,18 +59,29 @@ describe('analytics consent', () => {
     })
 
     it('is null when the cookie is not valid JSON', () => {
-      document.cookie = 'CookieControl=not-json'
+      document.cookie = `${CONSENT_COOKIE_NAME}=not-json`
       expect(getStoredAnalyticsChoice()).toBeNull()
     })
 
     it('is null when the cookie is badly encoded', () => {
-      document.cookie = 'CookieControl=%E0'
+      document.cookie = `${CONSENT_COOKIE_NAME}=%E0`
       expect(getStoredAnalyticsChoice()).toBeNull()
     })
 
     it('is null for an unexpected value', () => {
       document.cookie = civicCookie('maybe')
       expect(getStoredAnalyticsChoice()).toBeNull()
+    })
+
+    // foundation.mozilla.org also uses Civic, with the default cookie name,
+    // saved on .mozilla.org.
+    it('ignores the choice another mozilla.org site saved', () => {
+      document.cookie = civicCookie('accepted', OTHER_SITES_CONSENT_COOKIE)
+      expect(getStoredAnalyticsChoice()).toBeNull()
+      expect(isAnalyticsAllowed()).toBe(false)
+
+      document.cookie = civicCookie('revoked')
+      expect(getStoredAnalyticsChoice()).toBe('revoked')
     })
   })
 
@@ -139,7 +153,7 @@ describe('analytics consent', () => {
     })
 
     it('blocks without throwing when the cookie is unreadable', () => {
-      document.cookie = 'CookieControl={broken'
+      document.cookie = `${CONSENT_COOKIE_NAME}={broken`
       expect(() => isAnalyticsAllowed()).not.toThrow()
       expect(isAnalyticsAllowed()).toBe(false)
     })

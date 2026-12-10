@@ -1,9 +1,12 @@
 import {
+  CONSENT_COOKIE_NAME,
+  OTHER_SITES_CONSENT_COOKIE,
+} from '../../services/analytics-consent'
+import {
   ANALYTICS_COOKIES,
   BANNER_COLORS,
   BRANDING,
   buildCookieControlConfig,
-  CONSENT_COOKIE_NAME,
   COOKIE_CONTROL_PRODUCT,
   NECESSARY_COOKIES,
   PRIVACY_NOTICE_UPDATED,
@@ -88,7 +91,7 @@ describe('buildCookieControlConfig', () => {
     expect(config.ccCookie).toBe(CONSENT_COOKIE_NAME)
     expect(CONSENT_COOKIE_NAME).toBe('cv-cookie-consent')
     // Civic would otherwise delete other sites' consent cookie
-    expect(config.necessaryCookies).toContain('CookieControl')
+    expect(config.necessaryCookies).toContain(OTHER_SITES_CONSENT_COOKIE)
   })
 
   it('applies the Common Voice branding without a page overlay', () => {
