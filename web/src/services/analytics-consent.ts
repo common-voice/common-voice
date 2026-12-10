@@ -2,7 +2,7 @@
  * Decides whether Google Analytics may run, following this decision rule:
  *
  *   allowed = !GPC && !DNT && cv-metrics-optout != 1
- *             && Civic's CookieControl cookie says analytics = accepted
+ *             && Civic's cv-cookie-consent cookie says analytics = accepted
  *
  * Any signal that says "off" wins, even over a stored "accepted". No choice
  * yet, or anything unreadable, counts as "off".
@@ -15,7 +15,16 @@
 import { getCookie } from './cookie'
 
 // Civic's consent cookie. Civic writes it, this file only reads it.
-export const CIVIC_CONSENT_COOKIE = 'CookieControl'
+// cookie-consent/config.ts gives it this name with Civic's ccCookie option.
+// Civic's default name (below) is also used by other mozilla.org sites on
+// Civic, such as foundation.mozilla.org, which save it on .mozilla.org where
+// this site can read it. A name of our own means a choice made there doesn't
+// apply here.
+export const CONSENT_COOKIE_NAME = 'cv-cookie-consent'
+
+// Civic's default consent cookie name, as other mozilla.org sites use it.
+// Never read here. config.ts lists it as necessary so Civic doesn't delete it.
+export const OTHER_SITES_CONSENT_COOKIE = 'CookieControl'
 
 // Civic's name for the analytics category, used by cookie-consent/config.ts.
 export const ANALYTICS_CATEGORY = 'analytics'
@@ -71,7 +80,7 @@ export function isAnalyticsBlockedBySignal(): boolean {
  * not straight after the visitor chooses (use Civic's callbacks for that).
  */
 export function getStoredAnalyticsChoice(): AnalyticsChoice | null {
-  const value = readCookie(CIVIC_CONSENT_COOKIE)
+  const value = readCookie(CONSENT_COOKIE_NAME)
   if (!value) {
     return null
   }

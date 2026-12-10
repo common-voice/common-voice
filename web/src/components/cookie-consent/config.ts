@@ -13,19 +13,17 @@
  * which is served on the same domain and shares the consent cookie.
  */
 
-import { ANALYTICS_CATEGORY } from '../../services/analytics-consent'
+import {
+  ANALYTICS_CATEGORY,
+  CONSENT_COOKIE_NAME,
+  OTHER_SITES_CONSENT_COOKIE,
+} from '../../services/analytics-consent'
 import { loadGoogleTags, unloadGoogleTags } from './google-tags'
 
 export const COOKIE_CONTROL_SCRIPT_URL =
   'https://cc.cdn.civiccomputing.com/9/cookieControl-9.x.min.js'
 
 export const COOKIE_CONTROL_PRODUCT = 'PRO_MULTISITE'
-
-// The cookie Civic saves the visitor's choice in. Civic's default name,
-// "CookieControl", is also used by other mozilla.org sites on Civic, such as
-// foundation.mozilla.org, which save it on .mozilla.org where this site can
-// read it. A name of our own means a choice made there doesn't apply here.
-export const CONSENT_COOKIE_NAME = 'cv-cookie-consent'
 
 type ConsentState = 'granted' | 'denied'
 
@@ -193,11 +191,10 @@ export const NECESSARY_COOKIES = [
   'hmt_id',
   '__cf_bm',
   '__cflb',
-  // Other mozilla.org sites' Civic consent cookie (Civic's default name).
-  // Civic deletes unlisted cookies on every parent domain, .mozilla.org
-  // included, so without this a visit here would erase the choice a visitor
-  // made on foundation.mozilla.org. We never read it (see CONSENT_COOKIE_NAME).
-  'CookieControl',
+  // Other mozilla.org sites' Civic consent cookie. Civic deletes unlisted
+  // cookies on every parent domain, .mozilla.org included, so without this a
+  // visit here would erase the choice a visitor made on foundation.mozilla.org.
+  OTHER_SITES_CONSENT_COOKIE,
   // Google's NID (set by Google Pay in the donation form) is left out on
   // purpose: it isn't necessary, and as a google.com cookie Civic can't
   // remove it. foundation.mozilla.org doesn't list it either.

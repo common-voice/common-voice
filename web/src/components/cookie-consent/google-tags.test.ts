@@ -1,3 +1,4 @@
+import { CONSENT_COOKIE_NAME } from '../../services/analytics-consent'
 import {
   GA4_ID,
   GTAG_SCRIPT_URL,
@@ -75,7 +76,7 @@ describe('unloadGoogleTags', () => {
   const reload = jest.fn()
 
   const saveChoice = (analytics: string) => {
-    document.cookie = `CookieControl=${JSON.stringify({
+    document.cookie = `${CONSENT_COOKIE_NAME}=${JSON.stringify({
       optionalCookies: { analytics },
     })}`
   }
@@ -112,7 +113,7 @@ describe('unloadGoogleTags', () => {
     document
       .querySelectorAll('script[src*="googletagmanager.com"]')
       .forEach(s => s.remove())
-    document.cookie = 'CookieControl=; expires=Thu, 01 Jan 1970 00:00:00 GMT'
+    document.cookie = `${CONSENT_COOKIE_NAME}=; expires=Thu, 01 Jan 1970 00:00:00 GMT`
     delete window.gtag
     delete window.dataLayer
   })
