@@ -1,10 +1,12 @@
 import { ReactLocalization } from '@fluent/react'
 
-import { CookieControlStrings } from './config'
+import { CookieControlStrings, PRIVACY_NOTICE_UPDATED } from './config'
 
 // Fluent ids are defined in web/locales/common-voice/en/cookie-consent.ftl.
+// privacyUrl is the privacy notice in the page language, e.g. /en/privacy.
 export function getCookieControlStrings(
-  l10n: Pick<ReactLocalization, 'getString'>
+  l10n: Pick<ReactLocalization, 'getString'>,
+  privacyUrl: string
 ): CookieControlStrings {
   const t = (id: string) => l10n.getString(`cookie-consent-${id}`)
 
@@ -30,6 +32,12 @@ export function getCookieControlStrings(
     analytics: {
       label: t('analytics-label'),
       description: t('analytics-description'),
+    },
+    statement: {
+      description: t('statement-description'),
+      name: t('statement-name'),
+      url: privacyUrl,
+      updated: PRIVACY_NOTICE_UPDATED,
     },
   }
 }

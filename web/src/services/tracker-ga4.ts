@@ -1,3 +1,5 @@
+import { isAnalyticsAllowed } from './analytics-consent'
+
 type GA4Events =
   | 'about-menu-label-click'
   | 'bulk-submission-upload'
@@ -40,5 +42,12 @@ export const trackGtag = (
     string | number | boolean | Array<string | number>
   >
 ) => {
+  // gtag always exists (consent-defaults.js defines it) and queues commands
+  // until Google's script loads. Without this check, events from before
+  // consent would wait in that queue and be sent once the visitor accepts.
+  if (!isAnalyticsAllowed()) {
+    return
+  }
+
   gtag('event', eventName, eventParams)
 }

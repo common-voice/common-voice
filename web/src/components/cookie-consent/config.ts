@@ -5,22 +5,25 @@
  * Mirrors the Mozilla Foundation setup (foundation.mozilla.org PR #16161):
  * Google tags start with consent denied (see web/consent/consent-defaults.js)
  * and the optional categories below grant or revoke it through Google Consent
- * Mode when the visitor makes a choice.
+ * Mode when the visitor makes a choice. On top of that, the Google tags
+ * themselves are only added to the page after analytics is accepted
+ * (see google-tags.ts).
  *
  * Keep the cookie lists and category names in sync with Spontaneous Speech,
  * which is served on the same domain and shares the consent cookie.
  */
 
+import {
+  ANALYTICS_CATEGORY,
+  CONSENT_COOKIE_NAME,
+  OTHER_SITES_CONSENT_COOKIE,
+} from '../../services/analytics-consent'
+import { loadGoogleTags, unloadGoogleTags } from './google-tags'
+
 export const COOKIE_CONTROL_SCRIPT_URL =
   'https://cc.cdn.civiccomputing.com/9/cookieControl-9.x.min.js'
 
 export const COOKIE_CONTROL_PRODUCT = 'PRO_MULTISITE'
-
-// The cookie Civic saves the visitor's choice in. Civic's default name,
-// "CookieControl", is also used by other mozilla.org sites on Civic, such as
-// foundation.mozilla.org, which save it on .mozilla.org where this site can
-// read it. A name of our own means a choice made there doesn't apply here.
-export const CONSENT_COOKIE_NAME = 'cv-cookie-consent'
 
 type ConsentState = 'granted' | 'denied'
 
@@ -61,9 +64,33 @@ type CategoryText = {
   description: string
 }
 
+// Civic's link to the privacy notice, shown in the preference panel as
+// "{description} {name}", with the name as the link text.
+export type CookieControlStatement = {
+  description: string
+  name: string
+  url: string
+  updated: string
+}
+
+/**
+ * When the privacy notice last changed, as DD/MM/YYYY. This is the
+ * "Effective" date at the top of common_voice_privacy_notice.md in
+ * https://github.com/mozilla/legal-docs.
+ *
+ * Civic needs it in exactly this format. Without it, Civic silently drops
+ * the privacy link, and changing the banner language then throws.
+ *
+ * It also decides who is asked again: visitors who made their choice
+ * before this date see the banner again. So only change it when the
+ * privacy notice changes and everyone should choose again.
+ */
+export const PRIVACY_NOTICE_UPDATED = '31/10/2025'
+
 export type CookieControlStrings = {
   text: CookieControlText
   analytics: CategoryText
+  statement: CookieControlStatement
 }
 
 export type CookieControlBranding = {
@@ -99,6 +126,7 @@ export type CookieControlConfig = {
   subDomains: boolean
   branding: CookieControlBranding
   text: CookieControlText
+  statement: CookieControlStatement
   accessibility: {
     highlightFocus: boolean
     outline: boolean
@@ -106,6 +134,9 @@ export type CookieControlConfig = {
   }
   necessaryCookies: string[]
   optionalCookies: OptionalCookieCategory[]
+  // Civic calls this once it has fully started: after its API key check
+  // and after onAccept for a saved choice. Set in load-cookie-control.ts.
+  onLoad?: () => void
 }
 
 // Colours from the ICV-76 design (Figma "Cookie Control Banner on
@@ -160,11 +191,10 @@ export const NECESSARY_COOKIES = [
   'hmt_id',
   '__cf_bm',
   '__cflb',
-  // Other mozilla.org sites' Civic consent cookie (Civic's default name).
-  // Civic deletes unlisted cookies on every parent domain, .mozilla.org
-  // included, so without this a visit here would erase the choice a visitor
-  // made on foundation.mozilla.org. We never read it (see CONSENT_COOKIE_NAME).
-  'CookieControl',
+  // Other mozilla.org sites' Civic consent cookie. Civic deletes unlisted
+  // cookies on every parent domain, .mozilla.org included, so without this a
+  // visit here would erase the choice a visitor made on foundation.mozilla.org.
+  OTHER_SITES_CONSENT_COOKIE,
   // Google's NID (set by Google Pay in the donation form) is left out on
   // purpose: it isn't necessary, and as a google.com cookie Civic can't
   // remove it. foundation.mozilla.org doesn't list it either.
@@ -194,11 +224,19 @@ export function buildOptionalCookies(
 ): OptionalCookieCategory[] {
   return [
     {
-      name: 'analytics',
+      name: ANALYTICS_CATEGORY,
       ...strings.analytics,
       cookies: ANALYTICS_COOKIES,
-      onAccept: () => updateGoogleConsent({ analytics_storage: 'granted' }),
-      onRevoke: () => updateGoogleConsent({ analytics_storage: 'denied' }),
+      onAccept: () => {
+        // Grant first, so the tags start with consent already given.
+        updateGoogleConsent({ analytics_storage: 'granted' })
+        loadGoogleTags()
+      },
+      onRevoke: () => {
+        // Deny first, so Google stops collecting while the reload waits.
+        updateGoogleConsent({ analytics_storage: 'denied' })
+        unloadGoogleTags()
+      },
     },
   ]
 }
@@ -230,6 +268,7 @@ export function buildCookieControlConfig(
     subDomains: false,
     branding: BRANDING,
     text: strings.text,
+    statement: strings.statement,
     accessibility: {
       highlightFocus: true,
       outline: true,
