@@ -19,7 +19,12 @@ record-button-label = သင့်အသံကို အသံသွင်းပ
 share-title-new = အခြားအသံများ ရှာဖွေရန် <bold>ကျွန်ုပ်တို့ကို ကူညီပါ။</bold>
 keep-track-profile = ပရိုဖိုင်ဖန်တီးပြီး သင့်ပံ့ပိုးမှုနှင့် မှတ်တိုင်များကို မှတ်တမ်းတင်ပါ။
 login-to-get-started = စတင်ရန် loginဝင်ပါ သို့မဟုတ် အကောင့်ဖွင့်ပါ
+target-segment-first-card = ကျွန်ုပ်တို့၏ ပထမဆုံးကဏ္ဍတွင် သင်ပါဝင်ကူညီနေပါသည်။
+target-segment-generic-card = သင်သည် ကဏ္ဍတစ်ခုတွင် ပါဝင်ပံ့ပိုးနေပါသည်
+target-segment-first-banner = { $locale } မှာ Common Voice ရဲ့ ပထမဆုံး ကဏ္ဍတစ်ခုကို ဖန်တီးဖို့ ကူညီပေးပါ။
+target-segment-add-voice = သင့်အသံကို ထည့်ပါ
 target-segment-learn-more = ပိုမို လေ့လာရန်
+change-preferences = နှစ်သက်ရာ အပြင်အဆင်များကို ပြောင်းလဲပါ
 
 ## Reporting
 
