@@ -195,6 +195,7 @@ kn = Kannada
 knn = Konkani (Devanagari)
 ko = Ásụ̀sụ́ Kòríànụ̀
 koo = Konzo
+kpo = Ikposso
 kpv = Ásụ̀sụ́ Kòmí-Záríànụ̀
 krc = Karachay-Balkar
 ks = Kashmiri
