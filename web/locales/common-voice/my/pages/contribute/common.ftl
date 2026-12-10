@@ -25,10 +25,28 @@ target-segment-first-banner = { $locale } မှာ Common Voice ရဲ့ ပ�
 target-segment-add-voice = သင့်အသံကို ထည့်ပါ
 target-segment-learn-more = ပိုမို လေ့လာရန်
 change-preferences = နှစ်သက်ရာ အပြင်အဆင်များကို ပြောင်းလဲပါ
+login-signup = အကောင့်ဝင်ရန် / အကောင့်အသစ်ဖွင့်ရန်
+vote-yes = ဟုတ်ပါသည်
+vote-no = မဟုတ်ပါ
+datasets = ဒေတာအစုများ
+languages = ဘာသာစကားများ
+about = အကြောင်းအရာ
+partner = ပူးပေါင်းသူ
+submit-form-action = တင်သွင်းပါ
 
 ## Reporting
 
 report = အစီရင်ခံရန်
+report-title = အစီရင်ခံစာတင်သွင်းပါ
+report-ask = ဒီစာကြောင်းနဲ့ ပတ်သက်ပြီး ဘယ်လိုပြဿနာတွေ ကြုံတွေ့နေရပါသလဲ။
+report-offensive-language = ရိုင်းစိုင်းသောဝေါဟာရ
+report-offensive-language-detail = စာကြောင်းတွင် ရိုင်းစိုင်းသောဝေါဟာများပါရှိသည်။
+report-grammar-or-spelling = သဒ္ဒါ/စာလုံးပေါင်းအမှား
+report-grammar-or-spelling-detail = စာကြောင်းတွင် သဒ္ဒါ သို့မဟုတ် စာလုံးပေါင်းအမှားများ ပါရှိသည်။
+report-different-language = မတူသော ဘာသာစကားရွေးပါ
+report-different-language-detail = ကျွန်ုပ်ပြောနေသည့် ဘာသာစကားနှင့် မတူသော ဘာသာစကားဖြင့် ရေးသားထားသည်။
+report-difficult-pronounce = အသံထွက်ရခက်သည်
+report-difficult-pronounce-detail = ဖတ်ရန် သို့မဟုတ် အသံထွက်ရန် ခက်ခဲသော စကားလုံးများ သို့မဟုတ် စကားစုများ ပါဝင်သည်။
 report-other-comment =
     .placeholder = မှတ်ချက်
 success = အောင်မြင်သည်
