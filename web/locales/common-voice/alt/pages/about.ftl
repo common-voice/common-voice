@@ -124,6 +124,7 @@ about-playbook-how-grow-language-content-4 = Соц. медиа
 about-playbook-how-grow-language-content-5 = Соц. медиа ажыра јетирӱгерди јарлап болорор. Common Voice неге керектӱ болорын јартап, курч-сурактар керегинде куучындап турган кижилерле колбожыгар, темдектезе: Тил јаҥдары, ӱн-ИИ оноҥ до ӧскӧзи. <campaignLink>Соц. кампанияларды ӧткӱрер ле такып эдинип болотон контент</campaignLink> керегинде шӱӱлтелерди кӧригер.
 about-playbook-how-grow-language-content-6 = Партнёрстволор ло сетьтер
 about-playbook-how-grow-language-content-7 = Јилбиркеп турган кижилерди табыгар - Университеттерле, тил школдорыла, јилби груптарыла эмезе данный-билим ӧмӧликтерле. Олорло колбожып канайып болужып турганын јартагар. <outreachTemplates>Колбу ӱлекерлеристи кӧригер</outreachTemplates>.
+about-playbook-how-grow-language-content-8-v2 = <strong>Јайаанду болыгар!</strong> Слердиҥ тил ӧмӧлигер аҥылу болор, бу дезе баштаардыҥ јӱк ле бир эмеш аайлары. Слердиҥ ӧмӧлик каналдарыгарды <communitiesLink>GitHubтагы COMMUNITIES.md документке бичип салыгар</communitiesLink>.
 
 ## How to validate
 
@@ -143,3 +144,4 @@ about-playbook-how-access-dataset-content-2 = ASR модельдерди тӧз�
 
 about-playbook-how-project-governance = Проекттиҥ шӱӱлтелери канайып шӱӱлтелип јат?
 about-playbook-how-project-governance-content-1 = Mozilla Common Voiceтыҥ ӧмӧлиги јӱзӱн-башка кижилердеҥ турат: текши телекейдеҥ активисттер, тил-билимчилер, данныйлардыҥ билимчилери, ӱренчиктер ле программисттер. Проекттиҥ кураторы Mozilla Foundation.
+about-playbook-how-project-governance-content-2 = Бистиҥ башкарубыс бу принциптер аайынча тӧзӧлгӧн:
