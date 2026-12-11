@@ -8,7 +8,6 @@ add-question-success-toast-message =
     { $totalQuestions ->
         [one] Zozbierané otázky: { $uploadedQuestions } z 1
         [few] Zozbierané otázky: { $uploadedQuestions } z { $totalQuestions }
-        [many] Zozbierané otázky: { $uploadedQuestions } z { $totalQuestions }
        *[other] Zozbierané otázky: { $uploadedQuestions } z { $totalQuestions }
     }
 add-question-error-message = Odoslanie zlyhalo, skúste to znova.
@@ -17,7 +16,6 @@ partial-questions-upload-message =
     { $totalQuestions ->
         [one] Zozbierané otázky: { $uploadedQuestions } z 1. Pozrite si naše <guidelinesLink>pokyny</guidelinesLink>, kde sa dozviete viac o pridávaní otázok
         [few] Zozbierané otázky: { $uploadedQuestions } z { $totalQuestions }. Pozrite si naše <guidelinesLink>pokyny</guidelinesLink>, kde sa dozviete viac o pridávaní otázok
-        [many] Zozbierané otázky: { $uploadedQuestions } z { $totalQuestions }. Pozrite si naše <guidelinesLink>pokyny</guidelinesLink>, kde sa dozviete viac o pridávaní otázok
        *[other] Zozbierané otázky: { $uploadedQuestions } z { $totalQuestions }. Pozrite si naše <guidelinesLink>pokyny</guidelinesLink>, kde sa dozviete viac o pridávaní otázok
     }
 # Guidelines
