@@ -145,3 +145,6 @@ about-playbook-how-access-dataset-content-2 = ASR модельдерди тӧз�
 about-playbook-how-project-governance = Проекттиҥ шӱӱлтелери канайып шӱӱлтелип јат?
 about-playbook-how-project-governance-content-1 = Mozilla Common Voiceтыҥ ӧмӧлиги јӱзӱн-башка кижилердеҥ турат: текши телекейдеҥ активисттер, тил-билимчилер, данныйлардыҥ билимчилери, ӱренчиктер ле программисттер. Проекттиҥ кураторы Mozilla Foundation.
 about-playbook-how-project-governance-content-2 = Бистиҥ башкарубыс бу принциптер аайынча тӧзӧлгӧн:
+about-playbook-how-project-governance-content-3 = Конфиденциальность, јеткери јок ло ак-чеги.
+about-playbook-how-project-governance-content-4 = Ӧмӧлик туружары ла шӱӱлте шӱӱлтеери.
+about-playbook-how-project-governance-content-5 = Баалаары ла тоомјы.
