@@ -85,6 +85,8 @@ Many language communities are self organising and have their contact channels on
   - [Discord](https://discord.gg/hSgQquMqnj)
 - Persian (`fa`):
   - [Telegram](https://t.me/Common_Voice)
+- Portuguese (`pt`):
+  - [Telegram](https://t.me/commonvoicept)
 - Mandarin (Traditional Chinese) (`zh-TW`), Taiwanese (`nan-TW`) and Formosan Languages (`bnn`, `pwn`, `dru`, `tay`, `trv`, `szy`):
   - [Telegram](https://t.me/moztwcv)
   - [Line](https://cvline.moztw.space)
