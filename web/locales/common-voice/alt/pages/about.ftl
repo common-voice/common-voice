@@ -148,3 +148,10 @@ about-playbook-how-project-governance-content-2 = Бистиҥ башкаруб�
 about-playbook-how-project-governance-content-3 = Конфиденциальность, јеткери јок ло ак-чеги.
 about-playbook-how-project-governance-content-4 = Ӧмӧлик туружары ла шӱӱлте шӱӱлтеери.
 about-playbook-how-project-governance-content-5 = Баалаары ла тоомјы.
+about-playbook-how-project-governance-content-6 = Текши карууга турары.
+about-playbook-how-project-governance-content-7 = <governanceLink>Башкарубыс керегинде кӧптӧдӧ кычырпр</governanceLink>
+
+## How is Common Voice funded
+
+about-playbook-how-funded = Common Voice канайып јеткилделип јат?
+about-playbook-how-funded-content-1 = Common Voice ол Mozilla Foundationныҥ проекти, US 501c3. Бу  проект <philantropicGrantLink>килемјиниҥ гранттары</philantropicGrantLink> ла акча-сыйлары јанынаҥ јеткилделип јат.
