@@ -187,6 +187,10 @@ tags-unclear = Net değil
 tags-noise = Gürültü
 tags-laugh-explanation = Gülme sesi.
 tags-unclear-explanation = Anlaşılamayan bir sözcük ya da sözcük dizisi.
+# Note: do not translate any tag, like [noise] or [laugh]
+special-tags-example-2 =
+    Ondan sonra [gürültü] tatile gittim.
+    Gerçi [gürültü] [kahkaha] tam da tatil denemez [kahkaha]
 transcribe-the-audio-subheader-4-explanation-1-example = Onun adı <underline>Mu- Mus-</underline> Mustafa.
 transcribe-the-audio-subheader-4-explanation-2 = Bazen konuşmacılar bir kelimenin kendisini ya da bir kısmını tekrarlar. Bunların da yazıya geçirilmesi gerekir. Örnek:
 transcribe-the-audio-subheader-4-explanation-2-example = Sonra da yatak odasına <underline>gi- gi- git-</underline> gittim
@@ -210,8 +214,11 @@ code-switching-adding-question-criteria-3 = Kötü veya saldırgan bir dil kulla
 code-switching-adding-question-note = Farklı bağlamları ve alanları da kapsamayı düşünebilirsiniz.
 # What types of questions to add
 code-switching-types-subheader = Ne tür sorular eklemelisiniz?
+code-switching-use-bilingual-prompts-explanation-example = “Eve geldiğin zaman what did your mother say?”
 code-switching-ask-bilingual-contexts-explanation-example = “Kuzenlerinle konuşurken İspanyolca ile İngilizceyi bir arada kullanıyor musun?”
+code-switching-focus-emotional-explanation-example = “Ailenize büyük bir haber verdiğinizde tam olarak ne söylediklerini tekrarlayın.”
 code-switching-cultural-topics-header = Kültüre özgü konuları seçin
+code-switching-informal-scenarios-explanation-example = “Arkadaşlarınızın sürekli yaptığı bir espri nedir ve espriyi nasıl telaffuz ediyorlar?”
 # What to Avoid
 code-switching-avoid-subheader = Kaçınılması gerekenler
 code-switching-avoid-intro = Aşağıdakileri içerebilecek sorular:
@@ -246,6 +253,8 @@ code-switching-tagging-subheader = Etiketleme
 code-switching-tagging-error-1 = Yanlış noktalama veya büyük harf kullanımı
 code-switching-tagging-error-2 = Yazım hataları
 code-switching-tagging-error-3 = Yanlış imla kurallarıyla yazılmış kelimeler
+# Using Correct Orthography for Each Language
+code-switching-orthography-header = Her dilin kendi yazım kurallarına uyun
 code-switching-orthography-explanation = Her kelimeyi ait olduğu dilin yazımına göre yazın. Örneğin:
 code-switching-not-tag-interjections-example-2 = “Hayır”
 

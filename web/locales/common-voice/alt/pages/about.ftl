@@ -124,6 +124,7 @@ about-playbook-how-grow-language-content-4 = Соц. медиа
 about-playbook-how-grow-language-content-5 = Соц. медиа ажыра јетирӱгерди јарлап болорор. Common Voice неге керектӱ болорын јартап, курч-сурактар керегинде куучындап турган кижилерле колбожыгар, темдектезе: Тил јаҥдары, ӱн-ИИ оноҥ до ӧскӧзи. <campaignLink>Соц. кампанияларды ӧткӱрер ле такып эдинип болотон контент</campaignLink> керегинде шӱӱлтелерди кӧригер.
 about-playbook-how-grow-language-content-6 = Партнёрстволор ло сетьтер
 about-playbook-how-grow-language-content-7 = Јилбиркеп турган кижилерди табыгар - Университеттерле, тил школдорыла, јилби груптарыла эмезе данный-билим ӧмӧликтерле. Олорло колбожып канайып болужып турганын јартагар. <outreachTemplates>Колбу ӱлекерлеристи кӧригер</outreachTemplates>.
+about-playbook-how-grow-language-content-8-v2 = <strong>Јайаанду болыгар!</strong> Слердиҥ тил ӧмӧлигер аҥылу болор, бу дезе баштаардыҥ јӱк ле бир эмеш аайлары. Слердиҥ ӧмӧлик каналдарыгарды <communitiesLink>GitHubтагы COMMUNITIES.md документке бичип салыгар</communitiesLink>.
 
 ## How to validate
 
@@ -143,3 +144,14 @@ about-playbook-how-access-dataset-content-2 = ASR модельдерди тӧз�
 
 about-playbook-how-project-governance = Проекттиҥ шӱӱлтелери канайып шӱӱлтелип јат?
 about-playbook-how-project-governance-content-1 = Mozilla Common Voiceтыҥ ӧмӧлиги јӱзӱн-башка кижилердеҥ турат: текши телекейдеҥ активисттер, тил-билимчилер, данныйлардыҥ билимчилери, ӱренчиктер ле программисттер. Проекттиҥ кураторы Mozilla Foundation.
+about-playbook-how-project-governance-content-2 = Бистиҥ башкарубыс бу принциптер аайынча тӧзӧлгӧн:
+about-playbook-how-project-governance-content-3 = Конфиденциальность, јеткери јок ло ак-чеги.
+about-playbook-how-project-governance-content-4 = Ӧмӧлик туружары ла шӱӱлте шӱӱлтеери.
+about-playbook-how-project-governance-content-5 = Баалаары ла тоомјы.
+about-playbook-how-project-governance-content-6 = Текши карууга турары.
+about-playbook-how-project-governance-content-7 = <governanceLink>Башкарубыс керегинде кӧптӧдӧ кычырпр</governanceLink>
+
+## How is Common Voice funded
+
+about-playbook-how-funded = Common Voice канайып јеткилделип јат?
+about-playbook-how-funded-content-1 = Common Voice ол Mozilla Foundationныҥ проекти, US 501c3. Бу  проект <philantropicGrantLink>килемјиниҥ гранттары</philantropicGrantLink> ла акча-сыйлары јанынаҥ јеткилделип јат.

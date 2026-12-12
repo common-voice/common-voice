@@ -75,11 +75,13 @@ read-more-about = 소개 페이지에 더 자세히 읽어 보세요.
 answer-questions = 질문 답변하기
 review-transcriptions = 번역 검토
 add-questions = 질문 추가
+press-and-stories = 보도 및 이야기
 community-and-languages = 커뮤니티와 언어
 about-us = 소개
 
 ## Hero section
 
+hero-title = 내 언어로 말하는 기술
 # icon is an arrow that points downwards
 get-started = 시작하기<icon><icon>
 
