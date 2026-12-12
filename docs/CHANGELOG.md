@@ -33,6 +33,8 @@
 
 ### Changes merged after current release
 
+- Add Portuguese Telegram group by [@turicas](https://github.com/turicas) in [#5603](https://github.com/common-voice/common-voice/pull/5603) (in v.1.161.2)
+- Fix: Sentence topic search uses the translated topic names by [@monsterlag](https://github.com/monsterlag) in [#5545](https://github.com/common-voice/common-voice/pull/5545) (in v.1.161.2)
 - Update Dec. 2026 release announcement date by [@moz-bozden](https://github.com/moz-bozden) in [#5600](https://github.com/common-voice/common-voice/pull/5600) (in v.1.161.1)
 - Bundler: Recompute clip and sentence states after votes are deleted by [@moz-bozden](https://github.com/moz-bozden) in [#5599](https://github.com/common-voice/common-voice/pull/5599) (in v.1.161.1)
 - Bundler: Never end a language silently by [@moz-bozden](https://github.com/moz-bozden) in [#5598](https://github.com/common-voice/common-voice/pull/5598) (in v.1.161.1)
@@ -45,6 +47,7 @@
 
 #### Spontaneous Speech Changes after current release
 
+- Feat: Add maintenance mode support by [@moz-bozden](https://github.com/moz-bozden) in [#573](https://github.com/common-voice/spontaneous-speech/pull/573) (in v.1.161.2)
 - Update Dec. 2026 release date by [@moz-bozden](https://github.com/moz-bozden) in [#572](https://github.com/common-voice/spontaneous-speech/pull/572) (in v.1.161.1)
 - Bundler: Fix empty corpus file headers and the `--until` cut-off by [@moz-bozden](https://github.com/moz-bozden) in [#571](https://github.com/common-voice/spontaneous-speech/pull/571) (in v.1.161.1)
 - Chore: Update bundler and post-process-corpus dependencies by [@moz-bozden](https://github.com/moz-bozden) in [#570](https://github.com/common-voice/spontaneous-speech/pull/570) (in v.1.161.1)
