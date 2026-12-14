@@ -310,7 +310,7 @@ code-switching-cleanup-4 = Ievietojiet pieturzīmes, kas varētu mainīt nozīmi
 code-switching-cleanup-5 = Pieņemsim, ka jūs zināt katra vārda valodu – atzīmējiet atbilstoši lietojumam.
 # Tagging
 code-switching-tagging-subheader = Atzīmēšana
-code-switching-tagging-error-intro = Ja transkripcijā ir kļūda, lūdzu, izmantojiet ziņošanas funkciju, lai to atzīmētu. Iespējamās kļūdas ir šādas:
+code-switching-tagging-error-intro = Ja pierakstā ir kļūda, lūgums izmantot ziņošanas iespēju, lai to atzīmētu. Iespējamās kļūdu skaitā ir:
 code-switching-tagging-error-1 = Nepareiza pieturzīmju vai lielo burtu lietošana
 code-switching-tagging-error-2 = Drukas kļūdas
 code-switching-tagging-error-3 = Vārdi, kas uzrakstīti nepareizā ortogrāfijā
