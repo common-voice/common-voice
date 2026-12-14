@@ -72,5 +72,6 @@ jobs:
           build-args: |
             COMMIT=${{ steps.vars.outputs.commit_sha }}
             TAG=${{ steps.vars.outputs.git_tag }}
+            COOKIE_CONTROL_API_KEY=${{ vars.COOKIE_CONTROL_API_KEY }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
