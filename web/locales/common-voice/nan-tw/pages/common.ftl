@@ -328,6 +328,7 @@ vot = Votic 瓦佳語
 wep = Westphalian 西發利亞語
 wes = Cameroon Pidgin 喀麥隆皮欽語
 wo = Wolof 沃洛夫語
+wuu = 吳語
 xh = Xhosa 科薩語
 yi = Yiddish 意第緒語
 yo = Yoruba 約魯巴語

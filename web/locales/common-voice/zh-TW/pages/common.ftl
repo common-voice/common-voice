@@ -346,6 +346,7 @@ wbl = Wakhi 瓦罕語
 wep = 西發里亞語
 wes = 喀麥隆皮欽語
 wo = 渥魯夫語
+wuu = 吳語
 xdq = 凱塔格語
 xh = 科薩語（南非）
 xhe = Ketrani 語
