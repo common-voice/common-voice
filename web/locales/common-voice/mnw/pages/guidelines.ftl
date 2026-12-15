@@ -138,13 +138,27 @@ offensive-content-sensitive-information-explanation-explanation-2 = တင်သ
 offensive-content-sensitive-information-explanation-explanation-3 = တင်သၟာန် မဖန်ဗဒှ်ကဵု ညံင်ညးမွဲမွဲ ဒးဟီုပါ်ပရအ် အရာပၞုက်ဓလုက် ဟွံသေင်ရင် သွဟ်မလေပ်သ္ပကဵု ညံင်စိုတ်ဂွံဂိအာမာန်ဂမၠိုၚ်ရ။
 example-questions-subheader = ဥပမာ တင်သၟာန် ဂမၠိုင်
 example-questions-explanation-1 = မၞး ဂၠာဲရံင်ကေတ် <examplePromptsLink> ဥပမာ တင်သၟာန် ၁၂၀ ပ္ဍဲ လိက်စရင်ဏအ် မာန် ရ။</examplePromptsLink>
+example-questions-explanation-2 = ယဝ်ရ မၞးမိက်ဂွံပတိုန် သၟာန်တအ် မွဲသၞောက် သွက်ဂွံစုတ် ပ္ဍဲ Common Voice မ္ဂး၊ မၞး <githubLink>ပတိုန် နူကဵု GitHub ပိုဲ ဂွံရ</githubLink>၊ ဟွံသေင်မ္ဂး ပလံင်စရင်သၟာန် မၞး ကု <emailFragment>commonvoice@mozilla.com.</emailFragment> ညိ။
 
 ## Spontaneous Speech sidebar content
 
+answer-questions-explanation-1 = ချပ်ရံင် သၟာန်ဂှ် မွဲချိုန်ညိ၊ တုဲ ချပ် မုမၞးမိက်ဂွံဟီုရောညိ။ ဆဂး လ္ပချူလဝ် မလိက်သွက်ဂွံဟီု ဂၠိုင်လောန်ညိ။ ဍဵုသင်္ကေတ «ပၠောပ်ရမျှာင်» ညိ။ ပၠောပ်ရမျှာင်တုဲမ္ဂး မၞးကလေင်ကလင်၊ ပၠောပ်တၟိပၠန်၊ ပလီုထောံ ဟွံသေင်မ္ဂး ပတိုန် ကလေပ်ရမျှာင်ဂှ် ဂွံရ။
+answer-questions-explanation-2 = သမ္တီညိ။ ယဝ်ရ အရေဝ်ထစ်၊ ဒေါအ်မွဲချိုန် ဟွံသေင်မ္ဂး ဟီုဗက် မအရေဝ်မွဲမမ္ဂး လ္ပဂွိင်ညိ။ တင်ဂၞင်တအ်ဏအ်ဂှ် နွံကဵုဖဵု သွက်ညးမဖန်ဗဒှ် စက်စၟတ်သမ္တီရမျှာင် ညံင်ဂွံကၠိုဟ် အရေဝ်ဟီုလၟေင်တ္ၚဲ ညးနာနာသာ်ရ။
 answer-questions-tip-1 = ပၠောပ်ရမျှာင် ပ္ဍဲဒၞာဲမသ္ၚိတ်ဇြတဴညိ။
 answer-questions-tip-2 = ရုဲစှ်ဒၞာဲ အေန်တာနေတ် ခိုဟ်ခိုဟ်ဂှ်ညိ။
 answer-questions-tip-3b = ဂစာန်ဟီုသွဟ် ပ္ဍဲပွိုင် ၁၅ စဵုကဵု ၃၀ စက္ကန်ညိ။
+answer-questions-tip-4 = ဝေင်ပဲါ အရေဝ်မပါကဵုဒေါသ၊ မပၟဝ်ပ္ကောံကဵု ပဋိပက္ခ ဟွံသေင်မ္ဂး မပလီုပလာ်စိုတ် ညးတၞဟ်ညိ။
 answer-questions-tip-5 = ဟီုအရေဝ် ဗီုသဘာဝ ညံင်ရဴဟီုကဵုရဲမၞးညိ။ သုင်စောဲဗီုဟီု၊ အရေဝ်ဒေသ ကေုာံ ရမျှာင်ဂရုလဟု ဇကုညိ။
 answer-questions-tip-6 = စွံရမျှာင် ညံင်ဂွံသၟဟ်တဴ စဵုကဵုတုဲညိ။ လ္ပကညာင်ဟီု၊ လ္ပဒယှ်ေဒွက်ညိ။
 # Transcribe the Audio
 transcribe-the-audio = ချူပတိတ်ရမျာၚ်ဟီု
+transcribe-the-audio-subheader-1 = တင်စၞောန် ဗွဲယျေဘုယျ
+transcribe-the-audio-subheader-2 = ဂၞန် ကေုာံ အက္ခရ်ခမၞန်
+transcribe-the-audio-subheader-3 = သင်္ကေတတၟေင်
+transcribe-the-audio-subheader-4 = ကရေက်မအရေဝ်၊ အရေဝ်စဟီုတုဲ ဒေါအ်အာ၊ ကေုာံ မအရေဝ် မဟီုဗက်
+transcribe-the-audio-subheader-5 = တင်ဗၠေတ်သဒ္ဒါ ကေုာံ အရေဝ်ဟီုလၟေင်တ္ၚဲ
+transcribe-the-audio-subheader-1-explanation = ဗွဲယျေဘုယျမ္ဂး မၞးဒးချူစှ်ေအိုတ် အရာမိင်ကေတ်တအ်ရ။ ပ္ဍဲဏံ ပါလုပ် အရာတအ်ဏအ်ရ။
+transcribe-the-audio-subheader-1-explanation-example-1 = ချူစှ်ေ အရေဝ်ဟီုဟွံတၞဟ်သြောံတအ်၊ ဥပမာ ဒေါအ်ချပ်မွဲချိုန် ဟွံသေင်မ္ဂး ဟီုဗက် မအရေဝ်တအ်။
+transcribe-the-audio-subheader-1-explanation-example-2 = စၟတ်သမ္တီ ရမျှာင်တအ်၊ ဥပမာ ရမျှာင်ခဍက် ဟွံသေင်မ္ဂး ရမျှာင်ဂၜိုဟ်။
+transcribe-the-audio-subheader-1-explanation-example-3 = စၟတ်သမ္တီ ရမျှာင်လက္ကရဴ မထုဲထံင်တအ်၊ ဥပမာ ရမျှာင်တက်ကျာ ဟွံသေင်မ္ဂး ရမျှာင်ဟွန်းကွဳစက်။
+transcribe-the-audio-subheader-1-explanation-example-4 = ချူစှ်ေ ဗီုသဒ္ဒါတၞဟ်ခြာ ကေုာံ အရေဝ်ဟီုဓမ္မတာတအ် အတိုင်မိင်ကေတ်ဂှ်ညိ။ လ္ပပလေဝ်၊ လ္ပပြံင်လှာဲ အရေဝ်ဟီုညးတအ်ညိ။
