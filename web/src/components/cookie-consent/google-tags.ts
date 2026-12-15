@@ -97,7 +97,9 @@ export function loadGoogleTags(): boolean {
 
   addScript(GTAG_SCRIPT_URL)
   window.gtag('js', new Date())
-  window.gtag('config', GA4_ID)
+  // GA4 would otherwise put its cookies on .mozilla.org, where every
+  // mozilla.org site can read them. Use this site's own host instead.
+  window.gtag('config', GA4_ID, { cookie_domain: window.location.hostname })
 
   return true
 }
