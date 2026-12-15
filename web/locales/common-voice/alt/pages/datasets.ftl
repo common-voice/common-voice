@@ -25,3 +25,21 @@ validated-hours = Јараткан частар
 recorded-hours = Бичилген частар
 whats-inside = Common Voice данныйлардыҥ тизӱзинде не бар?
 subscribe = Бичидип алар
+other-datasets = Ӧскӧ ӱн данныйлардыҥ тизӱлери
+feedback-q = Шӱӱлтегер бар ба?
+# This indicates that there is no data to display
+no-information = Информация јок
+data-other-ted-name = TED-LIUM корпузы
+data-other-title = Ӧскӧ ӱн данныйлардыҥ тизӱлери...
+data-other-download = Данныйны јӱктеп алар
+data-bundle-description = Common Voice данныйлары ла ӧрӧги ончо ӧскӧ ӱн данныйлардыҥ тизӱлери.
+release-version = Версия
+dataset-date = Кӱн
+license = Лицензия: <licenseLink>{ $license }</licenseLink>
+# Support old genders in older datasets
+male = Эркек
+female = Ӱй кижи
+# MENU ITEM TOOLTIPS
+download-contribute-menu-tooltip = Ӱн данныйлардыҥ тизӱлеристи јӱктеп алар
+datasets-show-more = Ончо данныйлардыҥ тизӱлерин кӧргӱзер
+datasets-show-less = Калганчы данныйлардыҥ тизӱлерин кӧргӱзер
