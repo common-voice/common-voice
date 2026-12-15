@@ -11,7 +11,6 @@ import SubscribeNewsletter from './subscribe-newsletter'
 import { ContactLink, GitHubLink } from '../shared/links'
 import { ExternalLinkIcon } from '../ui/icons'
 import CookiePreferencesButton from '../cookie-consent/cookie-preferences-button'
-import DoNotSellButton from '../cookie-consent/do-not-sell-button'
 
 import './footer.css'
 
@@ -67,7 +66,6 @@ const Footer = React.memo(() => {
               />
             </Localized>
             <CookiePreferencesButton className="left-aligned cookie-preferences" />
-            <DoNotSellButton className="left-aligned do-not-sell" />
           </div>
           <div className="divider-vertical" />
           <div>
