@@ -26,7 +26,6 @@ export function getCookieControlStrings(
       on: t('toggle-on'),
       off: t('toggle-off'),
       closeLabel: t('close'),
-      cornerButton: t('corner-button'),
       landmark: t('landmark'),
     },
     analytics: {

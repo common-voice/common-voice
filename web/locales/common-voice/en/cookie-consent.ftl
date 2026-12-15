@@ -25,8 +25,6 @@ cookie-consent-toggle-on = On
 cookie-consent-toggle-off = Off
 # Accessible name of the button that closes the banner or the panel
 cookie-consent-close = Close
-# Accessible name of the small button in the page corner that reopens the cookie settings
-cookie-consent-corner-button = Set cookie preferences
 # Accessible name of the cookie banner region, read by screen readers
 cookie-consent-landmark = Cookie preferences
 # Shown together in the preference panel as “{ cookie-consent-statement-description } { cookie-consent-statement-name }”, where the name is a link to the privacy notice. The description always comes first. If that order doesn’t work in your language, use a lead-in such as “More information:” instead.
