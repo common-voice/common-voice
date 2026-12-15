@@ -7,6 +7,7 @@ import {
   BANNER_COLORS,
   BRANDING,
   buildCookieControlConfig,
+  buildText,
   COOKIE_CONTROL_PRODUCT,
   NECESSARY_COOKIES,
   PRIVACY_NOTICE_UPDATED,
@@ -172,5 +173,37 @@ describe('buildCookieControlConfig', () => {
     delete window.gtag
 
     expect(() => category('analytics').onAccept()).not.toThrow()
+  })
+})
+
+describe('CCPA mode', () => {
+  it('uses GDPR mode by default', () => {
+    const config = buildCookieControlConfig('key', STRINGS)
+
+    expect(config.mode).toBe('gdpr')
+    expect(config.ccpaConfig).toBeUndefined()
+    expect(config.text).toBe(STRINGS.text)
+  })
+
+  it('uses CCPA mode for California visitors', () => {
+    const config = buildCookieControlConfig('key', STRINGS, true)
+
+    expect(config.mode).toBe('ccpa')
+    expect(config.ccpaConfig).toEqual({
+      name: 'cookie-consent-ccpa-more-info',
+      description: 'cookie-consent-ccpa-description',
+      url: '/en/privacy',
+      rejectButton: 'cookie-consent-reject-all',
+      updated: PRIVACY_NOTICE_UPDATED,
+    })
+  })
+
+  it('titles the panel "Do Not Sell or Share" and drops the intro', () => {
+    const text = buildText(STRINGS, true)
+
+    expect(text.title).toBe('cookie-consent-ccpa-title')
+    expect(text.settings).toBe('cookie-consent-ccpa-title')
+    expect(text.intro).toBe('')
+    expect(text.accept).toBe('cookie-consent-accept-all')
   })
 })
