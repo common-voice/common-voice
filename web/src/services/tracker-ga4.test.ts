@@ -47,4 +47,11 @@ describe('trackGtag', () => {
 
     expect(() => trackGtag('vote-yes')).not.toThrow()
   })
+
+  it("doesn't throw when analytics is allowed but gtag is missing", () => {
+    mockIsAnalyticsAllowed.mockReturnValue(true)
+    delete (global as unknown as { gtag?: jest.Mock }).gtag
+
+    expect(() => trackGtag('vote-yes')).not.toThrow()
+  })
 })
