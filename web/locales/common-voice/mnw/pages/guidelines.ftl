@@ -141,5 +141,10 @@ example-questions-explanation-1 = မၞး ဂၠာဲရံင်ကေတ်
 
 ## Spontaneous Speech sidebar content
 
+answer-questions-tip-1 = ပၠောပ်ရမျှာင် ပ္ဍဲဒၞာဲမသ္ၚိတ်ဇြတဴညိ။
+answer-questions-tip-2 = ရုဲစှ်ဒၞာဲ အေန်တာနေတ် ခိုဟ်ခိုဟ်ဂှ်ညိ။
+answer-questions-tip-3b = ဂစာန်ဟီုသွဟ် ပ္ဍဲပွိုင် ၁၅ စဵုကဵု ၃၀ စက္ကန်ညိ။
+answer-questions-tip-5 = ဟီုအရေဝ် ဗီုသဘာဝ ညံင်ရဴဟီုကဵုရဲမၞးညိ။ သုင်စောဲဗီုဟီု၊ အရေဝ်ဒေသ ကေုာံ ရမျှာင်ဂရုလဟု ဇကုညိ။
+answer-questions-tip-6 = စွံရမျှာင် ညံင်ဂွံသၟဟ်တဴ စဵုကဵုတုဲညိ။ လ္ပကညာင်ဟီု၊ လ္ပဒယှ်ေဒွက်ညိ။
 # Transcribe the Audio
 transcribe-the-audio = ချူပတိတ်ရမျာၚ်ဟီု
