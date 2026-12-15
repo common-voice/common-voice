@@ -98,12 +98,10 @@
     line-height: 24px !important;
   }
 
-  /* Corner button: grey triangle with a white logo ("Subtle" in the design) */
-  & #ccc-icon #triangle path {
-    fill: #b6b6b6 !important;
-  }
-
-  & #ccc-icon #star path {
-    fill: #fff !important;
+  /* Civic's corner button, which reopens the panel. Hidden: the footer's
+     "Cookie preferences" link opens the panel instead. Civic has no option
+     for this, so check it still works after a Civic update. */
+  & #ccc-icon {
+    display: none !important;
   }
 }

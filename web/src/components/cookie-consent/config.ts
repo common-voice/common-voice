@@ -55,7 +55,6 @@ export type CookieControlText = {
   on: string
   off: string
   closeLabel: string
-  cornerButton: string
   landmark: string
 }
 

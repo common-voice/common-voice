@@ -141,8 +141,9 @@ function returnFocusWhenPanelCloses(opener: HTMLElement): void {
 
     observer.disconnect()
     panelObserver = null
-    // Civic moves focus to its corner button as the panel closes, so wait
-    // for that before moving it back.
+    // Civic tries to move focus to its corner button as the panel closes
+    // (hidden in cookie-consent.css, so focus can land on the page body).
+    // Wait for that before moving it back.
     setTimeout(() => {
       const active = document.activeElement
       // Leave focus alone if the visitor has already moved it to the page.
