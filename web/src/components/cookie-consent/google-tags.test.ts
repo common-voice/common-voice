@@ -41,7 +41,10 @@ describe('loadGoogleTags', () => {
       expect.objectContaining({ event: 'gtm.js' })
     )
     expect(gtag).toHaveBeenCalledWith('js', expect.any(Date))
-    expect(gtag).toHaveBeenCalledWith('config', GA4_ID)
+    // jsdom's page is on localhost
+    expect(gtag).toHaveBeenCalledWith('config', GA4_ID, {
+      cookie_domain: 'localhost',
+    })
   })
 
   it('adds the tags only once', () => {
