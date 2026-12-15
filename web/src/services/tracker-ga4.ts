@@ -42,10 +42,11 @@ export const trackGtag = (
     string | number | boolean | Array<string | number>
   >
 ) => {
-  // gtag always exists (consent-defaults.js defines it) and queues commands
-  // until Google's script loads. Without this check, events from before
-  // consent would wait in that queue and be sent once the visitor accepts.
-  if (!isAnalyticsAllowed()) {
+  // consent-defaults.js defines gtag, which queues commands until Google's
+  // script loads. Without the consent check, events from before consent
+  // would wait in that queue and be sent once the visitor accepts.
+  // gtag is missing if a privacy tool blocked consent-defaults.js.
+  if (!isAnalyticsAllowed() || typeof gtag !== 'function') {
     return
   }
 
