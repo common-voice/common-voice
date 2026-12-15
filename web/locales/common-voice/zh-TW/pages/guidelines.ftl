@@ -276,3 +276,4 @@ code-switching-authentic-speak-example = 「阿玉，我跟她說我沒辦法去
 code-switching-use-both-languages = <bold>如果您經常自然使用兩種語言，就依據您的習慣說話。</bold>就算只是切換一兩個字也很有用。範例：
 code-switching-use-both-languages-example = 「伊真生氣，因為我沒有回她電話。」
 code-switching-authentic-direct-quotes = <bold>包含直接的引言或對白。</bold>依照某人說話的內容原意說話，而不要簡化或符合文法的版本。範例：
+code-switching-authentic-direct-quotes-example = 我媽喊叫：「你以為在玩是嗎？」意思就是「隨便你吧！」
