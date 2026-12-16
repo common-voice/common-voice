@@ -8,8 +8,15 @@ prompt-page-instruction = { $actionType } <micIcon></micIcon> 盡可能自然的
 no-prompts-continue-skipped-message = 此語言已無其他問題。如果您跳過了任何問題，您可以回頭回答跳過的內容，或先前往轉寫語音，稍後再試。
 error-skipping = 略過此提示時發生錯誤
 error-recording = 錄音時發生錯誤
+error-recording-too-short = 錄音時間過短。至少需錄製 { $minDurationSeconds } 秒。
+error-recording-too-long = 錄音時間過長。最長可錄製 { $maxDurationMinutes } 分鐘。
 error-fetching-prompts = 取得提示時發生某些錯誤。請稍後再試。
 error-uploading-response = 上傳您的回應時發生錯誤
+error-empty-audio = 錄音失敗。音訊檔案為空。請再試一次。
+error-platform-webview = 此功能受限的瀏覽器可能不支援錄音。請使用完整版瀏覽器應用程式。
+error-recording-too-short-seconds = 錄音時間過短。至少需錄製 { $minDurationSeconds } 秒。
+error-recording-too-long-minutes = 錄音時間過長。最長可錄製 { $maxDurationMinutes } 分鐘。
+cannot-play-audio = 無法播放音訊。請再試一次。
 prompt-submitted-success = 成功送出回應
 prompt-response-deleted-success = 成功刪除回應
 # For the button to delete a response to a prompt
