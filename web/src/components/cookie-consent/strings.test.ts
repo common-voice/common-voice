@@ -38,19 +38,6 @@ describe('getCookieControlStrings', () => {
     })
   })
 
-  it('maps the California (CCPA) text', () => {
-    const strings = getCookieControlStrings(
-      { getString: (id: string) => id },
-      '/en/privacy'
-    )
-
-    expect(strings.ccpa).toEqual({
-      title: 'cookie-consent-ccpa-title',
-      description: 'cookie-consent-ccpa-description',
-      name: 'cookie-consent-ccpa-more-info',
-    })
-  })
-
   it('only uses ids defined in the English .ftl file', () => {
     const defined = new Set(
       fs

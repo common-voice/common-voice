@@ -86,29 +86,10 @@ export type CookieControlStatement = {
  */
 export const PRIVACY_NOTICE_UPDATED = '31/10/2025'
 
-// Text for Civic's CCPA mode, which California visitors get (see
-// load-cookie-control.ts). Same approach as foundation.mozilla.org.
-export type CcpaText = {
-  title: string
-  description: string
-  name: string
-}
-
 export type CookieControlStrings = {
   text: CookieControlText
   analytics: CategoryText
   statement: CookieControlStatement
-  ccpa: CcpaText
-}
-
-// Civic's ccpaConfig. Civic quietly falls back to GDPR mode if any field is
-// missing.
-export type CookieControlCcpaConfig = {
-  name: string
-  description: string
-  url: string
-  rejectButton: string
-  updated: string
 }
 
 export type CookieControlBranding = {
@@ -142,8 +123,6 @@ export type CookieControlConfig = {
   logConsent: boolean
   ccCookie: string
   subDomains: boolean
-  mode: 'gdpr' | 'ccpa'
-  ccpaConfig?: CookieControlCcpaConfig
   branding: CookieControlBranding
   text: CookieControlText
   statement: CookieControlStatement
@@ -258,48 +237,9 @@ export function buildOptionalCookies(
   ]
 }
 
-/**
- * The banner text. In CCPA mode the panel is titled "Do Not Sell or Share
- * My Personal Information" and the intro is left out, as on
- * foundation.mozilla.org: Civic shows the CCPA description instead.
- */
-export function buildText(
-  strings: CookieControlStrings,
-  withinCcpa: boolean
-): CookieControlText {
-  if (!withinCcpa) {
-    return strings.text
-  }
-  return {
-    ...strings.text,
-    title: strings.ccpa.title,
-    settings: strings.ccpa.title,
-    intro: '',
-  }
-}
-
-// Links to the same privacy notice as the GDPR panel.
-export function buildCcpaConfig(
-  strings: CookieControlStrings
-): CookieControlCcpaConfig {
-  return {
-    name: strings.ccpa.name,
-    description: strings.ccpa.description,
-    url: strings.statement.url,
-    rejectButton: strings.text.reject,
-    updated: PRIVACY_NOTICE_UPDATED,
-  }
-}
-
-/**
- * @param withinCcpa true for California visitors. They get Civic's CCPA
- *   mode: analytics is on until they opt out. Everyone else gets GDPR mode:
- *   analytics is off until they accept.
- */
 export function buildCookieControlConfig(
   apiKey: string,
-  strings: CookieControlStrings,
-  withinCcpa = false
+  strings: CookieControlStrings
 ): CookieControlConfig {
   return {
     apiKey,
@@ -322,10 +262,8 @@ export function buildCookieControlConfig(
     // it on .mozilla.org, where every other mozilla.org site could read it.
     // Spontaneous Speech is on the same host, so it still shares the cookie.
     subDomains: false,
-    mode: withinCcpa ? 'ccpa' : 'gdpr',
-    ...(withinCcpa && { ccpaConfig: buildCcpaConfig(strings) }),
     branding: BRANDING,
-    text: buildText(strings, withinCcpa),
+    text: strings.text,
     statement: strings.statement,
     accessibility: {
       highlightFocus: true,

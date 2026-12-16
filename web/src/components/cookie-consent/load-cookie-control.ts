@@ -1,10 +1,7 @@
 import { isAnalyticsBlockedBySignal } from '../../services/analytics-consent'
 import {
-  buildCcpaConfig,
   buildCookieControlConfig,
   buildOptionalCookies,
-  buildText,
-  COOKIE_CONTROL_PRODUCT,
   COOKIE_CONTROL_SCRIPT_URL,
   CookieControlStrings,
 } from './config'
@@ -59,7 +56,7 @@ export function loadCookieControl(
   script.async = true
   script.onload = () => {
     if (window.CookieControl) {
-      startCookieControl(apiKey, getStrings)
+      window.CookieControl.load(buildCookieControlConfig(apiKey, getStrings()))
     } else {
       console.warn('Cookie Control script loaded but CookieControl is missing')
     }
@@ -70,33 +67,6 @@ export function loadCookieControl(
   document.body.appendChild(script)
 
   return true
-}
-
-// True for California visitors, once Civic has located the visitor.
-let withinCcpa = false
-
-/**
- * Asks Civic where the visitor is, then starts the banner in CCPA mode for
- * California and GDPR mode everywhere else, as foundation.mozilla.org does.
- * If the location can't be found, the banner starts in GDPR mode, which
- * keeps analytics off until the visitor accepts.
- */
-function startCookieControl(
-  apiKey: string,
-  getStrings: () => CookieControlStrings
-): void {
-  const start = (response?: { withinCCPA?: boolean } | false) => {
-    withinCcpa = Boolean(response && response.withinCCPA)
-    window.CookieControl.load(
-      buildCookieControlConfig(apiKey, getStrings(), withinCcpa)
-    )
-  }
-
-  if (typeof window.CookieControl.geoTest === 'function') {
-    window.CookieControl.geoTest(COOKIE_CONTROL_PRODUCT, apiKey, start)
-  } else {
-    start()
-  }
 }
 
 /**
@@ -175,9 +145,8 @@ export function getVisibleState(): 'open' | 'notify' | 'closed' {
 export function updateCookieControlText(strings: CookieControlStrings): void {
   if (typeof window.CookieControl?.update === 'function') {
     window.CookieControl.update({
-      text: buildText(strings, withinCcpa),
+      text: strings.text,
       statement: strings.statement,
-      ...(withinCcpa && { ccpaConfig: buildCcpaConfig(strings) }),
       optionalCookies: buildOptionalCookies(strings),
       // update() re-renders from initialState, which would bring the bar back
       // after the visitor has already chosen. Keep what is on screen instead.

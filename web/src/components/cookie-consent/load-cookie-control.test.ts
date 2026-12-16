@@ -79,58 +79,6 @@ describe('loadCookieControl', () => {
       'fr:cookie-consent-notify-title'
     )
   })
-
-  // Civic's geoTest calls back with withinCCPA true for California only.
-  function loadWithLocation(response: { withinCCPA?: boolean } | false) {
-    const load = jest.fn()
-    const geoTest = jest.fn((_product, _key, callback) => callback(response))
-    loadCookieControl('test-key', () => stringsIn('en'))
-    window.CookieControl = { load, geoTest }
-
-    const script = civicScripts()[0] as HTMLScriptElement
-    script.onload?.(new Event('load'))
-
-    return { load, geoTest }
-  }
-
-  it('starts in CCPA mode for California visitors', () => {
-    const { load, geoTest } = loadWithLocation({ withinCCPA: true })
-
-    expect(geoTest).toHaveBeenCalledWith(
-      'PRO_MULTISITE',
-      'test-key',
-      expect.any(Function)
-    )
-    expect(load.mock.calls[0][0].mode).toBe('ccpa')
-  })
-
-  it('starts in GDPR mode everywhere else', () => {
-    const { load } = loadWithLocation({ withinCCPA: false })
-
-    expect(load.mock.calls[0][0].mode).toBe('gdpr')
-  })
-
-  it('starts in GDPR mode when the location check fails', () => {
-    const { load } = loadWithLocation(false)
-
-    expect(load.mock.calls[0][0].mode).toBe('gdpr')
-  })
-
-  it('keeps CCPA mode when the language changes', () => {
-    loadWithLocation({ withinCCPA: true })
-    const update = jest.fn()
-    window.CookieControl = { update }
-
-    updateCookieControlText(stringsIn('de'))
-
-    const config = update.mock.calls[0][0]
-    expect(config.text.title).toBe('de:cookie-consent-ccpa-title')
-    expect(config.ccpaConfig.url).toBe('/de/privacy')
-
-    // Back to GDPR, so later tests start from it.
-    civicScripts().forEach(s => s.remove())
-    loadWithLocation({ withinCCPA: false })
-  })
 })
 
 describe('updateCookieControlText', () => {

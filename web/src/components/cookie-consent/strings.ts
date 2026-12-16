@@ -38,10 +38,5 @@ export function getCookieControlStrings(
       url: privacyUrl,
       updated: PRIVACY_NOTICE_UPDATED,
     },
-    ccpa: {
-      title: t('ccpa-title'),
-      description: t('ccpa-description'),
-      name: t('ccpa-more-info'),
-    },
   }
 }

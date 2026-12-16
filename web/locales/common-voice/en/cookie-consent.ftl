@@ -31,18 +31,6 @@ cookie-consent-landmark = Cookie preferences
 cookie-consent-statement-description = Read more in our
 cookie-consent-statement-name = Privacy Notice
 
-## California visitors
-## Visitors from California get a different version of the preference panel,
-## as required by California privacy law (CCPA). Analytics cookies are on
-## until they opt out.
-
-# Title of the preference panel and the link that opens it. Use the wording California-style privacy laws use in your language, if there is an official one.
-cookie-consent-ccpa-title = Do Not Sell or Share My Personal Information
-# Shown at the top of the preference panel, followed by a link to the privacy notice ({ cookie-consent-ccpa-more-info })
-cookie-consent-ccpa-description = When you visit our website, we store cookies on your browser to collect information. The information collected might relate to you, your preferences or your device, and is mostly used to make the site work as you expect it to and to provide a more personalized web experience. However, you can choose not to allow certain types of cookies, which may impact your experience of the site and the services we are able to offer. Click on the different category headings to find out more and change our default settings according to your preference. You cannot opt-out of our First Party Strictly Necessary Cookies as they are deployed in order to ensure the proper functioning of our website (such as prompting the cookie banner and remembering your settings, to log into your account, to redirect you when you log out, etc.). For more information about the First and Third Party Cookies used please follow this link.
-# Link to the privacy notice, after the text above
-cookie-consent-ccpa-more-info = More information
-
 ## Footer
 
 # Button in the site footer that reopens the preference panel
