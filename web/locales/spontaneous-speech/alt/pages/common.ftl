@@ -19,3 +19,18 @@ report-button = Угузар
 # For the button to skip an item
 skip-button = Ӧткӱрер
 submit-button = Аткарар
+contribute = Туружар
+
+## Navbar
+
+question = Сурак
+validate = Ширтеер
+respond-to-prompt = Каруу берер
+respond-to-prompt-mobile = Каруу берер
+
+## Transcription Player - Aria Labels
+
+# Play button accessibility/aria label
+player-play-button-aria-label = Аудионы ойноор
+# Pause button accessibility/aria label
+player-pause-button-aria-label = Аудионы токтодор
