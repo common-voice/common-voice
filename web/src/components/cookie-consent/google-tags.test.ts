@@ -119,6 +119,37 @@ describe('unloadGoogleTags', () => {
     document.cookie = `${CONSENT_COOKIE_NAME}=; expires=Thu, 01 Jan 1970 00:00:00 GMT`
     delete window.gtag
     delete window.dataLayer
+    delete window[GA4_DISABLE_FLAG]
+  })
+
+  const GA4_DISABLE_FLAG = `ga-disable-${GA4_ID}`
+
+  it('switches GA4 off straight away, before the reload', () => {
+    loadGoogleTags()
+    openPanel()
+    saveChoice('revoked')
+
+    unloadGoogleTags(reload)
+
+    expect(reload).not.toHaveBeenCalled()
+    expect(window[GA4_DISABLE_FLAG]).toBe(true)
+  })
+
+  it('turns GA4 back on if analytics is accepted again', () => {
+    loadGoogleTags()
+    openPanel()
+    unloadGoogleTags(reload)
+
+    // onAccept runs loadGoogleTags again.
+    loadGoogleTags()
+
+    expect(window[GA4_DISABLE_FLAG]).toBe(false)
+  })
+
+  it('leaves GA4 alone when the tags were never loaded', () => {
+    unloadGoogleTags(reload)
+
+    expect(window[GA4_DISABLE_FLAG]).toBeUndefined()
   })
 
   it('does not reload when the tags were never loaded', () => {

@@ -33,6 +33,16 @@ const CIVIC_PANEL_ID = 'ccc-content'
 // Civic's cookie. Accepting again before the reload clears it.
 let reloadPending = false
 
+// Google's own off switch for one GA4 property. While it is true, gtag.js
+// sends nothing to that property, not even the cookieless pings Consent
+// Mode still allows after consent is denied. GTM's GA4 tag obeys it too.
+// https://developers.google.com/tag-platform/security/guides/privacy#disable-analytics
+const GA4_DISABLE_FLAG = `ga-disable-${GA4_ID}`
+
+function setGa4Disabled(disabled: boolean): void {
+  window[GA4_DISABLE_FLAG] = disabled
+}
+
 export function areGoogleTagsLoaded(): boolean {
   return Boolean(document.querySelector(`script[src="${GTM_SCRIPT_URL}"]`))
 }
@@ -78,8 +88,10 @@ function addScript(src: string): void {
  * @returns true if the tags were added by this call.
  */
 export function loadGoogleTags(): boolean {
-  // The visitor accepted again before closing the panel: cancel the reload.
+  // The visitor accepted again before closing the panel: cancel the reload
+  // and turn GA4 back on.
   reloadPending = false
+  setGa4Disabled(false)
 
   if (isAnalyticsBlockedBySignal() || typeof window.gtag !== 'function') {
     return false
@@ -115,8 +127,8 @@ export function loadGoogleTags(): boolean {
  * Civic calls onRevoke as soon as the toggle in its panel changes, while
  * the visitor is still in the panel. So the reload waits until the panel
  * closes. If the visitor turns analytics back on first, loadGoogleTags
- * cancels it. The Google tags stay on the page until then, but with
- * consent denied and trackGtag sending nothing.
+ * cancels it. The Google tags stay on the page until then, but GA4 is
+ * switched off straight away, so nothing more is sent to it.
  *
  * Civic also saves its cookie a moment after the click. Reloading before
  * that would load the tags again, so this then waits until the cookie no
@@ -131,6 +143,7 @@ export function unloadGoogleTags(
   if (!areGoogleTagsLoaded()) {
     return false
   }
+  setGa4Disabled(true)
   if (reloadPending) {
     return true
   }
