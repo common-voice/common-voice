@@ -104,7 +104,7 @@ about-menu-aria-label = Izvēlne, lai piekļūtu sadaļām Partnerības, Prese u
 about-us-menu-aria-label = Par iespēju izvēlni
 about-us-menu-item-aria-label = Par mums izvēlne
 partnerships-menu-item-aria-label = Uzzini par sadarbību ar Common Voice
-press-and-stories-menu-item-aria-label = Piekļūstiet preses relīzēm un stāstiem, kas saistīti ar Common Voice
+press-and-stories-menu-item-aria-label = Piekļūsti preses ziņām un stāstiem, kas saistīti ar Common Voice
 community-and-languages-menu-item-aria-label = Izpētiet Common Voice atbalstīto kopienu un valodas
 
 ## Hero section
