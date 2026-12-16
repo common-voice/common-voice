@@ -90,6 +90,8 @@ export type CookieControlStrings = {
   text: CookieControlText
   analytics: CategoryText
   statement: CookieControlStatement
+  // Shown to California visitors only (see buildText)
+  doNotSell: string
 }
 
 export type CookieControlBranding = {
@@ -237,9 +239,30 @@ export function buildOptionalCookies(
   ]
 }
 
+/**
+ * The banner text. California visitors see "Do Not Sell or Share My
+ * Personal Information" as the banner's settings link and the panel title.
+ * The banner stays opt-in for them too: only the wording changes, not
+ * Civic's mode. (Civic's own CCPA mode turns analytics on by default.)
+ */
+export function buildText(
+  strings: CookieControlStrings,
+  inCalifornia: boolean
+): CookieControlText {
+  if (!inCalifornia) {
+    return strings.text
+  }
+  return {
+    ...strings.text,
+    settings: strings.doNotSell,
+    title: strings.doNotSell,
+  }
+}
+
 export function buildCookieControlConfig(
   apiKey: string,
-  strings: CookieControlStrings
+  strings: CookieControlStrings,
+  inCalifornia = false
 ): CookieControlConfig {
   return {
     apiKey,
@@ -263,7 +286,7 @@ export function buildCookieControlConfig(
     // Spontaneous Speech is on the same host, so it still shares the cookie.
     subDomains: false,
     branding: BRANDING,
-    text: strings.text,
+    text: buildText(strings, inCalifornia),
     statement: strings.statement,
     accessibility: {
       highlightFocus: true,

@@ -31,6 +31,11 @@ cookie-consent-landmark = Cookie preferences
 cookie-consent-statement-description = Read more in our
 cookie-consent-statement-name = Privacy Notice
 
+## California visitors
+
+# Shown to visitors from California only, in place of { cookie-consent-settings } in the banner and { cookie-consent-panel-title } at the top of the preference panel, as California privacy law asks. Use the wording these laws use in your language, if there is an official one.
+cookie-consent-do-not-sell = Do Not Sell or Share My Personal Information
+
 ## Footer
 
 # Button in the site footer that reopens the preference panel

@@ -2,6 +2,8 @@ import { isAnalyticsBlockedBySignal } from '../../services/analytics-consent'
 import {
   buildCookieControlConfig,
   buildOptionalCookies,
+  buildText,
+  COOKIE_CONTROL_PRODUCT,
   COOKIE_CONTROL_SCRIPT_URL,
   CookieControlStrings,
 } from './config'
@@ -56,7 +58,7 @@ export function loadCookieControl(
   script.async = true
   script.onload = () => {
     if (window.CookieControl) {
-      window.CookieControl.load(buildCookieControlConfig(apiKey, getStrings()))
+      startCookieControl(apiKey, getStrings)
     } else {
       console.warn('Cookie Control script loaded but CookieControl is missing')
     }
@@ -67,6 +69,38 @@ export function loadCookieControl(
   document.body.appendChild(script)
 
   return true
+}
+
+// True for visitors from California, once Civic has located the visitor.
+let inCalifornia = false
+
+// True once the banner has started (Civic's load() has run).
+let started = false
+
+/**
+ * Asks Civic where the visitor is, then starts the banner. Every visitor
+ * gets the same opt-in banner. California visitors only see different
+ * wording (see buildText). If the location can't be found, the banner
+ * starts with the usual wording.
+ */
+function startCookieControl(
+  apiKey: string,
+  getStrings: () => CookieControlStrings
+): void {
+  const start = (response?: { withinCCPA?: boolean } | false) => {
+    // Civic sets withinCCPA only for US visitors in California.
+    inCalifornia = Boolean(response && response.withinCCPA)
+    window.CookieControl.load(
+      buildCookieControlConfig(apiKey, getStrings(), inCalifornia)
+    )
+    started = true
+  }
+
+  if (typeof window.CookieControl.geoTest === 'function') {
+    window.CookieControl.geoTest(COOKIE_CONTROL_PRODUCT, apiKey, start)
+  } else {
+    start()
+  }
 }
 
 /**
@@ -140,12 +174,15 @@ export function getVisibleState(): 'open' | 'notify' | 'closed' {
 /**
  * Re-renders the banner in a new language, keeping the visitor's choice.
  * Common Voice switches language without a page reload, so the text Civic
- * was started with has to be replaced. Does nothing before Civic has loaded.
+ * was started with has to be replaced.
+ *
+ * Does nothing before the banner has started, including while Civic is
+ * locating the visitor: the banner starts with the latest strings anyway.
  */
 export function updateCookieControlText(strings: CookieControlStrings): void {
-  if (typeof window.CookieControl?.update === 'function') {
+  if (started && typeof window.CookieControl?.update === 'function') {
     window.CookieControl.update({
-      text: strings.text,
+      text: buildText(strings, inCalifornia),
       statement: strings.statement,
       optionalCookies: buildOptionalCookies(strings),
       // update() re-renders from initialState, which would bring the bar back

@@ -7,6 +7,7 @@ import {
   BANNER_COLORS,
   BRANDING,
   buildCookieControlConfig,
+  buildText,
   COOKIE_CONTROL_PRODUCT,
   NECESSARY_COOKIES,
   PRIVACY_NOTICE_UPDATED,
@@ -172,5 +173,28 @@ describe('buildCookieControlConfig', () => {
     delete window.gtag
 
     expect(() => category('analytics').onAccept()).not.toThrow()
+  })
+})
+
+describe('California wording', () => {
+  it('uses the usual wording by default', () => {
+    expect(buildCookieControlConfig('key', STRINGS).text).toBe(STRINGS.text)
+  })
+
+  it('shows "Do Not Sell or Share" to California visitors', () => {
+    const text = buildText(STRINGS, true)
+
+    expect(text.settings).toBe('cookie-consent-do-not-sell')
+    expect(text.title).toBe('cookie-consent-do-not-sell')
+    expect(text.accept).toBe('cookie-consent-accept-all')
+    expect(text.intro).toBe('cookie-consent-panel-intro')
+  })
+
+  it('keeps the banner opt-in in California', () => {
+    const config = buildCookieControlConfig('key', STRINGS, true)
+
+    // No mode means Civic's default GDPR mode: analytics off until accepted.
+    expect(config).not.toHaveProperty('mode')
+    expect(config).not.toHaveProperty('ccpaConfig')
   })
 })

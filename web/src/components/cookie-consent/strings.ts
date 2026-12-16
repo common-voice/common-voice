@@ -38,5 +38,6 @@ export function getCookieControlStrings(
       url: privacyUrl,
       updated: PRIVACY_NOTICE_UPDATED,
     },
+    doNotSell: t('do-not-sell'),
   }
 }

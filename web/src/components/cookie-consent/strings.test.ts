@@ -38,6 +38,15 @@ describe('getCookieControlStrings', () => {
     })
   })
 
+  it('maps the California wording', () => {
+    const strings = getCookieControlStrings(
+      { getString: (id: string) => id },
+      '/en/privacy'
+    )
+
+    expect(strings.doNotSell).toBe('cookie-consent-do-not-sell')
+  })
+
   it('only uses ids defined in the English .ftl file', () => {
     const defined = new Set(
       fs
