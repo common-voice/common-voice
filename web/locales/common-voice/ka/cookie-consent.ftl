@@ -1,5 +1,6 @@
 ## Notification bar
 
+cookie-consent-notify-description = ჩვენ ვიყენებთ რამდენიმე სახის აუცილებელ ფუნთუშას საიტის მუშაობისთვის. გვსურს გამოვიყენოთ დამატებითი ფუნთუშები იმის გასარკვევად, თუ როგორ გაქვთ მორგებული Common Voice. თქვენი პარამეტრები მეტად დაგვეხმარება მომსახურებების გაუმჯობესებაში.
 cookie-consent-accept-all = ყველას მიღება
 cookie-consent-reject-all = ყველას უარყოფა
 # Link that opens the preference panel
@@ -12,6 +13,7 @@ cookie-consent-panel-intro = ნებისმიერი ვებსაი�
 cookie-consent-allow-all = ყველას ნებართვა
 cookie-consent-necessary-title = აუცილებელი ფუნთუშები
 cookie-consent-necessary-description = ეს ფუნთუშები აუცილებელია ვებსაიტის მუშაობისთვის და მათი გამორთვა ჩვენს სისტემებში ვერ მოხერხდება. ისინი, ჩვეულებრივ, მხოლოდ თქვენი ქმედებების საპასუხოდ ინახება, რაც მომსახურების მოთხოვნების ტოლფასია, მათ შორის პირადულობის პარამეტრების დაყენებისას, ანგარიშზე შესვლისას ან ველების შევსებისას. შეგიძლიათ ბრაუზერს მიუთითოთ, რომ ამგვარი ფუნთუშებიც შეიზღუდოს ან დაგეკითხოთ მათ შენახვამდე, მაგრამ ამის შედეგად საიტი ნაწილობრივ ვეღარ იმუშავებს. ეს ფუნთუშები არ შეიცავს ვინაობის შესახებ არანაირ პირად მონაცემს.
+cookie-consent-analytics-label = კვლევითი ფუნთუშები
 # Labels inside the on/off switch for each cookie category
 cookie-consent-toggle-on = ჩართ.
 cookie-consent-toggle-off = გამორთ.
