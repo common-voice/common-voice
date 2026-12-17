@@ -1,10 +1,10 @@
 ## Datasets Page
 
-datasets-heading = Данныйлардыҥ тизӱлери
+datasets-heading = Берилтелердиҥ тизӱлери
 # New/upcoming datasets page headline
-datasets-headline-mdc = Mozilla Common Voice данныйлардыҥ тизӱлери эм јаҥыс ла Mozilla Data Collectiveде бар.
+datasets-headline-mdc = Mozilla Common Voice берилтелердиҥ тизӱлери эм јаҥыс ла Mozilla Data Collectiveде бар.
 language = Тил
-download-dataset-header = Данныйлардыҥ тизӱзин јӱктеп алар
+download-dataset-header = Берилтелердиҥ тизӱзин јӱктеп алар
 download-dataset-tag = Јӱктеп аларга турган тилди ле версияны талдагар.
 # File size in gigabytes
 size = Кеми
