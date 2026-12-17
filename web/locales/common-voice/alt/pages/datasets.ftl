@@ -1,6 +1,7 @@
 ## Datasets Page
 
 datasets-heading = Берилтелердиҥ тизӱлери
+datasets-headline = Бис кӧп тилдердеҥ турган, ӱзеге ачык ӱн берилтелердиҥ тизӱзин ӱн-приложениелердиҥ ӱредӱзи учун тӧзӧп јадыс.
 # New/upcoming datasets page headline
 datasets-headline-mdc = Mozilla Common Voice берилтелердиҥ тизӱлери эм јаҥыс ла Mozilla Data Collectiveде бар.
 language = Тил
@@ -16,23 +17,23 @@ dataset-splits = Аҥылулар (јаш ла пол)
 number-of-voices = Ӱндердиҥ тоозы
 splits = Аҥылулар
 email-to-download = Јӱктеп аларга эл. почта бичип салыгар
-why-email = <b>Не учун эл. почта?</b> Келер ӧйдӧ данныйлардыҥ тизӱлердиҥ солынтылар болор болзо слерле колбу тудар керек болор.
+why-email = <b>Не учун эл. почта?</b> Келер ӧйдӧ берилтелердиҥ тизӱлердиҥ солынтылар болор болзо слерле колбу тудар керек болор.
 confirm-size = <b>{ $size }</b> јӱктеп алып браадырыгар
 size-gigabyte = ГБ
 size-megabyte = МБ
 download-language = { $language } тилди јӱктеп алар
 validated-hours = Јараткан частар
 recorded-hours = Бичилген частар
-whats-inside = Common Voice данныйлардыҥ тизӱзинде не бар?
+whats-inside = Common Voice берилтелердиҥ тизӱзинде не бар?
 subscribe = Бичидип алар
-other-datasets = Ӧскӧ ӱн данныйлардыҥ тизӱлери
+other-datasets = Ӧскӧ ӱн берилтелердиҥ тизӱлери
 feedback-q = Шӱӱлтегер бар ба?
 # This indicates that there is no data to display
 no-information = Информация јок
 data-other-ted-name = TED-LIUM корпузы
-data-other-title = Ӧскӧ ӱн данныйлардыҥ тизӱлери...
-data-other-download = Данныйны јӱктеп алар
-data-bundle-description = Common Voice данныйлары ла ӧрӧги ончо ӧскӧ ӱн данныйлардыҥ тизӱлери.
+data-other-title = Ӧскӧ ӱн берилтелердиҥ тизӱлери...
+data-other-download = Белиртени јӱктеп алар
+data-bundle-description = Common Voice белиртелери ле ӧрӧги ончо ӧскӧ ӱн берилтелердиҥ тизӱлери.
 release-version = Версия
 dataset-date = Кӱн
 license = Лицензия: <licenseLink>{ $license }</licenseLink>
@@ -40,6 +41,6 @@ license = Лицензия: <licenseLink>{ $license }</licenseLink>
 male = Эркек
 female = Ӱй кижи
 # MENU ITEM TOOLTIPS
-download-contribute-menu-tooltip = Ӱн данныйлардыҥ тизӱлеристи јӱктеп алар
-datasets-show-more = Ончо данныйлардыҥ тизӱлерин кӧргӱзер
-datasets-show-less = Калганчы данныйлардыҥ тизӱлерин кӧргӱзер
+download-contribute-menu-tooltip = Ӱн берилтелердиҥ тизӱлеристи јӱктеп алар
+datasets-show-more = Ончо берилтелердиҥ тизӱлерин кӧргӱзер
+datasets-show-less = Калганчы берилтелердиҥ тизӱлерин кӧргӱзер

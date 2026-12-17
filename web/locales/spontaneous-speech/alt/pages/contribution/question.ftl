@@ -1,6 +1,6 @@
 ## Question Page
 
-question-dataset-language = Данныйлардыҥ тизӱзи: { $datasetLanguage }
+question-dataset-language = Берилтелердиҥ тизӱзи: { $datasetLanguage }
 add-question-error-message = Аткарала јастыра болды, такып эдип кӧригер.
 # Guidelines
 add-question-guidelines-title = Кандый сурактарды кожуп болорым?

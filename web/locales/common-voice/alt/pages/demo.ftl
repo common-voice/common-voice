@@ -6,9 +6,9 @@ demo-welcome-subheader = Кӧптӧдӧ билип аларга эмезе ту�
 
 ## Demo Datasets
 
-demo-language-select-card-header = Common Voice текши телекейде баштапкы ӱзеге ачык, кӧп-тилдӱ ӱн данныйлардыҥ тизӱзи.
+demo-language-select-card-header = Common Voice текши телекейде баштапкы ӱзеге ачык, кӧп-тилдӱ ӱн берилтелердиҥ тизӱзи.
 demo-language-select-label = Тилдерди кӧрӧр
-demo-eofy-sub_header = Ӱн данныйлардыҥ тизӱзи, јӱктеп алынарга белен
+demo-eofy-sub_header = Ӱн берилтелердиҥ тизӱзи, јӱктеп алынарга белен
 
 ## Demo Account
 

@@ -1,3 +1,3 @@
 ## Validate Page
 
-dataset-label = Данныйлардыҥ тизӱзи
+dataset-label = Берилтелердиҥ тизӱзи

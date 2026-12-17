@@ -9,8 +9,8 @@ platform-language = Платформа тили
 platform-language-tooltip-text = Јӱк ле веб-сайттыҥ тилин солыр.
 # Label for contribution switcher on contribution pages, $language represents the current language the user is contributing to
 # Text wrapped in <strong></strong> will be shown in bold
-contribution-picker-label = <bold>{ $language }</bold> данныйлардыҥ тизӱзине туружып јадыгар
-contribution-picker-tooltip-text = Туружып турган данныйлардыҥ тизӱзин солыр
+contribution-picker-label = <bold>{ $language }</bold> берилтелердиҥ тизӱзине туружып јадыгар
+contribution-picker-tooltip-text = Туружып турган берилтелердиҥ тизӱзин солыр
 coming-soon = Оноҥ до кӧп тилдер удабай келип јат
 audioplayer-header = Тыҥдаар
 guidelines = Ээжилер
