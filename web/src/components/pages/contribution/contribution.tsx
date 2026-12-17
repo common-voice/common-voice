@@ -11,11 +11,6 @@ import { Locale } from '../../../stores/locale'
 import StateTree from '../../../stores/tree'
 import { User } from '../../../stores/user'
 import { Sentence } from 'common'
-import {
-  trackListening,
-  trackRecording,
-  getTrackClass,
-} from '../../../services/tracker'
 import URLS from '../../../urls'
 import { LocaleLink, LocaleNavLink } from '../../locale-helpers'
 import Modal from '../../modal/modal'
@@ -182,13 +177,6 @@ class ContributionPage extends React.Component<ContributionPageProps, State> {
 
   private toggleShortcutsModal = () => {
     const showShortcutsModal = !this.state.showShortcutsModal
-    if (showShortcutsModal) {
-      const { locale, type } = this.props
-      ;(type == 'listen' ? trackListening : (trackRecording as any))(
-        'view-shortcuts',
-        locale
-      )
-    }
     return this.setState({ showShortcutsModal })
   }
 
@@ -197,8 +185,7 @@ class ContributionPage extends React.Component<ContributionPageProps, State> {
     // Ignore key auto-repeat to avoid duplicate submissions.
     if (event.repeat) return
 
-    const { getString, hasErrors, isSubmitted, locale, onReset, onSubmit, type } =
-      this.props
+    const { getString, hasErrors, isSubmitted, onReset, onSubmit } = this.props
 
     if (
       event.ctrlKey ||
@@ -230,10 +217,6 @@ class ContributionPage extends React.Component<ContributionPageProps, State> {
     if (!shortcut) return
 
     shortcut.action()
-    ;((type === 'listen' ? trackListening : trackRecording) as any)(
-      'shortcut',
-      locale
-    )
     event.preventDefault()
   }
 
@@ -312,16 +295,10 @@ class ContributionPage extends React.Component<ContributionPageProps, State> {
             {demoMode && (
               <div className="links">
                 <Localized id="speak">
-                  <LocaleNavLink
-                    className={getTrackClass('fs', `toggle-speak`)}
-                    to={URLS.DEMO_SPEAK}
-                  />
+                  <LocaleNavLink to={URLS.DEMO_SPEAK} />
                 </Localized>
                 <Localized id="listen">
-                  <LocaleNavLink
-                    className={getTrackClass('fs', `toggle-listen`)}
-                    to={URLS.DEMO_LISTEN}
-                  />
+                  <LocaleNavLink to={URLS.DEMO_LISTEN} />
                 </Localized>
               </div>
             )}
@@ -571,11 +548,7 @@ class ContributionPage extends React.Component<ContributionPageProps, State> {
             <Button
               rounded
               outline
-              className={[
-                'skip',
-                getTrackClass('fs', `skip-${type}`),
-                'fs-ignore-rage-clicks',
-              ].join(' ')}
+              className="skip"
               disabled={!this.isLoaded}
               onClick={onSkip}
               data-testid="skip-button">
@@ -609,10 +582,7 @@ class ContributionPage extends React.Component<ContributionPageProps, State> {
                 )}
                 <Localized id="submit-form-action">
                   <PrimaryButton
-                    className={[
-                      'submit',
-                      getTrackClass('fs', `submit-${type}`),
-                    ].join(' ')}
+                    className="submit"
                     disabled={!this.isDone}
                     type="submit"
                     data-testid="submit-button"

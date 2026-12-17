@@ -1,8 +1,7 @@
 import { applyMiddleware, compose, createStore } from 'redux';
 import thunk from 'redux-thunk';
 import API from '../services/api';
-import { trackProfile } from '../services/tracker';
-import { generateToken, hash } from '../utility';
+import { generateToken } from '../utility';
 import { Flags } from './flags';
 import { Clips } from './clips';
 import { Locale } from './locale';
@@ -116,47 +115,20 @@ try {
   console.error('error settings flags', e);
 }
 
-const fieldTrackers: any = {
-  email: trackProfile.bind(null, 'give-email'),
-  username: trackProfile.bind(null, 'give-username'),
-  accent: trackProfile.bind(null, 'give-accent'),
-  age: trackProfile.bind(null, 'give-age'),
-  gender: trackProfile.bind(null, 'give-gender'),
-};
+// A failed write (storage full or read-only) is logged, never thrown: a throw
+// here would stop redux from notifying the other listeners of this change.
+store.subscribe(() => {
+  const { user } = store.getState();
 
-declare const ga: any;
-
-let prevUser: User.State = null;
-store.subscribe(async () => {
-  const { locale, user } = store.getState();
-
-  if (
-    typeof ga === 'function' &&
-    (!prevUser || !prevUser.account) &&
-    user.account
-  ) {
-    ga('set', 'userId', await hash(user.account.client_id));
-    // const { custom_goals } = user.account;
-    // if (custom_goals[0]) {
-    //   const goals = Object.keys(custom_goals[0].current);
-    //   ga('set', 'dimension1', goals.length > 1 ? 'both' : goals[0]);
-    // }
-    ga('send', 'pageview');
+  try {
+    localStorage[USER_KEY] = JSON.stringify({
+      ...user,
+      account: null,
+      isFetchingAccount: true,
+    });
+  } catch (e) {
+    console.error('failed saving user to storage', e);
   }
-
-  for (const field of Object.keys(fieldTrackers)) {
-    const typedField = field as keyof User.State;
-    if (prevUser && user[typedField] !== prevUser[typedField]) {
-      fieldTrackers[typedField](locale);
-    }
-  }
-  prevUser = user;
-
-  localStorage[USER_KEY] = JSON.stringify({
-    ...user,
-    account: null,
-    isFetchingAccount: true,
-  });
 });
 
 // Only check for storage events in non-IE browsers, as it misfires in IE

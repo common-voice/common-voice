@@ -1,9 +1,5 @@
-import { Localized } from '@fluent/react'
 import * as React from 'react'
 
-import { trackNav, getTrackClass } from '../../../services/tracker'
-
-import { LocaleNavLink, useLocale } from '../../locale-helpers'
 import { menuItems } from './menu-items'
 import ContributeMenu from './contribute-menu'
 import { useAccount } from '../../../hooks/store-hooks'
@@ -21,32 +17,6 @@ type NavProps = {
 }
 
 export type NavItem = 'speak' | 'listen' | 'write' | 'about' | 'download'
-
-export const LocalizedNavLink = ({
-  id,
-  to,
-  onClick,
-}: {
-  id: string
-  to: string
-  onClick?: () => void
-}) => {
-  const [locale] = useLocale()
-  return (
-    <Localized id={id}>
-      <LocaleNavLink
-        className={getTrackClass('fs', id)}
-        to={to}
-        exact
-        onClick={() => {
-          onClick && onClick()
-          trackNav(id, locale)
-        }}
-        id={id}
-      />
-    </Localized>
-  )
-}
 
 const Nav: React.FC<NavProps> = ({
   children,

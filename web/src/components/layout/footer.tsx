@@ -1,7 +1,6 @@
 import * as React from 'react'
 import { Localized } from '@fluent/react'
 import { Link } from 'react-router-dom'
-import { trackNav } from '../../services/tracker'
 import URLS from '../../urls'
 import ShareButtons from '../share-buttons/share-buttons'
 import { TextButton } from '../ui/ui'
@@ -23,14 +22,9 @@ const LocalizedLocaleLink = ({
   to: string
   dataTestId?: string
 }) => {
-  const [locale] = useLocale()
   return (
     <Localized id={id}>
-      <LocaleLink
-        to={to}
-        onClick={() => trackNav(id, locale)}
-        data-testid={dataTestId}
-      />
+      <LocaleLink to={to} data-testid={dataTestId} />
     </Localized>
   )
 }

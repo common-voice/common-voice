@@ -25,7 +25,6 @@ import StateTree from '../../../../stores/tree'
 import { Uploads } from '../../../../stores/uploads'
 import { User } from '../../../../stores/user'
 import API from '../../../../services/api'
-import { getTrackClass } from '../../../../services/tracker'
 import URLS from '../../../../urls'
 import { localeConnector, LocalePropsFromState } from '../../../locale-helpers'
 import Modal, { ModalButtons } from '../../../modal/modal'
@@ -790,7 +789,6 @@ class SpeakPage extends React.Component<Props, State> {
                       <Button
                         outline
                         rounded
-                        className={getTrackClass('fs', 'exit-submit-clips')}
                         onClick={() => {
                           if (this.upload()) this.handleAbortConfirm(onConfirm)
                         }}
@@ -800,19 +798,12 @@ class SpeakPage extends React.Component<Props, State> {
                       <Button
                         outline
                         rounded
-                        className={getTrackClass(
-                          'fs',
-                          'exit-continue-recording'
-                        )}
                         onClick={() => this.handleAbortCancel(onCancel)}
                       />
                     </Localized>
                   </ModalButtons>
                   <Localized id="record-abort-delete">
-                    <TextButton
-                      className={getTrackClass('fs', 'exit-delete-clips')}
-                      onClick={onConfirm}
-                    />
+                    <TextButton onClick={onConfirm} />
                   </Localized>
                 </Modal>
               )}
@@ -913,7 +904,6 @@ class SpeakPage extends React.Component<Props, State> {
             showPrivacyModal={this.state.showPrivacyModal}
             primaryButtons={
               <RecordButton
-                trackClass="speak-record"
                 status={recordingStatus}
                 onClick={this.handleRecordClick}
                 data-testid="record-button"

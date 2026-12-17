@@ -77,8 +77,6 @@ const SOURCES = {
     'https://*.sentry.io',
     'https://basket.mozilla.org',
     'https://basket-dev.allizom.org',
-    'https://rs.fullstory.com',
-    'https://edge.fullstory.com',
     'https://fonts.gstatic.com',
     'data:',
     'fndrsp.net',

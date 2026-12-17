@@ -2,9 +2,8 @@ import { Localized } from '@fluent/react'
 import * as React from 'react'
 import { useState } from 'react'
 import { useAPI } from '../../hooks/store-hooks'
-import { trackGlobal } from '../../services/tracker'
 import URLS from '../../urls'
-import { LocaleLink, LocalizedGetAttribute, useLocale } from '../locale-helpers'
+import { LocaleLink, LocalizedGetAttribute } from '../locale-helpers'
 import { CautionIcon, CheckIcon, OldPlayIcon } from '../ui/icons'
 import { LabeledCheckbox } from '../ui/ui'
 
@@ -12,7 +11,6 @@ import './subscribe-newsletter.css'
 
 export default function SubscribeNewsletter() {
   const api = useAPI()
-  const [locale] = useLocale()
   const [email, setEmail] = useState('')
   const [privacyAgreed, setPrivacyAgreed] = useState(false)
   const [status, setStatus] = useState<
@@ -33,7 +31,6 @@ export default function SubscribeNewsletter() {
         setStatus('submitting')
         try {
           await api.subscribeToNewsletter(email)
-          trackGlobal('footer-newsletter', locale)
           setStatus('submitted')
         } catch (e) {
           setStatus('error')
