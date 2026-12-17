@@ -1,5 +1,6 @@
 ## Notification bar
 
+cookie-consent-notify-title = Pomhajće Common Voice z analyzu
 cookie-consent-accept-all = Wšě akceptować
 cookie-consent-reject-all = Wšě wotpokazać
 # Link that opens the preference panel
@@ -7,6 +8,7 @@ cookie-consent-settings = Wobsahowe nastajenja
 
 ## Preference panel
 
+cookie-consent-panel-title = Centrum nastajenjow priwatnosće
 cookie-consent-allow-all = Wšě dowolić
 cookie-consent-necessary-title = Trěbne placki
 cookie-consent-analytics-label = Analyzowe placki
@@ -17,3 +19,16 @@ cookie-consent-toggle-off = Wupinjeny
 cookie-consent-close = Začinić
 # Accessible name of the cookie banner region, read by screen readers
 cookie-consent-landmark = Plackowe nastajenja
+# Shown together in the preference panel as “{ cookie-consent-statement-description } { cookie-consent-statement-name }”, where the name is a link to the privacy notice. The description always comes first. If that order doesn’t work in your language, use a lead-in such as “More information:” instead.
+cookie-consent-statement-description = Dalše informacije
+cookie-consent-statement-name = Zdźělenka priwatnosće
+
+## California visitors
+
+# Shown to visitors from California only, in place of { cookie-consent-settings } in the banner and { cookie-consent-panel-title } at the top of the preference panel, as California privacy law asks. Use the wording these laws use in your language, if there is an official one.
+cookie-consent-do-not-sell = Njepředawajće abo njedźělće moje wosobinske informacije
+
+## Footer
+
+# Button in the site footer that reopens the preference panel
+cookie-consent-footer-link = Plackowe nastajenja
