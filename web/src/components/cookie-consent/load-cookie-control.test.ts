@@ -8,21 +8,39 @@ import {
 } from './load-cookie-control'
 import { getCookieControlStrings } from './strings'
 
+// google-tags.test.ts covers loading the tags. Here only consent matters.
+jest.mock('./google-tags')
+
 const civicScripts = () =>
   document.querySelectorAll(`script[src="${COOKIE_CONTROL_SCRIPT_URL}"]`)
 
 // Strings in a given "language": each value is `${lang}:${fluent id}`.
 const stringsIn = (lang: string) =>
-  getCookieControlStrings({ getString: (id: string) => `${lang}:${id}` })
+  getCookieControlStrings(
+    { getString: (id: string) => `${lang}:${id}` },
+    `/${lang}/privacy`
+  )
 
 describe('loadCookieControl', () => {
   afterEach(() => {
     civicScripts().forEach(s => s.remove())
     delete window.CookieControl
+    delete (navigator as { globalPrivacyControl?: boolean })
+      .globalPrivacyControl
   })
 
   it('does nothing without an API key', () => {
     expect(loadCookieControl('', () => stringsIn('en'))).toBe(false)
+    expect(civicScripts()).toHaveLength(0)
+  })
+
+  it('does nothing when Global Privacy Control is on', () => {
+    Object.defineProperty(navigator, 'globalPrivacyControl', {
+      value: true,
+      configurable: true,
+    })
+
+    expect(loadCookieControl('test-key', () => stringsIn('en'))).toBe(false)
     expect(civicScripts()).toHaveLength(0)
   })
 
@@ -63,7 +81,80 @@ describe('loadCookieControl', () => {
   })
 })
 
+// Civic's geoTest calls back with withinCCPA true for California only.
+function loadWithLocation(response: { withinCCPA?: boolean } | false) {
+  const load = jest.fn()
+  const geoTest = jest.fn((_product, _key, callback) => callback(response))
+  loadCookieControl('test-key', () => stringsIn('en'))
+  window.CookieControl = { load, geoTest }
+
+  const script = civicScripts()[0] as HTMLScriptElement
+  script.onload?.(new Event('load'))
+  script.remove()
+
+  return { load, geoTest }
+}
+
+describe('California wording', () => {
+  afterEach(() => {
+    // Back to the usual wording, so later tests start from it.
+    loadWithLocation({ withinCCPA: false })
+    delete window.CookieControl
+  })
+
+  it('asks Civic where the visitor is', () => {
+    const { geoTest } = loadWithLocation({ withinCCPA: false })
+
+    expect(geoTest).toHaveBeenCalledWith(
+      'PRO_MULTISITE',
+      'test-key',
+      expect.any(Function)
+    )
+  })
+
+  it('shows "Do Not Sell or Share" to California visitors', () => {
+    const { load } = loadWithLocation({ withinCCPA: true })
+
+    const config = load.mock.calls[0][0]
+    expect(config.text.settings).toBe('en:cookie-consent-do-not-sell')
+    expect(config).not.toHaveProperty('mode')
+  })
+
+  it('uses the usual wording everywhere else', () => {
+    const { load } = loadWithLocation({ withinCCPA: false })
+
+    expect(load.mock.calls[0][0].text.settings).toBe(
+      'en:cookie-consent-settings'
+    )
+  })
+
+  it('uses the usual wording when the location check fails', () => {
+    const { load } = loadWithLocation(false)
+
+    expect(load.mock.calls[0][0].text.settings).toBe(
+      'en:cookie-consent-settings'
+    )
+  })
+
+  it('keeps the California wording when the language changes', () => {
+    loadWithLocation({ withinCCPA: true })
+    const update = jest.fn()
+    window.CookieControl = { update }
+
+    updateCookieControlText(stringsIn('de'))
+
+    expect(update.mock.calls[0][0].text.title).toBe(
+      'de:cookie-consent-do-not-sell'
+    )
+  })
+})
+
 describe('updateCookieControlText', () => {
+  beforeEach(() => {
+    // The banner has started (outside California).
+    loadWithLocation({ withinCCPA: false })
+  })
+
   afterEach(() => {
     delete window.CookieControl
   })
@@ -79,10 +170,26 @@ describe('updateCookieControlText', () => {
     expect(config.optionalCookies[0].label).toBe(
       'de:cookie-consent-analytics-label'
     )
+    expect(config.statement.url).toBe('/de/privacy')
   })
 
   it('does nothing before Civic has loaded', () => {
+    delete window.CookieControl
     expect(() => updateCookieControlText(stringsIn('de'))).not.toThrow()
+  })
+
+  it('waits while Civic is still locating the visitor', () => {
+    jest.isolateModules(() => {
+      // A fresh copy of the module, where the banner hasn't started yet
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const fresh = require('./load-cookie-control')
+      const update = jest.fn()
+      window.CookieControl = { update }
+
+      fresh.updateCookieControlText(stringsIn('de'))
+
+      expect(update).not.toHaveBeenCalled()
+    })
   })
 
   it('keeps the bar closed once the visitor has chosen', () => {
