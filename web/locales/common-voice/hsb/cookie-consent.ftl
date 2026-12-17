@@ -1,6 +1,7 @@
 ## Notification bar
 
 cookie-consent-notify-title = Pomhajće Common Voice z analyzu
+cookie-consent-notify-description = Wužiwamy někotre bytostne placki, zo bychmy tute websydło wutworili. Bychmy rady dalše placki stajili, zo bychmy rozumili, kak wy Common Voice wužiwaće. Waše nastajenja naše słužby polěpšuja.
 cookie-consent-accept-all = Wšě akceptować
 cookie-consent-reject-all = Wšě wotpokazać
 # Link that opens the preference panel
