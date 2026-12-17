@@ -1,5 +1,6 @@
 ## Notification bar
 
+cookie-consent-notify-title = Aidez Common Voice grâce aux données d’analyse
 cookie-consent-notify-description = Nous utilisons des cookies essentiels au fonctionnement de ce site web. Nous souhaiterions installer des cookies supplémentaires afin de comprendre comment vous utilisez Common Voice. Vos paramètres nous aident à améliorer nos services.
 cookie-consent-accept-all = Tout accepter
 cookie-consent-reject-all = Tout refuser
@@ -9,6 +10,7 @@ cookie-consent-settings = Paramètres de consentement
 ## Preference panel
 
 cookie-consent-panel-title = Centre de gestion des préférences de confidentialité
+cookie-consent-panel-intro = Lorsque vous consultez un site web, celui-ci peut enregistrer ou récupérer des informations dans votre navigateur, principalement sous forme de cookies. Ces informations peuvent vous concerner vous, vos préférences ou votre appareil et servent essentiellement à assurer le fonctionnement du site conformément à vos attentes. Elles ne permettent généralement pas de vous identifier directement, mais peuvent vous offrir une expérience en ligne plus personnalisée. Parce que nous respectons votre vie privée, vous pouvez refuser certains types de cookies. Cliquez sur les différentes catégories pour en savoir plus et modifier nos paramètres par défaut. Toutefois, le blocage de certains types de cookies peut affecter votre utilisation du site et les services que nous pouvons vous proposer.
 cookie-consent-allow-all = Tout accepter
 cookie-consent-necessary-title = Cookies indispensables
 cookie-consent-necessary-description = Ces cookies sont indispensables au fonctionnement du site web et ne peuvent pas être désactivés dans nos systèmes. Ils sont généralement déposés lorsque vous effectuez des actions correspondant à une demande de services, comme définir vos préférences de confidentialité, vous connecter ou remplir des formulaires. Vous pouvez configurer votre navigateur pour bloquer ces cookies ou être averti·e de leur utilisation, mais certaines parties du site risquent alors de ne pas fonctionner. Ces cookies ne stockent aucune donnée personnelle.
