@@ -27,8 +27,6 @@ import {
   useFeatureContextLoaded,
 } from '../../../../../contexts/feature-context'
 
-import { trackSingleSubmission } from '../../../../../services/tracker'
-
 import './write-container.css'
 
 export type WriteSubmissionToggleOptions = 'single' | 'bulk' | 'small-batch'
@@ -83,7 +81,6 @@ const WriteContainer = () => {
   const allVariantNames = variants && [].concat(variantNames)
 
   const handleToggle = (option: WriteSubmissionToggleOptions) => {
-    trackSingleSubmission('toggle-button-click', locale)
     setActiveWriteOption(option)
   }
 

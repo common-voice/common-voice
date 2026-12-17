@@ -367,14 +367,6 @@ header {
             transition: visibility 0.25s, opacity 0.25s;
             visibility: hidden;
         }
-
-        & .track-fs-download {
-            margin-block-end: 8px;
-
-            @media (width > 576px) and (width < 1200px) {
-                margin-block-end: 0;
-            }
-        }
     }
 }
 

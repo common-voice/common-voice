@@ -14,7 +14,6 @@ import {
   useAPI,
   useLocalStorageState,
 } from '../../../../hooks/store-hooks'
-import { trackProfile } from '../../../../services/tracker'
 import { AGES, GENDERS } from '../../../../stores/demographics'
 import { Notifications } from '../../../../stores/notifications'
 import { useTypedSelector } from '../../../../stores/tree'
@@ -44,7 +43,7 @@ function ProfileInfo({
   history,
 }: WithLocalizationProps & RouteComponentProps) {
   const api = useAPI()
-  const [locale, toLocaleRoute] = useLocale()
+  const [, toLocaleRoute] = useLocale()
   const user = useTypedSelector(({ user }) => user)
   const { account, userClients } = user
 
@@ -130,13 +129,9 @@ function ProfileInfo({
     }
 
   const submit = useCallback(() => {
-    if (!user.account) {
-      trackProfile('create', locale)
-
-      if (termsStatus == null) {
-        setTermsStatus('show')
-        return
-      }
+    if (!user.account && termsStatus == null) {
+      setTermsStatus('show')
+      return
     }
 
     setIsSaving(true)
@@ -166,7 +161,7 @@ function ProfileInfo({
         setIsSaving(false)
       },
     ])
-  }, [api, getString, locale, userLanguages, termsStatus, user, userFields])
+  }, [api, getString, userLanguages, termsStatus, user, userFields])
 
   if (!isSaving && isSubmitted && isEnrolledInChallenge) {
     return (

@@ -70,24 +70,10 @@ export function getManageSubscriptionURL(account: UserClient) {
   }newsletter/existing/${account.basket_token}`
 }
 
-export async function hash(text: string) {
-  const encoder = new TextEncoder()
-  const data = encoder.encode(text)
-  const digest = await window.crypto.subtle.digest('SHA-256', data)
-
-  return [...new Uint8Array(digest)]
-    .map(value => value.toString(16).padStart(2, '0'))
-    .join('')
-}
-
 export function stringContains(haystack: string, needles: string) {
   return (
     haystack.toUpperCase().replace(SEARCH_REG_EXP, '').indexOf(needles) !== -1
   )
-}
-
-export function doNotTrack() {
-  return navigator.doNotTrack === '1' || navigator.doNotTrack === 'yes'
 }
 
 export function byteToSize(bytes: number, getString: Function): string {

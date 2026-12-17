@@ -229,7 +229,7 @@ const LanguagesRequestFormPage = () => {
 
   if (hasGenericError) {
     return (
-      <ErrorPage errorCode="500" prevPath={URLS.LANGUAGE_REQUEST}>
+      <ErrorPage errorCode="500">
         <Localized
           id="request-language-error"
           elems={{
