@@ -399,6 +399,7 @@ tl = Tagalog
 tli = Tlingit
 tn = Setswana
 tob = Toba Qom
+toi = Tonga
 tok = Toki pona
 top = Papantla Totonac
 tr = Tyrkisk
