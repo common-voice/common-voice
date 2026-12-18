@@ -289,7 +289,7 @@ code-switching-answer-dont-force-switch = <bold>Piespiedu kārtā pārslēdzieti
 code-switching-answer-dont-translate-repeat = <bold>Tulkot vai atkārtot visu.</bold> Vienkārši pasakiet to vienreiz, tā, kā tas skanētu sarunā. Jums nav jāatkārto atbildes versija katrā valodā.
 # Transcribing
 code-switching-transcribe-subheader = Transkribēšana
-code-switching-transcribe-intro = Transkribējot atbildes, kurās iekļauta kodu maiņa, attēlojiet runātāja valodu tā, kā tā tika runāta — bez labojumiem, rediģēšanas vai vienkāršošanas. Tas attiecas uz visām valodu maiņām, neformālu runu un jauktu valodu vārdiem.
+code-switching-transcribe-intro = Kad pieraksti atbildes, kurās iekļauta kodu maiņa, runātāja valoda jāataino tā, kā tā tika runāta — bez labošanas vai vienkāršošanas. Tas attiecas uz visām valodu maiņām, neformālu runu un jauktu valodu vārdiem.
 code-switching-transcribe-do-1 = Atskaņojiet īsus segmentus vairākas reizes, lai uztvertu runas ninases
 code-switching-transcribe-do-2 = Pēc katra teikuma ieturiet pauzi, lai vēlreiz pārbaudītu, vai nav vārdu salikumu vai jauktu vārdu.
 # Capture Speech Exactly as Spoken
