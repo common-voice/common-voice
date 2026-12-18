@@ -161,6 +161,8 @@ code-switching-dont-header = Arabat
 # Transcribing
 code-switching-transcribe-subheader = Treuzskrivañ
 code-switching-tagging-error-2 = Fazioù reizhskrivañ
+code-switching-pronunciation-explanation-example-1 = Saozneg: /ˈkeɪ.bəl/
+code-switching-pronunciation-explanation-example-2 = Spagnoleg: /ˈkable/
 code-switching-not-tag-interjections-example-1 = "Euh"
 code-switching-not-tag-interjections-example-2 = "Nann"
 code-switching-not-tag-interjections-example-3 = "Ya"

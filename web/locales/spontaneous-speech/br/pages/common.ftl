@@ -44,6 +44,8 @@ not-found-page-content = N'eus ket bet gallet kavout ar bajenn emaoc'h o klask
 accept-privacy-and-terms = Mat eo din <termsLink>Termenoù</termsLink> Common voice hag ar <privacyLink>Politikerezh a-fet buhez prevez</privacyLink>
 # Locales-Variants
 ms-MY = Malayseg Bahasa
+el-CY = Gresianeg Kiprenez
+pt-BR = Portugaleg Brazil
 
 ## Language search component
 
@@ -51,3 +53,14 @@ language-search-placeholder = Klask ur yezh...
 language-search-aria-label = Klask ur yezh...
 language-search-label = Ne cheñch nemet yezh ar strobad roadennoù a gemerit perzh ennañ
 language-search-no-results = N'eus bet kavet yezh ebet
+
+## Transcription Player - Mode Buttons
+
+# Transcription Player - Automatic Mode
+transcription-mode-auto = Emgefreek
+# Player - slower
+player-speed-slow = Gorrek
+# Player - normal speed
+player-speed-normal = Ordinal
+# Player - faster
+player-speed-fast = Herrek
