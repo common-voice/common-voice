@@ -6,6 +6,7 @@ sentence-collection = Dastumad frazennoù
 question-collection = Dastum goulennoù
 scripted-speech = Lenn skridoù
 spontaneous-speech = Komz naturel
+dont-subheader = Arabat
 
 ## Voice Collection nav ids
 
@@ -146,6 +147,7 @@ answer-questions = Respont da c'houlennoù
 tags-table-header-2 = Ster
 tags-laugh = C'hoarzhin
 tags-noise = Trouz
+tags-laugh-explanation = C'hoarzhoù.
 
 ## Code-Switching
 
@@ -155,6 +157,9 @@ code-switching-adding-question-subheader = Peseurt goulennoù zo mat ?
 code-switching-adding-question-explanation = Ur goulenn a-feson evit ma kemerfe perzh an dud e savidigezh strobadoù roadennoù a zle :
 code-switching-adding-question-criteria-1 = Bezañ aes da gompren ha da respont dezhañ
 code-switching-adding-question-criteria-2 = Bezañ dedennus dre vras
+code-switching-dont-header = Arabat
+# Transcribing
+code-switching-transcribe-subheader = Treuzskrivañ
 code-switching-tagging-error-2 = Fazioù reizhskrivañ
 code-switching-not-tag-interjections-example-1 = "Euh"
 code-switching-not-tag-interjections-example-2 = "Nann"
