@@ -85,6 +85,8 @@ no-api-keys-description =
     비밀 키를 바로 복사하세요.
 api-key-name-input =
     .label = API 자격 증명 이름
+api-client-secret-display-label = API 클라이언트 시크릿
+api-key-modal-confirmation-header = 계속하시겠습니까?
 copy-api-credential-error-toast-message = 복사 오류
 # Genders
 male_masculine = 남성
