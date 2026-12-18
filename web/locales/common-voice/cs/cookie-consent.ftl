@@ -26,3 +26,13 @@ cookie-consent-landmark = Nastavení cookies
 # Shown together in the preference panel as “{ cookie-consent-statement-description } { cookie-consent-statement-name }”, where the name is a link to the privacy notice. The description always comes first. If that order doesn’t work in your language, use a lead-in such as “More information:” instead.
 cookie-consent-statement-description = Více informací najdete v našich
 cookie-consent-statement-name = Zásadách ochrany osobních údajů
+
+## California visitors
+
+# Shown to visitors from California only, in place of { cookie-consent-settings } in the banner and { cookie-consent-panel-title } at the top of the preference panel, as California privacy law asks. Use the wording these laws use in your language, if there is an official one.
+cookie-consent-do-not-sell = Neprodávejte ani nesdílejte mé osobní údaje
+
+## Footer
+
+# Button in the site footer that reopens the preference panel
+cookie-consent-footer-link = Nastavení cookies
