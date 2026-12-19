@@ -1,3 +1,7 @@
+## Notification bar
+
+cookie-consent-notify-title = Adjuta Common Voice con datos analytic
+
 ## Preference panel
 
 # Labels inside the on/off switch for each cookie category
@@ -9,6 +13,7 @@ cookie-consent-close = Clauder
 cookie-consent-landmark = Preferentias de cookies
 # Shown together in the preference panel as “{ cookie-consent-statement-description } { cookie-consent-statement-name }”, where the name is a link to the privacy notice. The description always comes first. If that order doesn’t work in your language, use a lead-in such as “More information:” instead.
 cookie-consent-statement-description = Leger plus in nostre
+cookie-consent-statement-name = Aviso de confidentialitate
 
 ## Footer
 
