@@ -10,6 +10,7 @@ cookie-consent-settings = Wopśimjeśowe nastajenja
 ## Preference panel
 
 cookie-consent-panel-title = Centrum nastajenjow priwatnosći
+cookie-consent-panel-intro = Gaž se websedłoju woglědujośo, składujo abo wótwołujo snaź informacije wó wašom wobglědowaku, zwětšego we formje cookiejow. Toś te informacije mógu wó was, wašych nastajenjach abo wašom rěźe byś a wužywaju se zwětšego, aby sedło tak funkcioněrowało, kak wy to wótcakujośo. Informacije w normalnem paźe was direktnje njeidentificěruju, ale mógu wam wěcej personalizěrowane webdožywjenje daś. Dokulaž wašo pšawo na priwatnosć respektěrujomy, móžośo wěste typy cookiejow wuzamknuś. Klikniśo na rozdźělne nadpisma kategorijow, aby wěcej zgónił a naše standardne nastajenja změnił. Blokěrowanje wěstych typow cookiejow móžo pak wašo dožywjenje ze sedłom wobwliwowaś a słužby, kótarež móžomy póbitowaś.
 cookie-consent-allow-all = Wšykne dowóliś
 cookie-consent-necessary-title = Trjebne cookieje
 cookie-consent-analytics-label = Analyzowe cookieje
