@@ -11,6 +11,9 @@ cookie-consent-settings = Preferentias de consenso
 
 cookie-consent-panel-title = Centro preferentias del confidentialitate
 cookie-consent-panel-intro = Quando tu visita qualcunque sito web, illo pote immagazinar o recuperar informationes re tu navigator, principalmente in forma de cookies. Iste informationes poterea esser re te, tu preferentias o tu apparato, e es principalmente usate pro facer functionar le sito como tu te expecta. Le informationes usualmente non te identifica directemente, ma illos pote dar te un plus personalisate experientia del web. Pois que nos respecta tu derecto al confidentialitate, tu pote eliger de non permitter alcun typo de cookies. Clicca sur le titulos del categorias differente pro discoperir plus e cambiar nostre parametros predefinite. Totevia, blocar alcun typos de cookies pote haber impacto sur tu experientia del sito e le servicios que nos pote offerer.
+cookie-consent-allow-all = Permitter toto
+cookie-consent-necessary-title = Cookies necessari
+cookie-consent-necessary-description = Iste cookies es necessari proque le sito web functiona e non pote esser disactivate in nostre systemas. Illos es usualmente solo predefinite in responsa a actiones producite per te que attinge un requesta de servicios, tal como configurar tu preferentias de confidentialitate, authentication o plenamento de formularios. Tu pote configurar tu navigator pro blocar o avisar te re iste cookies, ma alcun partes del sito pois non functionara. Iste cookies non immagazina alcun informationes de identification personal.
 # Labels inside the on/off switch for each cookie category
 cookie-consent-toggle-on = Active
 cookie-consent-toggle-off = Disactivate
