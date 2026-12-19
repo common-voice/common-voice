@@ -368,6 +368,7 @@ si = Sinhala
 sk = Slovaco
 skr = Saraiki
 sl = Sloveno
+sme = Sami septentrional
 sn = Shona
 snk = Soninke
 snv = Sa’ban

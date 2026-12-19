@@ -14,6 +14,8 @@ cookie-consent-panel-intro = Quando tu visita qualcunque sito web, illo pote imm
 cookie-consent-allow-all = Permitter toto
 cookie-consent-necessary-title = Cookies necessari
 cookie-consent-necessary-description = Iste cookies es necessari proque le sito web functiona e non pote esser disactivate in nostre systemas. Illos es usualmente solo predefinite in responsa a actiones producite per te que attinge un requesta de servicios, tal como configurar tu preferentias de confidentialitate, authentication o plenamento de formularios. Tu pote configurar tu navigator pro blocar o avisar te re iste cookies, ma alcun partes del sito pois non functionara. Iste cookies non immagazina alcun informationes de identification personal.
+cookie-consent-analytics-label = Cookies de datos analytic
+cookie-consent-analytics-description = Iste cookies permitte nos de contar le fontes del visitas e traffico assi nos pote mesurar e meliorar le prestationes de nostre sito. Illos nos adjuta a saper que paginas es le plus e minus popular e vide como le visitatores se move circum le sito. Tote informationes que iste cookies collige es aggregate e dunque anonyme. Si tu non permitte iste cookies nos non sapera quando tu ha visitate nostre sito, e non potera plus pro controlar su prestationes.
 # Labels inside the on/off switch for each cookie category
 cookie-consent-toggle-on = Active
 cookie-consent-toggle-off = Disactivate
@@ -24,6 +26,11 @@ cookie-consent-landmark = Preferentias de cookies
 # Shown together in the preference panel as “{ cookie-consent-statement-description } { cookie-consent-statement-name }”, where the name is a link to the privacy notice. The description always comes first. If that order doesn’t work in your language, use a lead-in such as “More information:” instead.
 cookie-consent-statement-description = Leger plus in nostre
 cookie-consent-statement-name = Aviso de confidentialitate
+
+## California visitors
+
+# Shown to visitors from California only, in place of { cookie-consent-settings } in the banner and { cookie-consent-panel-title } at the top of the preference panel, as California privacy law asks. Use the wording these laws use in your language, if there is an official one.
+cookie-consent-do-not-sell = Non vende o condivide mi informationes personal
 
 ## Footer
 
