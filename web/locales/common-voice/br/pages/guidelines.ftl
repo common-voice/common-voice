@@ -146,6 +146,7 @@ example-questions-explanation-2 = Ma fell deoc'h kinnig ur strobad goulennoù da
 answer-questions = Respont da c'houlennoù
 tags-table-header-2 = Ster
 tags-laugh = C'hoarzhin
+tags-unclear = Dispis
 tags-noise = Trouz
 tags-laugh-explanation = C'hoarzhoù.
 
