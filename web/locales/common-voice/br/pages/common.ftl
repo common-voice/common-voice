@@ -436,8 +436,14 @@ languages-donate-banner-cta-explanation = Arc'hantaouet eo Common Voice a-drugar
 localization-select =
     .label = Dibabit ur yezh/lec'heladur
 
+## MDC Announcement
+
+# Aria text for button which opens MDC on a new page
+announcement-mdc-button-aria-text = Digeriñ a ra e-barzh un ivinell nevez
+
 ## Common Language/Dataset Selector & SearchBox Related
 
+searchbox-default-placeholder = Klask...
 searchbox-default-aria-label = Klask
 dataset-searchbox-placeholder = Klask ur yezh...
 dataset-searchbox-aria-label = Klask ur yezh
