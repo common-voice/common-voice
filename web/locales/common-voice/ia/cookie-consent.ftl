@@ -1,6 +1,8 @@
 ## Notification bar
 
 cookie-consent-notify-title = Adjuta Common Voice con datos analytic
+cookie-consent-accept-all = Acceptar toto
+cookie-consent-reject-all = Refusar toto
 
 ## Preference panel
 

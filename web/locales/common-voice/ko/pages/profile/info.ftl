@@ -87,7 +87,15 @@ api-key-name-input =
     .label = API 자격 증명 이름
 api-client-secret-display-label = API 클라이언트 시크릿
 api-key-modal-confirmation-header = 계속하시겠습니까?
+create-api-key-error-toast-message = API 자격 증명 생성 중 오류
+delete-api-key-error-toast-message = API 자격 증명 삭제 중 오류
+fetching-api-keys-error-toast-message = API 자격 증명을 불러오는 중 오류
+copy-api-credential-success-toast-message = 성공적으로 복사됨
 copy-api-credential-error-toast-message = 복사 오류
+delete-api-key-success-toast-message = API 자격 증명이 성공적으로 삭제됨
+add-api-key-name-error = API 자격 증명 이름 추가
+max-api-keys-reached = API 자격 증명 제한 10개 초과
+duplicate-api-key-name-error = API 키 이름 중복
 # Genders
 male_masculine = 남성
 female_feminine = 여성

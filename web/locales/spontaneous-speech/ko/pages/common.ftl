@@ -6,6 +6,7 @@ action-click = 클릭
 action-tap = 탭
 # Label for language switcher
 platform-language = 플랫폼 언어
+platform-language-tooltip-text = 웹 사이트 텍스트만 변경
 # Label for contribution switcher on contribution pages, $language represents the current language the user is contributing to
 # Text wrapped in <strong></strong> will be shown in bold
 contribution-picker-label = <bold>{ $language }</bold> 데이터 세트에 기여 중
