@@ -13,6 +13,7 @@ cookie-consent-panel-title = Centrum nastajenjow priwatnosće
 cookie-consent-panel-intro = Hdyž websydło wopytujeće, składuje abo wotwołuje snano informacije wo wašim wobhladowaku, zwjetša we formje plackow. Tute informacije móža wo was, wašich nastajenjach abo wašim graće być a wužiwaja so zwjetšam zo by sydło tak fungowało, kak wy to wočakujeće. Informacije w normalnym padźe was direktnje njeidentifikuja, ale móža wam bóle personalizowane webdožiwjenje dać. Dokelž waše prawo na priwatnosć respektujemy, móžeće wěste typy plackow wuzamknyć. Klikńće na rozdźělne kategorijowe nadpisma, zo byšće wjace zhonił a naše standardne nastajenja změnił. Blokowanje wěstych typow plackow móže pak waše dožiwjenje ze sydłom wobwliwować a słužby, kotrež móžemy poskićić.
 cookie-consent-allow-all = Wšě dowolić
 cookie-consent-necessary-title = Trěbne placki
+cookie-consent-necessary-description = Tute placki su trěbne, zo by websydło fungowało a njedadźa so w našich systemach znjemóžnić. Stajeja so zwjetša jenož jako reakcija na waše akcije, z kotrymiž słužby žadaće, na přikład postajenje swojich nastajenjow priwatnosće, přizjewjenje abo wupjelnjenje formularow. Móžeće swój wobhladowak tak nastajić, zo by tute placki blokował abo was wo tutych plackach warnował, ale někotre dźěle sydła potom njebudźe fungować. Tute placki žane informacije składuja, z kotrymiž móža was identifikować.
 cookie-consent-analytics-label = Analyzowe placki
 # Labels inside the on/off switch for each cookie category
 cookie-consent-toggle-on = Zapinjeny
