@@ -1,11 +1,16 @@
 ## Notification bar
 
 cookie-consent-notify-title = Adjuta Common Voice con datos analytic
+cookie-consent-notify-description = Nos usa alcun cookies essential pro facer iste sito web. Nos amarea stabilir altere cookies pro comprender tu uso de Common Voice. Tu configuration meliora nostre servicios.
 cookie-consent-accept-all = Acceptar toto
 cookie-consent-reject-all = Refusar toto
+# Link that opens the preference panel
+cookie-consent-settings = Preferentias de consenso
 
 ## Preference panel
 
+cookie-consent-panel-title = Centro preferentias del confidentialitate
+cookie-consent-panel-intro = Quando tu visita qualcunque sito web, illo pote immagazinar o recuperar informationes re tu navigator, principalmente in forma de cookies. Iste informationes poterea esser re te, tu preferentias o tu apparato, e es principalmente usate pro facer functionar le sito como tu te expecta. Le informationes usualmente non te identifica directemente, ma illos pote dar te un plus personalisate experientia del web. Pois que nos respecta tu derecto al confidentialitate, tu pote eliger de non permitter alcun typo de cookies. Clicca sur le titulos del categorias differente pro discoperir plus e cambiar nostre parametros predefinite. Totevia, blocar alcun typos de cookies pote haber impacto sur tu experientia del sito e le servicios que nos pote offerer.
 # Labels inside the on/off switch for each cookie category
 cookie-consent-toggle-on = Active
 cookie-consent-toggle-off = Disactivate
