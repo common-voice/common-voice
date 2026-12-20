@@ -368,6 +368,7 @@ si = Singalesisk
 sk = Slovakisk
 skr = Saraiki
 sl = Slovensk
+sme = Nordsamisk
 sn = Shona
 snk = Soninke
 snv = Saʼban
