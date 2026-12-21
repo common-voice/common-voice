@@ -1,6 +1,6 @@
-import { ChallengeTeamToken, ChallengeToken } from 'common'
+import { ChallengeTeamToken, ChallengeToken, sameOriginRedirect } from 'common'
 import { AES, enc } from 'crypto-js'
-import { CookieOptions, NextFunction, Request, Response } from 'express'
+import { NextFunction, Request, Response } from 'express'
 import * as session from 'express-session'
 import { Issuer } from 'openid-client'
 import { getConfig } from './config-helper'
@@ -9,10 +9,17 @@ import {
   COMMON_VOICE_DOMAIN_MAP,
   callbackURL,
 } from './infrastructure/authentication/authentication'
+import {
+  applyMetricsOptOut,
+  COOKIE_MAX_AGE_30_DAYS,
+  createSessionCookieOptions,
+  logout,
+  revokeAccessToken,
+  signSessionToken,
+} from './infrastructure/authentication/session'
 import { earnBonus } from './lib/model/achievements'
 import DB from './lib/model/db'
 import UserClient from './lib/model/user-client'
-import * as jwt from 'jsonwebtoken'
 import * as cookieParser from 'cookie-parser'
 
 const PromiseRouter = require('express-promise-router')
@@ -26,11 +33,8 @@ const {
   MYSQLPASS,
   PROD,
   SECRET,
-  JWT_KEY,
   FXA: { DOMAIN, CLIENT_ID, CLIENT_SECRET },
 } = getConfig()
-
-const COOKIE_MAX_AGE_30_DAYS = 30 * 24 * 60 * 60 * 1000
 
 export const setupAuthRouter = async () => {
   const fxaIssuer = await Issuer.discover(DOMAIN)
@@ -123,7 +127,13 @@ export const setupAuthRouter = async () => {
         }
       )
 
-      const { email } = await client.userinfo(tokenSet.access_token)
+      // The access token is needed only for userinfo, so it is revoked as soon
+      // as userinfo answers, even with an error. Not awaited: the redirect does
+      // not wait on Mozilla accounts.
+      const { email, metricsEnabled } = await client
+        .userinfo(tokenSet.access_token)
+        .finally(() => void revokeAccessToken(client, tokenSet.access_token))
+      applyMetricsOptOut(response, metricsEnabled)
       request.session.user = { ...request.session.user, email }
 
       const user = request.session.user
@@ -142,8 +152,13 @@ export const setupAuthRouter = async () => {
       const bytes = AES.decrypt(state, SECRET)
       const decryptedData = bytes.toString(enc.Utf8)
       currentState = JSON.parse(decryptedData)
-      const { locale, old_user, old_email, redirect, enrollment } =
-        currentState
+      const { locale, old_user, old_email, enrollment } = currentState
+      // Only a destination on this site, so a login link cannot send people
+      // elsewhere after sign-in.
+      const redirect = sameOriginRedirect(
+        currentState.redirect,
+        COMMON_VOICE_DOMAIN_MAP[ENVIRONMENT]
+      )
       const basePath = locale ? `/${locale}/` : '/'
       if (!user) {
         response.redirect(basePath + 'login-failure')
@@ -172,7 +187,7 @@ export const setupAuthRouter = async () => {
 
           response.cookie(
             'mcv_session',
-            jwt.sign(createJwtPayload(client_id, false), JWT_KEY),
+            signSessionToken(client_id, false),
             createSessionCookieOptions()
           )
 
@@ -221,11 +236,7 @@ export const setupAuthRouter = async () => {
     }
   })
 
-  router.get('/logout', (request: Request, response: Response) => {
-    response.clearCookie('connect.sid')
-    response.clearCookie('mcv_session')
-    response.redirect('/')
-  })
+  router.get('/logout', logout)
 
   return router
 }
@@ -244,7 +255,7 @@ export async function authMiddleware(
       request.session.user.client_id = accountClientId
       response.cookie(
         'mcv_session',
-        jwt.sign(createJwtPayload(accountClientId, false), JWT_KEY),
+        signSessionToken(accountClientId, false),
         createSessionCookieOptions()
       )
       next()
@@ -272,7 +283,7 @@ export async function authMiddleware(
 
     response.cookie(
       'mcv_session',
-      jwt.sign(createJwtPayload(client_id, true), JWT_KEY),
+      signSessionToken(client_id, true),
       createSessionCookieOptions()
     )
 
@@ -280,26 +291,6 @@ export async function authMiddleware(
   }
 
   next()
-}
-
-function createJwtPayload(
-  clientId: string,
-  anonymous: boolean
-): { sub: string; iss: string; aud: string; anonymous: boolean } {
-  return {
-    iss: COMMON_VOICE_DOMAIN_MAP[ENVIRONMENT],
-    aud: COMMON_VOICE_DOMAIN_MAP[ENVIRONMENT],
-    sub: clientId,
-    anonymous,
-  }
-}
-
-function createSessionCookieOptions(): CookieOptions {
-  return {
-    httpOnly: true,
-    secure: PROD,
-    maxAge: COOKIE_MAX_AGE_30_DAYS,
-  }
 }
 
 function getLocaleFromReferrer(referrer: string) {
