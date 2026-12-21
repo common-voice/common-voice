@@ -95,6 +95,24 @@ describe('buildCookieControlConfig', () => {
     expect(config.necessaryCookies).toContain(OTHER_SITES_CONSENT_COOKIE)
   })
 
+  it('does not send choices to Civic', () => {
+    const config = buildCookieControlConfig('test-key', STRINGS)
+
+    expect(config.logConsent).toBe(false)
+  })
+
+  it('keeps the consent choice for 182 days', () => {
+    const config = buildCookieControlConfig('test-key', STRINGS)
+
+    expect(config.consentCookieExpiry).toBe(182)
+  })
+
+  it('keeps the Mozilla accounts opt-out cookie as necessary', () => {
+    const config = buildCookieControlConfig('test-key', STRINGS)
+
+    expect(config.necessaryCookies).toContain('cv-metrics-optout')
+  })
+
   it('applies the Common Voice branding without a page overlay', () => {
     const config = buildCookieControlConfig('test-key', STRINGS)
 
