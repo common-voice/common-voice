@@ -158,12 +158,18 @@ code-switching-adding-question-subheader = Peseurt goulennoù zo mat ?
 code-switching-adding-question-explanation = Ur goulenn a-feson evit ma kemerfe perzh an dud e savidigezh strobadoù roadennoù a zle :
 code-switching-adding-question-criteria-1 = Bezañ aes da gompren ha da respont dezhañ
 code-switching-adding-question-criteria-2 = Bezañ dedennus dre vras
+# What to Avoid
+code-switching-avoid-subheader = Petra a zleer diarbenn
 code-switching-dont-header = Arabat
 # Transcribing
 code-switching-transcribe-subheader = Treuzskrivañ
 code-switching-tagging-error-2 = Fazioù reizhskrivañ
 code-switching-pronunciation-explanation-example-1 = Saozneg: /ˈkeɪ.bəl/
 code-switching-pronunciation-explanation-example-2 = Spagnoleg: /ˈkable/
+code-switching-not-tag-proper-names-example-1 = Tud: Maria, Yann
+code-switching-not-tag-proper-names-example-2 = Lec’hioù: Los Angeles, Florida
+code-switching-not-tag-proper-names-example-3 = Merkoù/aozadurioù:  Target, Burger King
 code-switching-not-tag-interjections-example-1 = "Euh"
 code-switching-not-tag-interjections-example-2 = "Nann"
 code-switching-not-tag-interjections-example-3 = "Ya"
+code-switching-not-tag-interjections-example-4 = “Euh”
