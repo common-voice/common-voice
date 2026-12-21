@@ -51,6 +51,7 @@ accept-privacy-and-terms = میں Common Voice دے <termsLink>شرائط</terms
 ms-MY = بہاسہ مالے
 el-CY = قبرصی یونانی
 pt-BR = برازیلی پرتگالی
+ts-MZ = شچنگانا
 
 ## Language search component
 
