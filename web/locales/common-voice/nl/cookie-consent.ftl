@@ -1,5 +1,6 @@
 ## Notification bar
 
+cookie-consent-notify-title = Help Common Voice met analyses
 cookie-consent-accept-all = Alle accepteren
 cookie-consent-reject-all = Alle weigeren
 # Link that opens the preference panel
