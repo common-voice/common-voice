@@ -1,3 +1,4 @@
+import { Localized } from '@fluent/react'
 import * as React from 'react'
 import { useEffect, useRef } from 'react'
 import { useAccount, useAPI } from '../../../../hooks/store-hooks'
@@ -11,7 +12,9 @@ import './awards.css'
 const NoAwardsPage = ({ dashboardLocale }: { dashboardLocale: string }) => (
   <div className="no-awards-page">
     <img src={require('./stars.svg')} alt="Stars" />
-    <h1>Earn your first award, create a goal</h1>
+    <Localized id="no-awards-title">
+      <h1>Earn your first award, create a goal</h1>
+    </Localized>
     <LinkButton
       rounded
       to={
@@ -19,15 +22,31 @@ const NoAwardsPage = ({ dashboardLocale }: { dashboardLocale: string }) => (
         (dashboardLocale ? '/' + dashboardLocale : '') +
         URLS.GOALS
       }>
-      Get started with goals
+      <Localized id="get-started-goals">
+        <span>Get started with goals</span>
+      </Localized>
     </LinkButton>
-    <p>When you complete a personal goal, your awards will show up here.</p>
+    <Localized id="no-awards-description">
+      <p>When you complete a personal goal, your awards will show up here.</p>
+    </Localized>
   </div>
 )
 
 const INTERVAL_LABELS: { [key: number]: string } = {
-  1: 'Daily',
-  7: 'Weekly',
+  1: 'goal-interval-daily',
+  7: 'goal-interval-weekly',
+}
+
+const IntervalText = ({ interval }: { interval: number }) => {
+  const id = INTERVAL_LABELS[interval]
+  if (!id) {
+    return <>{interval}</>
+  }
+  return (
+    <Localized id={id}>
+      <span>{interval}</span>
+    </Localized>
+  )
 }
 
 const Wave = () => (
@@ -57,13 +76,17 @@ const AwardBox = ({ award }: any) => (
     <Wave />
     <img className="star" src={require('./star.svg')} alt="Star" />
     <div className="interval">
-      {INTERVAL_LABELS[award.days_interval] || award.days_interval}
+      <IntervalText interval={award.days_interval} />
     </div>
     <div className="line" />
-    <div className="amount">{award.amount} Clips</div>
-    <div className="type">
-      {award.type[0].toUpperCase() + award.type.slice(1)}
-    </div>
+    <Localized id="award-clips-count" vars={{ count: award.amount }}>
+      <div className="amount">{award.amount} Clips</div>
+    </Localized>
+    <Localized id={award.type}>
+      <div className="type">
+        {award.type[0].toUpperCase() + award.type.slice(1)}
+      </div>
+    </Localized>
     <div className="icon">
       {({ speak: <MicIcon />, listen: <PlayOutlineIcon /> } as any)[award.type]}
     </div>
@@ -107,7 +130,9 @@ export default function AwardsPage({ dashboardLocale }: Props) {
       {buckets.map((bucket: any[], i: number) =>
         bucket ? (
           <React.Fragment key={i}>
-            <h2>{INTERVAL_LABELS[i] || i}</h2>
+            <h2>
+              <IntervalText interval={i} />
+            </h2>
             <ul>
               {bucket.map((award, i) => (
                 <AwardBox key={i} award={award} />
