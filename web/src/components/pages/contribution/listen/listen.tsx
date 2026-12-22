@@ -5,7 +5,6 @@ import { RouteComponentProps, withRouter } from 'react-router'
 import NavigationPrompt from 'react-router-navigation-prompt'
 
 import { Clip as ClipType } from 'common'
-import { getTrackClass } from '../../../../services/tracker'
 import { Clips } from '../../../../stores/clips'
 import { Locale } from '../../../../stores/locale'
 import { User } from '../../../../stores/user'
@@ -44,12 +43,7 @@ export const VoteButton = ({
   kind,
   ...props
 }: { kind: 'yes' | 'no' } & React.ButtonHTMLAttributes<any>) => (
-  <button
-    type="button"
-    className={['vote-button', kind, getTrackClass('fs', `vote-${kind}`)].join(
-      ' '
-    )}
-    {...props}>
+  <button type="button" className={`vote-button ${kind}`} {...props}>
     {kind === 'yes' && <ThumbsUpIcon />}
     {kind === 'no' && <ThumbsDownIcon />}
     <Localized id={'vote-' + kind}>
@@ -512,7 +506,6 @@ class ListenPage extends React.Component<Props, State> {
                 <PlayButton
                   isPlaying={isPlaying}
                   onClick={this.play}
-                  trackClass="play-clip"
                   data-testid="play-button"
                 />
                 <VoteButton

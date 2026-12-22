@@ -2,9 +2,7 @@ import cx from 'classnames';
 import { Localized } from '@fluent/react';
 import * as React from 'react';
 import { useState } from 'react';
-import { trackHome } from '../../services/tracker';
 import { BENEFITS, WHATS_PUBLIC } from '../../constants';
-import { useLocale } from '../locale-helpers';
 
 import './register-section.css';
 
@@ -17,7 +15,6 @@ export default function RegisterSection({
   flipped?: boolean;
   marsSrc?: string;
 }) {
-  const [locale] = useLocale();
   const [index, setIndex] = useState(0);
   const [tab, setTab] = useState('benefits');
   const isBenefits = tab == 'benefits';
@@ -40,7 +37,6 @@ export default function RegisterSection({
               onChange={() => {
                 setTab(l);
                 setIndex(0);
-                trackHome('change-benefits-tabs', locale);
               }}
             />
             <Localized id={l}>
@@ -56,15 +52,7 @@ export default function RegisterSection({
             <li
               key={l}
               className={i == index ? 'active' : ''}
-              onClick={() => {
-                setIndex(i);
-                trackHome(
-                  isBenefits
-                    ? 'click-benefits-item'
-                    : 'click-whats-public-item',
-                  locale
-                );
-              }}>
+              onClick={() => setIndex(i)}>
               <span>{i + 1}.</span>
               <Localized id={l}>
                 <span />

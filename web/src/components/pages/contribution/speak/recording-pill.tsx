@@ -5,8 +5,6 @@ import {
 } from '@fluent/react'
 import * as React from 'react'
 import { useRef, useState } from 'react'
-import { trackRecording } from '../../../../services/tracker'
-import { useLocale } from '../../../locale-helpers'
 import { PlayOutlineIcon, RedoIcon, StopIcon } from '../../../ui/icons'
 import { ContributionPillProps } from '../contribution'
 import Pill, { PillStatus } from '../pill'
@@ -32,7 +30,6 @@ function RecordingPill({
   status,
   ...props
 }: Props) {
-  const [locale] = useLocale()
   const [isPlaying, setIsPlaying] = useState(false)
   const [showSentenceTooltip, setShowSentenceTooltip] = useState(false)
   const audioContext = useRef(null)
@@ -43,7 +40,6 @@ function RecordingPill({
     const nextIsPlaying = !isPlaying
 
     if (nextIsPlaying) {
-      trackRecording('listen', locale)
       shouldPlay.current = true // Mark that playback should proceed
 
       audioContext.current = new (window.AudioContext ||

@@ -4,8 +4,6 @@ import { useRef, useState } from 'react'
 import { connect } from 'react-redux'
 import { useAccount, useAction } from '../../../../hooks/store-hooks'
 import API from '../../../../services/api'
-import { trackDashboard } from '../../../../services/tracker'
-import { Locale } from '../../../../stores/locale'
 import StateTree from '../../../../stores/tree'
 import {
   User,
@@ -39,7 +37,6 @@ function formatNumber(n: number) {
 
 interface PropsFromState {
   api: API
-  globalLocale: Locale.State
 }
 
 interface Props extends PropsFromState {
@@ -130,8 +127,7 @@ class UnconnectedLeaderboard extends React.Component<Props, State> {
     // do not fetch if unmounted
     if (!this._isMounted) return
 
-    const { api, globalLocale, locale, type } = this.props
-    trackDashboard('leaderboard-load-more', globalLocale)
+    const { api, locale, type } = this.props
     let newRows: any[] // eslint-disable-line @typescript-eslint/no-explicit-any
     try {
       newRows = await api.forLocale(locale).fetchLeaderboard(type, cursor)
@@ -266,10 +262,7 @@ class UnconnectedLeaderboard extends React.Component<Props, State> {
 }
 
 const Leaderboard = connect<PropsFromState>(
-  ({ api, locale }: StateTree) => ({
-    api,
-    globalLocale: locale,
-  }),
+  ({ api }: StateTree) => ({ api }),
   null,
   null,
   { forwardRef: true }

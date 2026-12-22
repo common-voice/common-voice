@@ -86,6 +86,7 @@ jobs:
           build-args: |
             COMMIT=${{ github.sha }}
             TAG=${{ steps.tags.outputs.tags }}
+            COOKIE_CONTROL_API_KEY=${{ vars.COOKIE_CONTROL_API_KEY }}
 
       - name: Image digest
         run: echo ${{ steps.docker_build.outputs.digest }}

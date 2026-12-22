@@ -37,8 +37,8 @@ review-cancel = Nullañ ar gasadenn
 review-keep-recordings = Mirout an enrolladennoù
 review-delete-recordings = Dilemel ma enrolladennoù
 review-terms = En ur implijout Common Voice e savit a-du gant hon <termsLink>termenoù implijout</termsLink> hag hor <privacyLink>politikerezh a-fet buhez prevez</privacyLink>
-terms-agree = A-du emaon
-terms-disagree = N'emaon ket a-du
+terms-agree = A-du on
+terms-disagree = N'on ket a-du
 # FIRST POST SUBMISSION CTA
 first-cta-header-text = Trugarez deoc'h da vezañ roet deomp ho mouezh!
 first-cta-subtitle-text = Ma kontit deomp un tammig hiroc'h diwar ho penn e c'hallit skoazellañ hon diorroerien da sevel un deknologiezh enframmusoc'h

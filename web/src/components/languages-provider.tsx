@@ -127,15 +127,7 @@ const LanguageRoutes = ({
           }
 
           // 404 for non-translated locales
-          return (
-            <Redirect
-              push
-              to={{
-                pathname: `/${primaryUserLocale}/404`,
-                state: { prevPath: location.pathname },
-              }}
-            />
-          )
+          return <Redirect push to={`/${primaryUserLocale}/404`} />
         }}
       />
     </Switch>

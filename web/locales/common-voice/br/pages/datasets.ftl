@@ -94,6 +94,9 @@ release-version = Stumm
 dataset-date = Deiziad
 license = Aotre-implijout : <licenseLink>{ $license }</licenseLink>
 license-mixed = Mesket
+# Support old genders in older datasets
+male = Paotr
+female = Plac’h
 # MENU ITEM TOOLTIPS
 download-contribute-menu-tooltip = Pellgargañ hor strobadoù roadennoù mouezh
 # MENU ITEM ARIA LABELS

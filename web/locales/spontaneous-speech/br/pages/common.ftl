@@ -44,6 +44,8 @@ not-found-page-content = N'eus ket bet gallet kavout ar bajenn emaoc'h o klask
 accept-privacy-and-terms = Mat eo din <termsLink>Termenoù</termsLink> Common voice hag ar <privacyLink>Politikerezh a-fet buhez prevez</privacyLink>
 # Locales-Variants
 ms-MY = Malayseg Bahasa
+el-CY = Gresianeg Kiprenez
+pt-BR = Portugaleg Brazil
 
 ## Language search component
 
@@ -51,3 +53,35 @@ language-search-placeholder = Klask ur yezh...
 language-search-aria-label = Klask ur yezh...
 language-search-label = Ne cheñch nemet yezh ar strobad roadennoù a gemerit perzh ennañ
 language-search-no-results = N'eus bet kavet yezh ebet
+
+## Transcription Player - Mode Buttons
+
+# Transcription Player - Automatic Mode
+transcription-mode-auto = Emgefreek
+# Player - slower
+player-speed-slow = Gorrek
+# Player - normal speed
+player-speed-normal = Ordinal
+# Player - faster
+player-speed-fast = Herrek
+
+## Transcription Player Controls - Keyboard Shortcuts
+
+# Player control shortcut for play/pause: pressed with Ctrl/Cmd
+player-play-pause-shortcut = p
+player-play-pause-shortcut-key = Ctrl / Cmd + P
+player-play-pause-shortcut-name = Lenn / Ehan
+# Player control shortcut to go back 5 seconds: pressed with Ctrl/Cmd
+player-skip-backward-shortcut = 8
+player-skip-backward-shortcut-key = Ctrl / Cmd + 8
+player-skip-backward-shortcut-name = Distreiñ
+# Player control shortcut to go forwards 5 seconds: pressed with Ctrl/Cmd
+player-skip-forward-shortcut = 9
+player-skip-forward-shortcut-key = Ctrl / Cmd + 9
+
+## Transcription Player - Aria Labels
+
+# Play button accessibility/aria label
+player-play-button-aria-label = Lenn an aodio
+# Pause button accessibility/aria label
+player-pause-button-aria-label = Ehan an aodio

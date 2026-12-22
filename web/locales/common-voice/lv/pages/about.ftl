@@ -93,7 +93,7 @@ about-playbook-how-add-language-collecting-sentences-content-3 = <sentenceCollec
 about-playbook-how-localize = Kā darbojas vietnes lokalizācija?
 about-playbook-how-localize-content-1 = Vietnes Common Voice tulkošana notiek <strong>Pontoon</strong> sistēmā.
 about-playbook-how-localize-content-2 = <pontoonAccountLink>Jāizveido konts</pontoonAccountLink>, ja tāda vēl nav. Pēc tam jāizvēlas valoda <strong>(‘Komanda’)</strong> un pēc tam jāizvēlas projekts <pontoonCvLink>Common Voice</pontoonCvLink>. Tur būs tulkojamās datnes. Jāklikšķina uz kādas, pēc tam tiks parādīti vārdi angļu valodā un lodziņš to tulkošanai.
-about-playbook-how-localize-content-3 = Tulkošana notiek no angļu valodas, taču varat skatīt <strong>Ieteikumus</strong> citās valodās. Noklikšķiniet uz ikonas <strong>Profils</strong>, pēc tam uz saites <strong>Iestatījumi</strong> un pievienojiet visas valodas, kurās runājat. Apakšējā labajā stūrī būs tulkojumu saraksts ar nosaukumu <strong>Locales</strong>. Common Voice vietnē tulkojumi parādīsies dienu vēlāk.
+about-playbook-how-localize-content-3 = Tulkošana notiek no angļu valodas, taču var skatīt <strong>ieteikumus</strong> citās valodās. Jāklikšķina uz ikonas <strong>Profils</strong>, pēc tam uz saites <strong>Iestatījumi</strong> un jāpievieno visas valodas, kurās runā. Apakšējā labajā stūrī būs tulkojumu saraksts ar nosaukumu <strong>Locales</strong>. Common Voice vietnē tulkojumi parādīsies dienu vēlāk.
 about-playbook-how-localize-content-4 = Vietne ir gatava palaišanai, kad tā sasniedz 75% pabeigtību.
 about-playbook-how-localize-content-5 = Lai palīdzētu, skatiet mūsu video skaidrojumu
 

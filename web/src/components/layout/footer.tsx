@@ -1,7 +1,6 @@
 import * as React from 'react'
 import { Localized } from '@fluent/react'
 import { Link } from 'react-router-dom'
-import { trackNav } from '../../services/tracker'
 import URLS from '../../urls'
 import ShareButtons from '../share-buttons/share-buttons'
 import { TextButton } from '../ui/ui'
@@ -10,6 +9,7 @@ import Logo from './logo'
 import SubscribeNewsletter from './subscribe-newsletter'
 import { ContactLink, GitHubLink } from '../shared/links'
 import { ExternalLinkIcon } from '../ui/icons'
+import CookiePreferencesButton from '../cookie-consent/cookie-preferences-button'
 
 import './footer.css'
 
@@ -22,14 +22,9 @@ const LocalizedLocaleLink = ({
   to: string
   dataTestId?: string
 }) => {
-  const [locale] = useLocale()
   return (
     <Localized id={id}>
-      <LocaleLink
-        to={to}
-        onClick={() => trackNav(id, locale)}
-        data-testid={dataTestId}
-      />
+      <LocaleLink to={to} data-testid={dataTestId} />
     </Localized>
   )
 }
@@ -64,6 +59,7 @@ const Footer = React.memo(() => {
                 rel="noopener noreferrer"
               />
             </Localized>
+            <CookiePreferencesButton className="left-aligned cookie-preferences" />
           </div>
           <div className="divider-vertical" />
           <div>

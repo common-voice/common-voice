@@ -34,6 +34,9 @@ RUN yarn --frozen-lockfile
 # Substituted into the web bundle at build time
 ARG COMMIT="local-build"
 ENV GIT_COMMIT_SHA=${COMMIT}
+# Civic Cookie Control API key, baked into the web build (public value)
+ARG COOKIE_CONTROL_API_KEY=""
+ENV CV_COOKIE_CONTROL_API_KEY=${COOKIE_CONTROL_API_KEY}
 
 RUN yarn build
 

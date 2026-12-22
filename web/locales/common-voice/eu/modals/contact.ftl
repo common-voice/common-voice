@@ -6,3 +6,5 @@ contact-form-name =
 contact-form-message =
     .label = Mezua
 contact-required = *beharrezkoa
+contact-form-success = Zure mezua bidali da. Eskerrik asko!
+contact-form-error = Zerbait oker joan da. Saiatu berriro mesedez.

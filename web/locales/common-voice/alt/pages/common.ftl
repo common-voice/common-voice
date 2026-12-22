@@ -474,7 +474,7 @@ link-copied = Тайанты копия эдилди
 back-top = Ӧрӧго
 logout = Чыгар
 donate = Акча сыйлаар
-stayintouch = Mozillaда ӱн-технология айландыра ӧмӧлик тӧзӧп јадыс. Јаҥы солундар, јаҥы данный-тазылдар ла бу данныйларды канайып тузаланып турганар керегинде угарга колбу тударга турус.
+stayintouch = Mozillaда ӱн-технология айландыра ӧмӧлик тӧзӧп јадыс. Јаҥы солундар, јаҥы берилте-тазылдар ла бу берилтелерди канайып тузаланып турганар керегинде угарга колбу тударга турус.
 privacy-info = Информациягарды лаптап тузаланарга сӧс бередис. <privacyLink>Конфиденциальность керегинде ајарузында</privacyLink> кӧптӧдӧ билип алып болорор.
 return-to-cv = Common Voiceко кайра бурылар
 email-input =
@@ -500,7 +500,7 @@ delete = Јоголтор
 # Text wrapped in <mark></mark> will have a white background.
 donate-banner-cta = <mark>Биске</mark><br/><mark>болужыгар керек!</mark>
 # Text wrapped in <strong></strong> will be rendered on bold font
-donate-banner-cta-explanation = Данныйлардыҥ тизӱлери де, 100теҥ кӧп тил ӧмӧликтер учун платформаны артыктаары да биске бир јылда миллион доллардаҥ кӧп келижет. <strong>Ачык, инклюзивные данныйларды баалап турган болзор - акчагарды сыйлагар!</strong>
+donate-banner-cta-explanation = Берилтелердиҥ тизӱлери де, 100теҥ кӧп тил ӧмӧликтер учун платформаны артыктаары да биске бир јылда миллион доллардаҥ кӧп келижет. <strong>Ачык, инклюзивные берилтелерди баалап турган болзор - акчагарды сыйлагар!</strong>
 # Text wrapped in <mark></mark> will have a white background.
 languages-donate-banner-cta = <mark>Шиҥжӱгер учун</mark><br/><mark>CV эдинип турганар ба?</mark>
 languages-donate-banner-cta-explanation = Common Voice акча-сыйлары ла гранттар јанынаҥ јеткилделип јат! Ӱренчиктерле, граждан-ӧмӧликтерле ле отрасльдыҥ шиҥдеечилерле иштеерди сӱӱп јадыс. Common Voiceты акча јогынаҥ тузаланар аргалу, је платформага ла хостинг баазына туружары биске тыҥ болужат.
@@ -510,7 +510,7 @@ localization-select =
 ## MDC Announcement
 
 # Main text for MDC announcement. Text wrapped in <strong></strong> will be rendered with bold font
-announcement-mdc-text = <strong>Јаҥы Common Voice данныйлардыҥ тизӱлерин</strong> јаҥыс ла бистиҥ тӱҥей тазылду платформабыс, Mozilla Data Collective ажыра, эмди јӱктеп алар аргалу. Ӧмӧликтиҥ 300теҥ кӧп телекейлик данныйлардыҥ тизӱлерин кӧрӧргӧ учун кожула беригер.
+announcement-mdc-text = <strong>Јаҥы Common Voice берилтелердиҥ тизӱлерин</strong> јаҥыс ла бистиҥ тӱҥей тазылду платформабыс, Mozilla Data Collective ажыра, эмди јӱктеп алар аргалу. Ӧмӧликтиҥ 300теҥ кӧп телекейлик берилтелердиҥ тизӱлерин кӧрӧргӧ учун кожула беригер.
 # Button text for MDC announcement
 announcement-mdc-button-text = Mozilla Data Collectiveге кожула берер
 # Aria text for button which opens MDC on a new page
@@ -524,7 +524,7 @@ announcement-release-delay = Кару турчылар, бис эмдиги ӧй
 ## Release Announcement
 
 # Text wrapped in <mdcLink></mdcLink> will be rendered as an external link to Mozilla Data Collective
-announcement-release = Кару турчылар, јаҥы релиз эмди <mdcLink>Mozilla Data Collectiveде</mdcLink>. Ӧмӧликтиҥ 500теҥ кӧп данныйлардыҥ тизӱлерин кӧрӧргӧ кожула беригер.
+announcement-release = Кару турчылар, јаҥы релиз эмди <mdcLink>Mozilla Data Collectiveде</mdcLink>. Ӧмӧликтиҥ 500теҥ кӧп берилтелердиҥ тизӱлерин кӧрӧргӧ кожула беригер.
 
 ## Pre-Release Announcement (dates TBD)
 
@@ -534,7 +534,7 @@ announcement-pre-release = Кару турчылар, релиз ӧйи јуук
 ## Release Commencing
 
 # Text wrapped in <mdcLink></mdcLink> will be rendered as an external link to Mozilla Data Collective
-announcement-release-commencing = Кару турчылар, бис релиз ӧйиниҥ учына јеттис, эмди дезе данныйлардыҥ тизӱлерин јуунадып јадыс. Јаҥы релизди бир канча кӱнниҥ бажында <mdcLink>Mozilla Data Collectiveде</mdcLink> кӧрӱп болорор.
+announcement-release-commencing = Кару турчылар, бис релиз ӧйиниҥ учына јеттис, эмди дезе берилтелердиҥ тизӱлерин јуунадып јадыс. Јаҥы релизди бир канча кӱнниҥ бажында <mdcLink>Mozilla Data Collectiveде</mdcLink> кӧрӱп болорор.
 
 ## Downtime Announcements
 
@@ -549,7 +549,7 @@ searchbox-default-placeholder = Бедреер...
 searchbox-default-aria-label = Бедреер
 dropdown-no-results = Неме де табылбады
 # Common Voice Dataset=Language search box
-dataset-searchbox-label = Кӧргӱзериниҥ де, данныйлардыҥ тизӱзиниҥ тилин де солып салар
+dataset-searchbox-label = Кӧргӱзериниҥ де, берилтелердиҥ тизӱзиниҥ тилин де солып салар
 dataset-searchbox-placeholder = Тилди бедреер...
 dataset-searchbox-aria-label = Тилди бедреер
 dataset-search-no-results = Неме де табылбады

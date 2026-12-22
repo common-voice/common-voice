@@ -122,17 +122,14 @@ class LocalizedErrorBoundary extends React.Component<Props, State> {
   }
 
   render() {
-    const { children, location } = this.props
+    const { children } = this.props
     const { hasError, errorCode } = this.state
 
     // Only show error page for system failures, not client-handled errors
     if (hasError && errorCode) {
       return (
         <Layout>
-          <ErrorPage
-            errorCode={errorCode}
-            prevPath={location.state?.prevPath}
-          />
+          <ErrorPage errorCode={errorCode} />
         </Layout>
       )
     }

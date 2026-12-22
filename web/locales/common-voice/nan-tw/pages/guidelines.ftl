@@ -204,3 +204,4 @@ code-switching-review-no-2 = 會當引發仇恨言論抑是其他有偏見抑是
 code-switching-review-no-3 = 有可能予人分享敏感、有可能引發反應的問題
 # Answering a Question
 code-switching-answer-subheader = 回答問題
+code-switching-authentic-direct-quotes-example = 阮老母喝講：「你是講欲耍遊戲是毋？」這意思是「好矣，凊彩矣！」

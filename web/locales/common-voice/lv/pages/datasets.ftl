@@ -12,9 +12,9 @@ datasets-positioning =
 datasets-headline-mdc = Mozilla Common Voice datu kopas tagad ir pieejamas tikai vietnē Mozilla Data Collective.
 # New/upcoming datasets page headline text
 datasets-positioning-mdc =
-    Sākot ar Common Voice 23.0 versiju, visas Common Voice datu kopas ir pieejami lejupielādei tikai no Mozilla Data Collective!
+    No Common Voice 23.0 versijas visas Common Voice datu kopas ir pieejamas lejupielādei tikai no Mozilla Data Collective.
     
-    Šī lapa kalpo kā vēsturisks arhīvs ar iepriekšējām Mozilla Common Voice datu kopu versijām. Arhīva izlaidumi jāizmanto tikai īpašos pētniecības scenārijos, nevis apmācībām, lai respektētu to personu vēlmes, kuras ir pieprasījušas, lai viņu ieguldījums netiktu iekļauts.
+    Šī lapa kalpo kā vēsturisks arhīvs ar iepriekšējām Mozilla Common Voice datu kopu versijām. Arhīva laidieni ir izmantojami tikai īpašos pētniecības gadījumos, nevis apmācībām, lai ievērotu to cilvēku vēlmes, kuri ir pieprasījuši, lai viņu ieguldījums netiktu iekļauts.
 datasets-speech-bubble-content = Aizraujoši jaunumi! Spontāna runa ir ceļā! Seko līdzi jaunumiem un noteikti pārbaudi mūsu <discordLink>Discord</discordLink>, lai iegūtu jaunāko informāciju!
 language = Valoda
 download-dataset-header = Lejupielādēt datu kopu
@@ -90,7 +90,7 @@ data-download-deny = Nē
 data-download-license = Licence: <licenseLink> CC-0 </licenseLink>
 data-download-modal = Jūs gatavojaties lejupielādēt <size>{ $size }GB</size>, turpināt?
 data-subtitle = Mēs veidojam atklātu un publiski pieejamu balsu datu kopu, ko ikviens var izmantot, lai apmācītu runas iespējotas lietojumprogrammas.
-data-explanatory-text = Mēs uzskatām, ka lielas un publiski pieejamas balss datu kopas veicina inovāciju un veselīgu komerciālu konkurenci mašīnmācības balstītā runas tehnoloģijā. Tas ir globāls darbs, un mēs aicinām ikvienu piedalīties. Mūsu mērķis ir palīdzēt runas tehnoloģijai būt iekļaujošākai, atspoguļojot dažādu pasaules balsu daudzveidību.
+data-explanatory-text = Mēs uzskatām, ka lielas un publiski pieejamas balss datu kopas veicina jaunievedumus un veselīgu komerciālu konkurenci mašīnmācības balstītā runas tehnoloģijā. Tie ir vispasaules pūliņi, un mēs aicinām ikvienu piedalīties. Mūsu mērķis ir palīdzēt runas tehnoloģijai būt iekļaujošākai, atspoguļojot dažādu pasaules balsu daudzveidību.
 data-get-started = <speechBlogLink>Darba sākšana ar runas atpazīšanu</speechBlogLink>
 data-other-title = Citas balss datu kopas…
 data-other-goto = Dodieties uz { $name }
