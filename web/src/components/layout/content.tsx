@@ -50,7 +50,7 @@ const ExternalRedirect: React.FC<{ to: string }> = ({ to }) => {
   return null
 }
 
-export default function Content({ location }: { location: any }) {
+export default function Content() {
   const [locale, toLocaleRoute] = useLocale()
   return (
     <React.Suspense fallback={<Spinner />}>
@@ -182,15 +182,11 @@ export default function Content({ location }: { location: any }) {
         />
         <SentryRoute
           path={toLocaleRoute('/404')}
-          render={() => (
-            <ErrorPage errorCode="404" prevPath={location.state?.prevPath} />
-          )}
+          render={() => <ErrorPage errorCode="404" />}
         />
         <SentryRoute
           path={toLocaleRoute('/503')}
-          render={() => (
-            <ErrorPage errorCode="503" prevPath={location.state?.prevPath} />
-          )}
+          render={() => <ErrorPage errorCode="503" />}
         />
         <SentryRoute
           exact
@@ -234,11 +230,7 @@ export default function Content({ location }: { location: any }) {
           path={toLocaleRoute(URLS.SENTENCE_COLLECTOR_REDIRECT)}
           component={SentenceCollectorRedirectPage}
         />
-        <Route
-          render={() => (
-            <ErrorPage errorCode="404" prevPath={location.state?.prevPath} />
-          )}
-        />
+        <Route render={() => <ErrorPage errorCode="404" />} />
       </Switch>
     </React.Suspense>
   )

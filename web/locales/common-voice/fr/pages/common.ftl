@@ -435,6 +435,7 @@ wbl = Wakhi
 wep = Westphalien
 wes = Pidgin du Cameroun
 wo = Wolof
+wuu = Wu
 xdq = Kaïtag
 xh = Xhosa
 xhe = Khetrani

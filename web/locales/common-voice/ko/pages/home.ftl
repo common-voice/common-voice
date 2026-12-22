@@ -75,11 +75,13 @@ read-more-about = 소개 페이지에 더 자세히 읽어 보세요.
 answer-questions = 질문 답변하기
 review-transcriptions = 번역 검토
 add-questions = 질문 추가
+press-and-stories = 보도 및 이야기
 community-and-languages = 커뮤니티와 언어
 about-us = 소개
 
 ## Hero section
 
+hero-title = 내 언어로 말하는 기술
 # icon is an arrow that points downwards
 get-started = 시작하기<icon><icon>
 
@@ -99,6 +101,23 @@ find-us-on-matrix = Matrix에서 찾아보기
 find-us-on-matrix-content-v2 = Matrix는 탈중앙화 실시간 커뮤니케이션을 위한 가벼운 개방형 프로토콜이며, Mozilla가 선호하는 공개 토론 플랫폼입니다. "common-voice:mozilla.org" 방을 이용하고 있습니다.
 # label for button
 find-us-on-element-action-1 = 요소
+# label for button
+ask-mozilla-share-action = 이벤트 공유
 contribute-github = GitHub에서 기여하기
 # label for button
 contribute-github-action = GitHub에서 기여하기
+
+## Get involved section
+
+get-involved-section-title = 커뮤니티 주도의 공개 데이터 세트 지원
+validate-readings-link = 낭독 검증
+answer-questions-link = 질문에 답하기
+transcribe-answers-link = 답변 텍스트 변환
+review-transcriptions-link = 스크립트 변환 검토
+press-and-stories-link = 보도 및 이야기
+
+## Partner section
+
+partner-section-title = 파트너 참여
+# Partners section
+our-partners-include = 함께하는 파트너...

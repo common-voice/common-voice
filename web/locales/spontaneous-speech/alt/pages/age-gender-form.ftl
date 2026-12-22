@@ -1,0 +1,11 @@
+add-information-button = Информация кожор
+continue-speaking-button = Куучындаарга улалтыгар
+age-select-label = Слерге канча јаш?
+select-your-age = Јажыгарды талдагар
+gender-select-label = Слердиҥ полыгар не?
+select-your-gender = Полыгарды талдагар
+country-of-residence-label = Јадып турган ороон/аймак
+country-of-residence-placeholder =
+    .placeholder = Јадып турган ороонды/аймакты кийдиригер
+why-are-you-asking = Слер не учун сурап јадыгар?
+thank-you-for-your-information = Информациягар учун быйан

@@ -141,6 +141,9 @@ rate-limit-message-seconds =
 add-small-batch-success =
     { $totalSentences ->
         [one] { $uploadedSentences } frazenn dastumet diwar 1
+        [two] { $uploadedSentences } frazenn dastumet diwar { $totalSentences }
+        [few] { $uploadedSentences } frazenn dastumet diwar { $totalSentences }
+        [many] { $uploadedSentences } frazenn dastumet diwar { $totalSentences }
        *[other] { $uploadedSentences } frazenn dastumet diwar { $totalSentences }
     }
 # $uploadedSentences represents the number of sentences accepted from the small batch submission, $totalSentences represents the total number of sentences in the small batch submission

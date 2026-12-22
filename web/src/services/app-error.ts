@@ -83,9 +83,6 @@ export const createGatewayTimeoutError = (message = 'Gateway timeout') =>
   new SystemError(message, '504')
 
 // Error code classifications
-export const CLIENT_HANDLED_ERROR_CODES = ['401', '404', '409', '429'] as const
 export const ERROR_BOUNDARY_CODES = ['500', '502', '503', '504'] as const
 
-export type ClientHandledErrorCode = typeof CLIENT_HANDLED_ERROR_CODES[number]
 export type ErrorBoundaryErrorCode = typeof ERROR_BOUNDARY_CODES[number]
-export type HandledErrorCode = ClientHandledErrorCode | ErrorBoundaryErrorCode

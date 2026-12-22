@@ -15,7 +15,6 @@ error-title-429-with-time =
     { $retryAfter ->
         [one] Idete príliš rýchlo. Skúste to znova o { $retryAfter } sekundu.
         [few] Idete príliš rýchlo. Skúste to znova o { $retryAfter } sekundy.
-        [many] Idete príliš rýchlo. Skúste to znova o { $retryAfter } sekúnd.
        *[other] Idete príliš rýchlo. Skúste to znova o { $retryAfter } sekúnd.
     }
 error-title-500 = Ospravedlňujeme sa, niečo sa pokazilo
@@ -32,7 +31,6 @@ error-duplicate-clips-all =
     { $total ->
         [one] Nepodaril sa nám nahrať { $total } klip. Už bol predtým nahraný. Pokračujeme s ďalšou dávkou!
         [few] Nepodarili sa nám nahrať { $total } klipy. Už boli predtým nahrané. Pokračujeme s ďalšou dávkou!
-        [many] Nepodarilo sa nám nahrať { $total } klipov. Už boli predtým nahrané. Pokračujeme s ďalšou dávkou!
        *[other] Nepodarilo sa nám nahrať { $total } klipov. Už boli predtým nahrané. Pokračujeme s ďalšou dávkou!
     }
 # Warning message shown when only some of the clips could be uploaded (uploaded count will be <5)

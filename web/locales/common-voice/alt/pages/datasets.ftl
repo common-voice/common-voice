@@ -1,0 +1,57 @@
+## Datasets Page
+
+datasets-heading = Берилтелердиҥ тизӱлери
+datasets-headline = Бис кӧп тилдердеҥ турган, ӱзеге ачык ӱн берилтелердиҥ тизӱзин ӱн-приложениелердиҥ ӱредӱзи учун тӧзӧп јадыс.
+datasets-positioning =
+    Јаан, ӱзеге ачык ӱн берилтелердиҥ тизӱлери куучын-эрмек танып турган технология аайынча инновацияга ла су-кадык конкуренцияга болужат. Common Voiceтыҥ берилтелердиҥ тизӱзи бойыныҥ бӱдӱминиҥ эҥ ле јааны, је сок јаҥыс эмес.
+    
+    Бу бӱкте ӧскӧ ӱзеге ачык берилтелердиҥ тизӱлериниҥ тайынтыларын таап болорор, онойдо ок Common Voice ӧзӱп барарда бистиҥ релиз јаҥыртуларды кӧрӱп болорор.
+# New/upcoming datasets page headline
+datasets-headline-mdc = Mozilla Common Voice берилтелердиҥ тизӱлери эм јаҥыс ла Mozilla Data Collectiveде бар.
+# New/upcoming datasets page headline text
+datasets-positioning-mdc =
+    Common Voice 23.0теҥ баштап, ончо Common Voice берилтелердиҥ тизӱлерин јӱк ле Mozilla Data Collective ажыра јӱктеп алып болорор.
+    
+    Бу бӱк Mozilla Common Voiceтыҥ берилтелердиҥ тилӱлериниҥ эски версиялардыҥ тӱӱки-архиви болот. Архив релиздери јӱк ле аҥылу шиҥжӱ айалгаларда тузалу болор, ӱредӱ учун эмес - нениҥ учун дезе кезик кижилер бойыныҥ кошкондорын јоголтып салган, олордыҥ кӱӱнземелдерин тоорго турус.
+datasets-speech-bubble-content = Јакшы солундар! Spontaneous Speech удабас чыгып келер! Јаҥыртулар учун бери кӧрӧргӧ улалтыгар, калганчы информация учун бистиҥ <discordLink>Discord</discordLink> сервериске киригер.
+language = Тил
+download-dataset-header = Берилтелердиҥ тизӱзин јӱктеп алар
+download-delta-explainer = Бисте солынтылар бар. Дельта-сегменттерде калганчы релиздеҥ бери јӱк ле эҥ калганчы клиптер бар. <deltaLink>Бу чӱмдемел керегинде кӧптӧдӧ кӧрӧр</deltaLink>
+download-dataset-tag = Јӱктеп аларга турган тилди ле версияны талдагар.
+# File size in gigabytes
+size = Кеми
+validated-hr-total = Текши јараткан частар
+overall-hr-total = Текши частар
+cv-license = Лицензия
+audio-format = Аудиоформат
+dataset-splits = Аҥылулар (јаш ла пол)
+number-of-voices = Ӱндердиҥ тоозы
+splits = Аҥылулар
+email-to-download = Јӱктеп аларга эл. почта бичип салыгар
+why-email = <b>Не учун эл. почта?</b> Келер ӧйдӧ берилтелердиҥ тизӱлердиҥ солынтылар болор болзо слерле колбу тудар керек болор.
+confirm-size = <b>{ $size }</b> јӱктеп алып браадырыгар
+size-gigabyte = ГБ
+size-megabyte = МБ
+download-language = { $language } тилди јӱктеп алар
+validated-hours = Јараткан частар
+recorded-hours = Бичилген частар
+whats-inside = Common Voice берилтелердиҥ тизӱзинде не бар?
+subscribe = Бичидип алар
+other-datasets = Ӧскӧ ӱн берилтелердиҥ тизӱлери
+feedback-q = Шӱӱлтегер бар ба?
+# This indicates that there is no data to display
+no-information = Информация јок
+data-other-ted-name = TED-LIUM корпузы
+data-other-title = Ӧскӧ ӱн берилтелердиҥ тизӱлери...
+data-other-download = Белиртени јӱктеп алар
+data-bundle-description = Common Voice белиртелери ле ӧрӧги ончо ӧскӧ ӱн берилтелердиҥ тизӱлери.
+release-version = Версия
+dataset-date = Кӱн
+license = Лицензия: <licenseLink>{ $license }</licenseLink>
+# Support old genders in older datasets
+male = Эркек
+female = Ӱй кижи
+# MENU ITEM TOOLTIPS
+download-contribute-menu-tooltip = Ӱн берилтелердиҥ тизӱлеристи јӱктеп алар
+datasets-show-more = Ончо берилтелердиҥ тизӱлерин кӧргӱзер
+datasets-show-less = Калганчы берилтелердиҥ тизӱлерин кӧргӱзер

@@ -5,5 +5,5 @@ download-helpus = Ӱн-технология айландыра ӧмӧлик ту
 download-form-email =
     .label = Эл. почтагарды бичигер
     .value = Јаан быйан, слерге удабай баштанарыс.
-download-back = Common Voice данныйлардыҥ тизӱзине бурылар
+download-back = Common Voice берилтелердиҥ тизӱзине бурылар
 download-no = Јок, быйан

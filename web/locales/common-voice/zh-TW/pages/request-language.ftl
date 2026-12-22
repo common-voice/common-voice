@@ -25,3 +25,4 @@ need-help-deciding-platform = 需要協助來決定怎麼選擇嗎？
 need-help-deciding-platform-explanation-1 = <strong>語言腳本</strong> (傳統上是你所熟悉的 Common Voice)，能夠用你的語言唸出句子。
 need-help-deciding-platform-explanation-2 = <strong>提示性錄音</strong>是 Common Voice 新的單元，你能夠用更自然、口語化的方式回答問題。
 need-help-deciding-platform-explanation-3 = 如果你沒有在平台上看到你的語言，請兩者都選取。
+request-language-search-bar = 您可以在此輸入您的語言名稱，若尚未在 Common Voice 上架，您可以填寫表單輸入使用您的語言相關資料。

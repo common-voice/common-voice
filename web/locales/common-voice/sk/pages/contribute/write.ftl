@@ -106,7 +106,6 @@ rate-limit-toast-message-minutes =
     { $retryLimit ->
         [one] Prekročený limit. Skúste to znova o 1 minútu
         [few] Prekročený limit. Skúste to znova o { $retryLimit } minúty
-        [many] Prekročený limit. Skúste to znova o { $retryLimit } minút
        *[other] Prekročený limit. Skúste to znova o { $retryLimit } minút
     }
 # $retryLimit represents the amount of time in seconds a user has to wait to retry an upload
@@ -114,7 +113,6 @@ rate-limit-toast-message-seconds =
     { $retryLimit ->
         [one] Prekročený limit. Skúste to znova o 1 sekundu
         [few] Prekročený limit. Skúste to znova o { $retryLimit } sekundy
-        [many] Prekročený limit. Skúste to znova o { $retryLimit } sekúnd
        *[other] Prekročený limit. Skúste to znova o { $retryLimit } sekúnd
     }
 # $retryLimit represents the amount of time in minutes a user has to wait to retry an upload
@@ -122,7 +120,6 @@ rate-limit-message-minutes =
     { $retryLimit ->
         [one] Dosiahli ste limit odoslania pre túto stránku. Pred odoslaním ďalšej vety počkajte 1 minútu. Ďakujeme za trpezlivosť!
         [few] Dosiahli ste limit odoslania pre túto stránku. Pred odoslaním ďalšej vety počkajte { $retryLimit } minúty. Ďakujeme za trpezlivosť!
-        [many] Dosiahli ste limit odoslania pre túto stránku. Pred odoslaním ďalšej vety počkajte { $retryLimit } minút. Ďakujeme za trpezlivosť!
        *[other] Dosiahli ste limit odoslania pre túto stránku. Pred odoslaním ďalšej vety počkajte { $retryLimit } minút. Ďakujeme za trpezlivosť!
     }
 # $retryLimit represents the amount of time in seconds a user has to wait to retry an upload
@@ -130,7 +127,6 @@ rate-limit-message-seconds =
     { $retryLimit ->
         [one] Dosiahli ste limit odoslania pre túto stránku. Pred odoslaním ďalšej vety počkajte 1 sekundu. Ďakujeme za trpezlivosť!
         [few] Dosiahli ste limit odoslania pre túto stránku. Pred odoslaním ďalšej vety počkajte { $retryLimit } sekundy. Ďakujeme za trpezlivosť!
-        [many] Dosiahli ste limit odoslania pre túto stránku. Pred odoslaním ďalšej vety počkajte { $retryLimit } sekúnd. Ďakujeme za trpezlivosť!
        *[other] Dosiahli ste limit odoslania pre túto stránku. Pred odoslaním ďalšej vety počkajte { $retryLimit } sekúnd. Ďakujeme za trpezlivosť!
     }
 # $uploadedSentences represents the number of sentences accepted from the small batch submission, $totalSentences represents the total number of sentences in the small batch submission
@@ -138,7 +134,6 @@ add-small-batch-success =
     { $totalSentences ->
         [one] Zozbierané vety: { $uploadedSentences } z 1
         [few] Zozbierané vety: { $uploadedSentences } z { $totalSentences }
-        [many] Zozbierané vety: { $uploadedSentences } z { $totalSentences }
        *[other] Zozbierané vety: { $uploadedSentences } z { $totalSentences }
     }
 # $uploadedSentences represents the number of sentences accepted from the small batch submission, $totalSentences represents the total number of sentences in the small batch submission
@@ -146,7 +141,6 @@ small-batch-response-message =
     { $totalSentences ->
         [one] Zozbierané vety: { $uploadedSentences } z 1. Kliknutím <downloadLink>sem</downloadLink> stiahnete odmietnuté vety.
         [few] Zozbierané vety: { $uploadedSentences } z { $totalSentences }. Kliknutím <downloadLink>sem</downloadLink> stiahnete odmietnuté vety.
-        [many] Zozbierané vety: { $uploadedSentences } z { $totalSentences }. Kliknutím <downloadLink>sem</downloadLink> stiahnete odmietnuté vety.
        *[other] Zozbierané vety: { $uploadedSentences } z { $totalSentences }. Kliknutím <downloadLink>sem</downloadLink> stiahnete odmietnuté vety.
     }
 small-batch-sentences-rule-1 = Postupujte podľa pokynov v časti „Aké vety môžem pridať?“

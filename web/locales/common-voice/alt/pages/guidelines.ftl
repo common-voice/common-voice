@@ -1,6 +1,6 @@
 # GUIDELINES PAGE
 guidelines-header = Туружардыҥ ээжилери
-guidelines-header-subtitle = Common Voiceтыҥ данныйлардыҥ тизӱзинде канайып туружарды ла ширтеерди билип алыгар
+guidelines-header-subtitle = Common Voiceтыҥ берилтелердиҥ тизӱзинде канайып туружарды ла ширтеерди билип алыгар
 voice-collection = Ӱн јууры
 sentence-collection = Эрмек јууры
 question-collection = Сурак јууры
@@ -68,7 +68,7 @@ sentence-domain = Эрмектиҥ домени
 
 ## Sentence collection sidebar content
 
-public-domain-explanation-1 = Кажы ла текст-эрмек <publicDomain>ӱзеге ачык</publicDomain> (<cc0>cc0</cc0>) болор учурлу; нениҥ учун дезе Common Voiceтыҥ данныйлардыҥ тизӱзи јаантайын cc0 лицензияныҥ алдында чыгарылып јат. Эрмектиҥ лицензиязын билбей турган болзор кошпогор оны, онойдо ок јаантайын керектӱ цитатаны талдагар.
+public-domain-explanation-1 = Кажы ла текст-эрмек <publicDomain>ӱзеге ачык</publicDomain> (<cc0>cc0</cc0>) болор учурлу; нениҥ учун дезе Common Voiceтыҥ берилтелердиҥ тизӱзи јаантайын cc0 лицензияныҥ алдында чыгарылып јат. Эрмектиҥ лицензиязын билбей турган болзор кошпогор оны, онойдо ок јаантайын керектӱ цитатаны талдагар.
 public-domain-explanation-2 = Куучын-эрмек танып турган механизмди тӧзӧӧр учун эҥ јакшы эрмектер оос-тилдӱ, тургуза ӧйдиҥ куучынду болор. Эрмек тургузар учун болужып турган шӱӱлтелер;
 public-domain-explanation-3 = Тургуза ӧйдиҥ куучынду, оос-тилдӱ эрмектерди бойыгар эмезе нӧкӧрлӧрӧрлӧ/тил ӧмӧликле тургузыгар.
 public-domain-explanation-4 = Чӱмдеечилерле, драматургтарла эмезе сценаристтерле колбожып, чӱмдемелдериниҥ кичинек бӧлӱгин кожулта болуп ӱзеге ачык јӧӧжӧзине ӱлешсин деп сурагар.
@@ -78,3 +78,45 @@ citing-sentences-explanation-1 = Цитаталарды кожор керек, �
 citing-sentences-subheader-websites = Веб-сайттар
 citing-sentences-subheader-websites-explanation = Веб-сайтты кӧргӱзип болорор, темдектезе: «Common Voice — https://commonvoice.mozilla.org/»
 citing-sentences-subheader-academic-reference = Академиялык справочник
+adding-sentences-subheader-punctuation = Пунктуация
+adding-sentences-subheader-special-characters = Аҥылу темдектер ле таныктар
+adding-sentences-subheader-offensive-content = Ачынчылу толынты
+
+## Question collection ids
+
+adding-questions = Сурактар кожоры
+
+## Question collection sidebar content
+
+easy-to-understand = Аайлаарга јеҥил
+spelling-and-pronunciation = Орфография ла пунктуация
+length = Узуны
+dont-add-subheader = Кошпогор
+process-steps = Процесс / Алтамдар
+example-questions-subheader = Темдек сурактар
+
+## Spontaneous Speech sidebar content
+
+# Answer Questions
+answer-questions = Сурактарга каруу берери
+tags-table-header-1 = Тег
+tags-table-header-2 = Учуры
+tags-laugh = Каткы
+tags-unclear = Јарт эмес
+tags-noise = Табыш
+tags-laugh-explanation = Каткыныҥ табыжы.
+
+## Code-Switching
+
+adding-a-question = Сурак кожоры
+# Adding a Question
+code-switching-adding-question-subheader = Јакшы сурак недеҥ турат?
+code-switching-adding-question-criteria-1 = Аайлаарга ла каруу берерге јеҥил болор учурлу
+# What types of questions to add
+code-switching-types-subheader = Кандый сурактар кожорго?
+code-switching-dont-header = Этпегер
+# Reviewing a Question
+code-switching-review-subheader = Сурак ширтеери
+code-switching-review-criterion-1 = Аайлаарга ла каруу берерге јеҥил болор учурлу
+# Answering a Question
+code-switching-answer-subheader = Суракка каруу берери

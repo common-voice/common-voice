@@ -1,10 +1,10 @@
+import { sameOriginRedirect } from 'common'
 import { useEffect } from 'react'
 import { RouteComponentProps, withRouter } from 'react-router'
 import { useAction } from '../../hooks/store-hooks'
 import URLS from '../../urls'
 import { Notifications } from '../../stores/notifications'
 import { useTypedSelector } from '../../stores/tree'
-import { trackProfile } from '../../services/tracker'
 import { useLocale } from '../locale-helpers'
 
 export const LoginFailure = withRouter(
@@ -24,7 +24,7 @@ export const LoginFailure = withRouter(
 export const LoginSuccess = withRouter(
   ({ history, location }: RouteComponentProps<any, any, any>): null => {
     const user = useTypedSelector(({ user }) => user)
-    const [locale, toLocaleRoute] = useLocale()
+    const [, toLocaleRoute] = useLocale()
 
     useEffect(() => {
       const { account, isFetchingAccount } = user
@@ -32,13 +32,13 @@ export const LoginSuccess = withRouter(
       const redirectURL = sessionStorage.getItem('redirectURL')
       sessionStorage.removeItem('redirectURL')
 
-      // Check for intended_redirect parameter (for new users coming from SS)
+      // intended_redirect (new users coming from SS), kept only when it
+      // points to this site
       const urlParams = new URLSearchParams(location.search)
-      const intendedRedirect = urlParams.get('intended_redirect')
-
-      if (account) {
-        trackProfile('login', locale)
-      }
+      const intendedRedirect = sameOriginRedirect(
+        urlParams.get('intended_redirect'),
+        window.location.origin
+      )
 
       if (account) {
         // Existing user - use redirect URL if available

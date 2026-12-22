@@ -1,9 +1,7 @@
 import * as React from 'react'
-import { useEffect } from 'react'
 import { Localized } from '@fluent/react'
 
 import { ErrorBoundaryErrorCode } from '../../../services/app-error'
-import { trackError } from '../../../services/tracker'
 import { LocaleLink } from '../../locale-helpers'
 import { GitHubLink, DiscourseLink, MatrixLink } from '../../shared/links'
 import { GithubIconCode, DiscourseIconCode, MatrixIcon } from '../../ui/icons'
@@ -19,14 +17,9 @@ import './error-page.css'
 interface Props {
   children?: React.ReactNode
   errorCode: ErrorBoundaryErrorCode | '404'
-  prevPath?: string
 }
 
-const ErrorPage = ({ children, errorCode, prevPath }: Props) => {
-  useEffect(() => {
-    trackError(errorCode, prevPath || '')
-  }, [])
-
+const ErrorPage = ({ children, errorCode }: Props) => {
   const headingLocalisationId = `error-title-${errorCode}`
 
   return (

@@ -6,8 +6,6 @@ import {
 import * as React from 'react';
 import { connect } from 'react-redux';
 import API from '../../../../services/api';
-import { trackProfile } from '../../../../services/tracker';
-import { Locale } from '../../../../stores/locale';
 import { Notifications } from '../../../../stores/notifications';
 import StateTree from '../../../../stores/tree';
 import { User } from '../../../../stores/user';
@@ -86,7 +84,6 @@ function resizeImage(file: File, maxSize: number): Promise<Blob> {
 
 interface PropsFromState {
   api: API;
-  locale: Locale.State;
   user: User.State;
 }
 
@@ -125,7 +122,7 @@ class AvatarSetup extends React.Component<Props, State> {
   }
 
   async saveFileAvatar(files: FileList) {
-    const { addNotification, api, getString, locale } = this.props;
+    const { addNotification, api, getString } = this.props;
     this.setState({ isSaving: true });
 
     try {
@@ -137,7 +134,6 @@ class AvatarSetup extends React.Component<Props, State> {
         interval: setInterval(this.getPolling.bind(this), 1500),
       });
       addNotification(getString('avatar-uploaded'));
-      trackProfile('give-avatar', locale);
     } catch (e) {
       if (e.message.includes('too_large')) {
         addNotification(getString('file_' + e.message), 'error');
@@ -278,7 +274,7 @@ class AvatarSetup extends React.Component<Props, State> {
 }
 
 export default connect<PropsFromState, any>(
-  ({ api, locale, user }: StateTree) => ({ api, locale, user }),
+  ({ api, user }: StateTree) => ({ api, user }),
   {
     addNotification: Notifications.actions.addPill,
     refreshUser: User.actions.refresh,

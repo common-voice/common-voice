@@ -2,6 +2,54 @@
 
 ## Current release
 
+### [v1.162.0 (2026-12-22)](https://github.com/common-voice/common-voice/releases/tag/release-v1.162.0)
+
+- Feat: Finish analytics consent on Scripted Speech and honour the Mozilla accounts data-collection setting by [@moz-bozden](https://github.com/moz-bozden) in [#5609](https://github.com/common-voice/common-voice/pull/5609)
+- Chore: Remove dead analytics code by [@moz-bozden](https://github.com/moz-bozden) in [#5606](https://github.com/common-voice/common-voice/pull/5606)
+- Feat: Load analytics only after cookie consent, and match the Foundation banner by [@mmmavis](https://github.com/mmmavis) in [#5582](https://github.com/common-voice/common-voice/pull/5582)
+- Feat: Add Civic cookie consent banner by [@mmmavis](https://github.com/mmmavis) in [#5577](https://github.com/common-voice/common-voice/pull/5577)
+- Infra: Pass the Cookie Control API key to the image build by [@moz-bozden](https://github.com/moz-bozden) in [#5604](https://github.com/common-voice/common-voice/pull/5604)
+- Add Portuguese Telegram group by [@turicas](https://github.com/turicas) in [#5603](https://github.com/common-voice/common-voice/pull/5603) (in v.1.161.2)
+- Fix: Sentence topic search uses the translated topic names by [@monsterlag](https://github.com/monsterlag) in [#5545](https://github.com/common-voice/common-voice/pull/5545) (in v.1.161.2)
+- Update Dec. 2026 release announcement date by [@moz-bozden](https://github.com/moz-bozden) in [#5600](https://github.com/common-voice/common-voice/pull/5600) (in v.1.161.1)
+- Bundler: Recompute clip and sentence states after votes are deleted by [@moz-bozden](https://github.com/moz-bozden) in [#5599](https://github.com/common-voice/common-voice/pull/5599) (in v.1.161.1)
+- Bundler: Never end a language silently by [@moz-bozden](https://github.com/moz-bozden) in [#5598](https://github.com/common-voice/common-voice/pull/5598) (in v.1.161.1)
+- Bundler: Fix minor bundler problems by [@moz-bozden](https://github.com/moz-bozden) in [#5597](https://github.com/common-voice/common-voice/pull/5597) (in v.1.161.1)
+- Chore: Update bundler and uploader dependencies, speed up large uploads, and add the `ts-MZ` uploader locale by [@moz-bozden](https://github.com/moz-bozden) in [#5593](https://github.com/common-voice/common-voice/pull/5593), [#5591](https://github.com/common-voice/common-voice/pull/5591) (in v.1.161.1)
+
+#### Data Changes in v1.162.0
+
+- Welcome to new languages North Sámi (`sme`) and Tonga (`toi`)
+- Welcome to new language Wu Chinese (`wuu`) (in v.1.161.1)
+
+#### Spontaneous Speech v1.162.0
+
+- Feat: Load only the Google tag after cookie consent, and keep more data private by default by [@moz-bozden](https://github.com/moz-bozden) in [#576](https://github.com/common-voice/spontaneous-speech/pull/576)
+- Feat: Add the cookie consent banner by [@mmmavis](https://github.com/mmmavis) in [#575](https://github.com/common-voice/spontaneous-speech/pull/575)
+- Infra: Pass the Cookie Control API key to the image build by [@moz-bozden](https://github.com/moz-bozden) in [#574](https://github.com/common-voice/spontaneous-speech/pull/574)
+- Feat: Add maintenance mode support by [@moz-bozden](https://github.com/moz-bozden) in [#573](https://github.com/common-voice/spontaneous-speech/pull/573) (in v.1.161.2)
+- Update Dec. 2026 release date by [@moz-bozden](https://github.com/moz-bozden) in [#572](https://github.com/common-voice/spontaneous-speech/pull/572) (in v.1.161.1)
+- Bundler: Fix empty corpus file headers and the `--until` cut-off by [@moz-bozden](https://github.com/moz-bozden) in [#571](https://github.com/common-voice/spontaneous-speech/pull/571) (in v.1.161.1)
+- Chore: Update bundler and post-process-corpus dependencies by [@moz-bozden](https://github.com/moz-bozden) in [#570](https://github.com/common-voice/spontaneous-speech/pull/570) (in v.1.161.1)
+
+##### SS Data Changes in v1.162.0
+
+- Add Nyungwe (`nyu`) questions by [@moz-acfort](https://github.com/moz-acfort) in [#569](https://github.com/common-voice/spontaneous-speech/pull/569) (in v.1.161.1)
+
+---
+
+### Changes merged after current release
+
+#### Data Changes after current release
+
+#### Spontaneous Speech Changes after current release
+
+##### SS Data Changes after current release
+
+---
+
+## Past releases
+
 ### [v1.161.0 (2026-11-27)](https://github.com/common-voice/common-voice/releases/tag/release-v1.161.0)
 
 - Update announcements for 2026-12 release by [@moz-bozden](https://github.com/moz-bozden) in [#5580](https://github.com/common-voice/common-voice/pull/5580)
@@ -28,34 +76,6 @@
 - Add Igbo (`ig`) questions by [@moz-acfort](https://github.com/moz-acfort) in [#563](https://github.com/common-voice/spontaneous-speech/pull/563) (in v.1.160.2)
 - Add Kikamba (`kam`) language and questions by [@moz-acfort](https://github.com/moz-acfort) in [#562](https://github.com/common-voice/spontaneous-speech/pull/562) (in v.1.160.1)
 - Add Northwest Gbaya (`gya`) language and questions by [@moz-acfort](https://github.com/moz-acfort) in [#561](https://github.com/common-voice/spontaneous-speech/pull/561) (in v.1.160.1)
-
----
-
-### Changes merged after current release
-
-- Update Dec. 2026 release announcement date by [@moz-bozden](https://github.com/moz-bozden) in [#5600](https://github.com/common-voice/common-voice/pull/5600) (in v.1.161.1)
-- Bundler: Recompute clip and sentence states after votes are deleted by [@moz-bozden](https://github.com/moz-bozden) in [#5599](https://github.com/common-voice/common-voice/pull/5599) (in v.1.161.1)
-- Bundler: Never end a language silently by [@moz-bozden](https://github.com/moz-bozden) in [#5598](https://github.com/common-voice/common-voice/pull/5598) (in v.1.161.1)
-- Bundler: Fix minor bundler problems by [@moz-bozden](https://github.com/moz-bozden) in [#5597](https://github.com/common-voice/common-voice/pull/5597) (in v.1.161.1)
-- Chore: Update bundler and uploader dependencies, speed up large uploads, and add the `ts-MZ` uploader locale by [@moz-bozden](https://github.com/moz-bozden) in [#5593](https://github.com/common-voice/common-voice/pull/5593), [#5591](https://github.com/common-voice/common-voice/pull/5591) (in v.1.161.1)
-
-#### Data Changes after current release
-
-- Welcome to new language Wu Chinese (`wuu`) (in v.1.161.1)
-
-#### Spontaneous Speech Changes after current release
-
-- Update Dec. 2026 release date by [@moz-bozden](https://github.com/moz-bozden) in [#572](https://github.com/common-voice/spontaneous-speech/pull/572) (in v.1.161.1)
-- Bundler: Fix empty corpus file headers and the `--until` cut-off by [@moz-bozden](https://github.com/moz-bozden) in [#571](https://github.com/common-voice/spontaneous-speech/pull/571) (in v.1.161.1)
-- Chore: Update bundler and post-process-corpus dependencies by [@moz-bozden](https://github.com/moz-bozden) in [#570](https://github.com/common-voice/spontaneous-speech/pull/570) (in v.1.161.1)
-
-##### SS Data Changes after current release
-
-- Add Nyungwe (`nyu`) questions by [@moz-acfort](https://github.com/moz-acfort) in [#569](https://github.com/common-voice/spontaneous-speech/pull/569) (in v.1.161.1)
-
----
-
-## Past releases
 
 ### [v1.160.0 (2026-09-21)](https://github.com/common-voice/common-voice/releases/tag/release-v1.160.0)
 
