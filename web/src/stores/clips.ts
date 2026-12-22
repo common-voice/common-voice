@@ -49,12 +49,6 @@ async function checkClipsForErrors(clips: Clip[]) {
         if (!canPlayAudio) {
           throw new Error(`Couldn't play clip "${clip.audioSrc}"`)
         }
-
-        // attempt to decode sentence
-        clip.sentence = {
-          ...clip.sentence,
-          text: decodeURIComponent(clip.sentence.text),
-        }
       } catch (e) {
         console.error('Clip error', e)
         hasError = true
