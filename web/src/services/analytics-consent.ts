@@ -10,9 +10,14 @@
  * Civic Cookie Control only shows the banner and stores the choice. This file
  * makes the decision, so the browser signals are honoured even though Civic
  * doesn't check them. Spontaneous Speech is on the same host and reads the
- * same cookies, so keep this file easy to copy there.
+ * same cookies.
  */
+import { METRICS_OPTOUT_COOKIE } from 'common'
 import { getCookie } from './cookie'
+
+// Set to "1" by the server at sign-in when the visitor's Mozilla account has
+// metrics turned off.
+export { METRICS_OPTOUT_COOKIE }
 
 // Civic's consent cookie. Civic writes it, this file only reads it.
 // cookie-consent/config.ts gives it this name with Civic's ccCookie option.
@@ -29,13 +34,9 @@ export const OTHER_SITES_CONSENT_COOKIE = 'CookieControl'
 // Civic's name for the analytics category, used by cookie-consent/config.ts.
 export const ANALYTICS_CATEGORY = 'analytics'
 
-// Set to "1" by the server when a signed-in visitor turned metrics off in
-// their Mozilla account (issue 5 of the epic). Absent until that ships.
-export const METRICS_OPTOUT_COOKIE = 'cv-metrics-optout'
-
 type AnalyticsChoice = 'accepted' | 'revoked'
 
-// Not in TypeScript's built-in types yet.
+// Missing from TypeScript's built-in DOM types.
 type NavigatorWithGpc = Navigator & { globalPrivacyControl?: boolean }
 type WindowWithDnt = Window & { doNotTrack?: string | null }
 

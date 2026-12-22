@@ -1,3 +1,4 @@
+import { sameOriginRedirect } from 'common'
 import { useEffect } from 'react'
 import { RouteComponentProps, withRouter } from 'react-router'
 import { useAction } from '../../hooks/store-hooks'
@@ -31,9 +32,13 @@ export const LoginSuccess = withRouter(
       const redirectURL = sessionStorage.getItem('redirectURL')
       sessionStorage.removeItem('redirectURL')
 
-      // Check for intended_redirect parameter (for new users coming from SS)
+      // intended_redirect (new users coming from SS), kept only when it
+      // points to this site
       const urlParams = new URLSearchParams(location.search)
-      const intendedRedirect = urlParams.get('intended_redirect')
+      const intendedRedirect = sameOriginRedirect(
+        urlParams.get('intended_redirect'),
+        window.location.origin
+      )
 
       if (account) {
         // Existing user - use redirect URL if available

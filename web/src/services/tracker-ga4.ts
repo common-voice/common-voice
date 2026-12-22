@@ -11,7 +11,6 @@ type GA4Events =
   | 'how-to-cite-toggle'
   | 'listen-clip'
   | 'listen-menu-label-click'
-  | 'rejected-files-download'
   | 'record-clip'
   | 'recording-in-webview'
   | 'recording-not-supported'

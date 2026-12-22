@@ -95,6 +95,24 @@ describe('buildCookieControlConfig', () => {
     expect(config.necessaryCookies).toContain(OTHER_SITES_CONSENT_COOKIE)
   })
 
+  it('does not send choices to Civic', () => {
+    const config = buildCookieControlConfig('test-key', STRINGS)
+
+    expect(config.logConsent).toBe(false)
+  })
+
+  it('keeps the consent choice for 182 days', () => {
+    const config = buildCookieControlConfig('test-key', STRINGS)
+
+    expect(config.consentCookieExpiry).toBe(182)
+  })
+
+  it('keeps the Mozilla accounts opt-out cookie as necessary', () => {
+    const config = buildCookieControlConfig('test-key', STRINGS)
+
+    expect(config.necessaryCookies).toContain('cv-metrics-optout')
+  })
+
   it('applies the Common Voice branding without a page overlay', () => {
     const config = buildCookieControlConfig('test-key', STRINGS)
 
@@ -167,6 +185,23 @@ describe('buildCookieControlConfig', () => {
     category('analytics').onAccept()
     expect(mockLoadGoogleTags).toHaveBeenCalledTimes(1)
     expect(mockUnloadGoogleTags).toHaveBeenCalledTimes(1)
+  })
+
+  it('grants and loads nothing while a privacy signal is on', () => {
+    document.cookie = 'cv-metrics-optout=1; path=/'
+    try {
+      category('analytics').onAccept()
+      expect(gtag).not.toHaveBeenCalled()
+      expect(mockLoadGoogleTags).not.toHaveBeenCalled()
+    } finally {
+      document.cookie = 'cv-metrics-optout=; max-age=0; path=/'
+    }
+
+    category('analytics').onAccept()
+    expect(gtag).toHaveBeenCalledWith('consent', 'update', {
+      analytics_storage: 'granted',
+    })
+    expect(mockLoadGoogleTags).toHaveBeenCalledTimes(1)
   })
 
   it('does not throw when gtag is not on the page', () => {

@@ -1,10 +1,11 @@
 /*
  * Google Consent Mode v2 defaults.
  *
- * Loaded as a blocking script in index_template.html, so it runs before Google
- * Tag Manager and gtag.js. Those are only added after the visitor accepts
- * analytics (src/components/cookie-consent/google-tags.ts), and they start
- * from these defaults plus the banner's gtag('consent', 'update', ...).
+ * Loaded as a blocking script in index_template.html, so it runs before
+ * gtag.js and the Fundraise Up widget. gtag.js is only added after the visitor
+ * accepts analytics (src/components/cookie-consent/google-tags.ts), and starts
+ * from these defaults plus the banner's gtag('consent', 'update', ...). The
+ * Fundraise Up widget also reads these defaults.
  *
  * This is a plain same-origin file (not an inline <script>) so it is allowed by
  * the 'self' source in the Content Security Policy and needs no sha256 hash.
@@ -23,6 +24,9 @@ window.gtag = function gtag() {
 window.gtag('consent', 'default', {
   ad_storage: 'denied',
   analytics_storage: 'denied',
+  functionality_storage: 'denied',
+  personalization_storage: 'denied',
+  security_storage: 'denied',
   ad_personalization: 'denied',
   ad_user_data: 'denied',
 })

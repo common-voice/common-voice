@@ -2,7 +2,6 @@ import { CONSENT_COOKIE_NAME } from '../../services/analytics-consent'
 import {
   GA4_ID,
   GTAG_SCRIPT_URL,
-  GTM_SCRIPT_URL,
   loadGoogleTags,
   unloadGoogleTags,
 } from './google-tags'
@@ -33,11 +32,11 @@ describe('loadGoogleTags', () => {
       .globalPrivacyControl
   })
 
-  it('adds Google Tag Manager and gtag.js and configures GA4', () => {
+  it('adds only gtag.js and configures GA4', () => {
     expect(loadGoogleTags()).toBe(true)
 
-    expect(googleScripts()).toEqual([GTM_SCRIPT_URL, GTAG_SCRIPT_URL])
-    expect(window.dataLayer).toContainEqual(
+    expect(googleScripts()).toEqual([GTAG_SCRIPT_URL])
+    expect(window.dataLayer).not.toContainEqual(
       expect.objectContaining({ event: 'gtm.js' })
     )
     expect(gtag).toHaveBeenCalledWith('js', expect.any(Date))
@@ -51,7 +50,7 @@ describe('loadGoogleTags', () => {
     expect(loadGoogleTags()).toBe(true)
     expect(loadGoogleTags()).toBe(false)
 
-    expect(googleScripts()).toHaveLength(2)
+    expect(googleScripts()).toHaveLength(1)
     expect(gtag).toHaveBeenCalledTimes(2)
   })
 
@@ -108,6 +107,8 @@ describe('unloadGoogleTags', () => {
   }
 
   afterEach(() => {
+    delete (navigator as { globalPrivacyControl?: boolean })
+      .globalPrivacyControl
     // loadGoogleTags clears a reload left pending by a test.
     loadGoogleTags()
     document.getElementById('ccc')?.remove()
@@ -220,6 +221,27 @@ describe('unloadGoogleTags', () => {
     jest.runAllTimers()
 
     expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('keeps GA4 off and still reloads if analytics is accepted again while a privacy signal is on', async () => {
+    loadGoogleTags()
+    openPanel()
+    saveChoice('revoked')
+    unloadGoogleTags(reload)
+
+    // A signal that came on after the tags loaded. GPC stands in for any of
+    // them, such as the Mozilla accounts opt-out set by a sign-in in another tab.
+    Object.defineProperty(navigator, 'globalPrivacyControl', {
+      value: true,
+      configurable: true,
+    })
+    // onAccept runs loadGoogleTags again.
+    expect(loadGoogleTags()).toBe(false)
+    expect(window[GA4_DISABLE_FLAG]).toBe(true)
+
+    await closePanel()
+    jest.runAllTimers()
+    expect(reload).toHaveBeenCalledTimes(1)
   })
 
   it('reloads once when the toggle is switched off more than once', async () => {

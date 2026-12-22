@@ -6,7 +6,6 @@ const SOURCES = {
   'style-src': [
     "'self'",
     'https://fonts.googleapis.com',
-    'https://tagmanager.google.com',
     // we allow unsafe-inline for fundraise up styles - https://fundraiseup.com/support/content-security-policy/
     "'unsafe-inline'",
   ],
@@ -46,7 +45,6 @@ const SOURCES = {
     'https://*.google-analytics.com',
     'https://pontoon.mozilla.org',
     'https://*.sentry.io',
-    'https://tagmanager.google.com',
     '*.googletagmanager.com',
     '*.fundraiseup.com',
     '*.stripe.com',
@@ -88,7 +86,7 @@ const SOURCES = {
     'https://www.google.com/pay',
     'https://google.com/pay',
     'pay.google.com',
-    // Civic Cookie Control: API key check, geolocation and consent logging
+    // Civic Cookie Control: API key check; its answer also gives the visitor's location
     'https://*.civiccomputing.com',
   ],
   'frame-src': [

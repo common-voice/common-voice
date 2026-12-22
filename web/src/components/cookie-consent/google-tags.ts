@@ -1,23 +1,20 @@
 /*
- * Loads Google Tag Manager and Google Analytics 4 (gtag.js), but only after
- * the visitor accepts analytics in the cookie banner. Until then no Google
- * script is on the page at all ("hard blocking"), so nothing can reach
- * Google before consent, even if Consent Mode were misconfigured.
+ * Loads Google Analytics 4 (gtag.js), but only after the visitor accepts
+ * analytics in the cookie banner. Until then no Google script is on the page
+ * at all ("hard blocking"), so nothing can reach Google before consent, even
+ * if Consent Mode were misconfigured.
  *
- * These used to be inline scripts in index_template.html, allowed through
- * the Content Security Policy by sha256 hashes. Scripts added from here are
- * allowed by the *.googletagmanager.com host in server/src/csp-header-value.ts
- * instead, so changing this file needs no hash updates.
+ * The Content Security Policy allows the script added here by its
+ * *.googletagmanager.com host (server/src/csp-header-value.ts), so it needs
+ * no sha256 hash.
  */
 import {
   getStoredAnalyticsChoice,
   isAnalyticsBlockedBySignal,
 } from '../../services/analytics-consent'
 
-export const GTM_ID = 'GTM-T4DZBR7'
 export const GA4_ID = 'G-DZ7RGQV8G2'
 
-export const GTM_SCRIPT_URL = `https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`
 export const GTAG_SCRIPT_URL = `https://www.googletagmanager.com/gtag/js?id=${GA4_ID}`
 
 // How often to check Civic's cookie before reloading, and for how long.
@@ -30,12 +27,13 @@ const CIVIC_ROOT_ID = 'ccc'
 const CIVIC_PANEL_ID = 'ccc-content'
 
 // True while a reload is waiting, first for the panel to close and then for
-// Civic's cookie. Accepting again before the reload clears it.
+// Civic's cookie. Accepting again before the reload clears it, unless a
+// privacy signal is on.
 let reloadPending = false
 
 // Google's own off switch for one GA4 property. While it is true, gtag.js
 // sends nothing to that property, not even the cookieless pings Consent
-// Mode still allows after consent is denied. GTM's GA4 tag obeys it too.
+// Mode still allows after consent is denied.
 // https://developers.google.com/tag-platform/security/guides/privacy#disable-analytics
 const GA4_DISABLE_FLAG = `ga-disable-${GA4_ID}`
 
@@ -44,7 +42,7 @@ function setGa4Disabled(disabled: boolean): void {
 }
 
 export function areGoogleTagsLoaded(): boolean {
-  return Boolean(document.querySelector(`script[src="${GTM_SCRIPT_URL}"]`))
+  return Boolean(document.querySelector(`script[src="${GTAG_SCRIPT_URL}"]`))
 }
 
 function whenPanelClosed(callback: () => void): void {
@@ -77,8 +75,9 @@ function addScript(src: string): void {
  * page load after that.
  *
  * Does nothing when a privacy signal is on (Civic doesn't load then, but
- * this is checked again so the rule holds wherever this is called from),
- * or when the tags are already on the page.
+ * this is checked again so the rule holds wherever this is called from):
+ * a reload waiting after a revoke still happens. When the tags are already
+ * on the page, it only cancels that reload and turns GA4 back on.
  *
  * window.dataLayer and window.gtag come from consent-defaults.js. Commands
  * queued there (the Consent Mode defaults and the "granted" update) run in
@@ -88,22 +87,18 @@ function addScript(src: string): void {
  * @returns true if the tags were added by this call.
  */
 export function loadGoogleTags(): boolean {
+  if (isAnalyticsBlockedBySignal() || typeof window.gtag !== 'function') {
+    return false
+  }
+
   // The visitor accepted again before closing the panel: cancel the reload
   // and turn GA4 back on.
   reloadPending = false
   setGa4Disabled(false)
 
-  if (isAnalyticsBlockedBySignal() || typeof window.gtag !== 'function') {
-    return false
-  }
-
   if (areGoogleTagsLoaded()) {
     return false
   }
-
-  // The same start event GTM's standard snippet sends.
-  window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' })
-  addScript(GTM_SCRIPT_URL)
 
   addScript(GTAG_SCRIPT_URL)
   window.gtag('js', new Date())
@@ -127,8 +122,9 @@ export function loadGoogleTags(): boolean {
  * Civic calls onRevoke as soon as the toggle in its panel changes, while
  * the visitor is still in the panel. So the reload waits until the panel
  * closes. If the visitor turns analytics back on first, loadGoogleTags
- * cancels it. The Google tags stay on the page until then, but GA4 is
- * switched off straight away, so nothing more is sent to it.
+ * cancels it, unless a privacy signal is on. The Google tags stay on the
+ * page until then, but GA4 is switched off straight away, so nothing more
+ * is sent to it.
  *
  * Civic also saves its cookie a moment after the click. Reloading before
  * that would load the tags again, so this then waits until the cookie no

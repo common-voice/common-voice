@@ -1,5 +1,9 @@
 export const COMMON_VOICE_EMAIL = 'commonvoice@mozilla.com'
 
+// Set to "1" at sign-in when the visitor's Mozilla account has metrics turned
+// off; the web app then never loads analytics.
+export const METRICS_OPTOUT_COOKIE = 'cv-metrics-optout'
+
 // Features implemented in this application to be handled with middleware
 export const FEATURES_COOKIE = 'mcv_features'
 export const FEATURES = [

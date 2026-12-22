@@ -6,7 +6,7 @@
  * config in config.ts; this file only covers what branding can't.
  *
  * Civic injects its own styles with high specificity, so most rules need
- * !important. Based on foundation.mozilla.org's _cookie_control_override.scss.
+ * !important.
  */
 
 #ccc {

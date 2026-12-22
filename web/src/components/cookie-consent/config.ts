@@ -2,20 +2,20 @@
  * Civic Cookie Control configuration for the Common Voice cookie consent banner.
  * Docs: https://cookiecontrol.com/docs/v9/
  *
- * Mirrors the Mozilla Foundation setup (foundation.mozilla.org PR #16161):
- * Google tags start with consent denied (see web/consent/consent-defaults.js)
- * and the optional categories below grant or revoke it through Google Consent
- * Mode when the visitor makes a choice. On top of that, the Google tags
- * themselves are only added to the page after analytics is accepted
- * (see google-tags.ts).
+ * Google tags start with consent denied (web/consent/consent-defaults.js) and
+ * are only added to the page after analytics is accepted (google-tags.ts). The
+ * analytics category below grants or revokes Consent Mode's analytics_storage
+ * when the visitor chooses.
  *
- * Keep the cookie lists and category names in sync with Spontaneous Speech,
- * which is served on the same domain and shares the consent cookie.
+ * Spontaneous Speech is served on the same host and shares the consent cookie:
+ * keep the cookie lists and category names in step with it.
  */
 
 import {
   ANALYTICS_CATEGORY,
   CONSENT_COOKIE_NAME,
+  isAnalyticsBlockedBySignal,
+  METRICS_OPTOUT_COOKIE,
   OTHER_SITES_CONSENT_COOKIE,
 } from '../../services/analytics-consent'
 import { loadGoogleTags, unloadGoogleTags } from './google-tags'
@@ -86,6 +86,9 @@ export type CookieControlStatement = {
  */
 export const PRIVACY_NOTICE_UPDATED = '31/10/2025'
 
+/** How many days Civic keeps the visitor's choice (about 6 months). */
+const CONSENT_COOKIE_EXPIRY_DAYS = 182
+
 export type CookieControlStrings = {
   text: CookieControlText
   analytics: CategoryText
@@ -123,6 +126,7 @@ export type CookieControlConfig = {
   notifyDismissButton: boolean
   toggleType: 'slider' | 'checkbox'
   logConsent: boolean
+  consentCookieExpiry: number
   ccCookie: string
   subDomains: boolean
   branding: CookieControlBranding
@@ -138,7 +142,7 @@ export type CookieControlConfig = {
 }
 
 // Colours from the ICV-76 design (Figma "Cookie Control Banner on
-// commonvoice.mozilla.org"). Common Voice has no matching CSS variables yet.
+// commonvoice.mozilla.org").
 export const BANNER_COLORS = {
   violet: '#4e00d4', // banner and panel background
   gray0: '#ffffff', // text and toggle knob
@@ -178,7 +182,8 @@ export const NECESSARY_COOKIES = [
   'connect.sid', // express-session id used during login
   'mcv_features', // feature flags (FEATURES_COOKIE in common/constants.ts)
   'mcv_dismissed_announcements', // dismissed announcement banners
-  // Fundraise Up donation widget, same as foundation.mozilla.org
+  METRICS_OPTOUT_COOKIE, // Mozilla accounts "do not collect data", set at sign-in
+  // Fundraise Up donation widget
   'fundraiseup_cid',
   'fundraiseup_func',
   // Stripe, used by the Fundraise Up donation form
@@ -193,9 +198,6 @@ export const NECESSARY_COOKIES = [
   // cookies on every parent domain, .mozilla.org included, so without this a
   // visit here would erase the choice a visitor made on foundation.mozilla.org.
   OTHER_SITES_CONSENT_COOKIE,
-  // Google's NID (set by Google Pay in the donation form) is left out on
-  // purpose: it isn't necessary, and as a google.com cookie Civic can't
-  // remove it. foundation.mozilla.org doesn't list it either.
 ]
 
 export const ANALYTICS_COOKIES = [
@@ -211,12 +213,12 @@ export const ANALYTICS_COOKIES = [
   '__utmc',
   '__utmt',
   '__utmz',
-  // Fundraise Up statistics, same as foundation.mozilla.org
+  // Fundraise Up statistics
   'fundraiseup_stat',
 ]
 
-// There is no marketing category: a Civic scan of the site found no
-// advertising cookies. Google's ad signals stay denied (consent-defaults.js).
+// Analytics is the only optional category: the site sets no advertising
+// cookies, and Google's ad signals stay denied (consent-defaults.js).
 export function buildOptionalCookies(
   strings: CookieControlStrings
 ): OptionalCookieCategory[] {
@@ -226,6 +228,11 @@ export function buildOptionalCookies(
       ...strings.analytics,
       cookies: ANALYTICS_COOKIES,
       onAccept: () => {
+        // A privacy signal that turned on after the page loaded still wins:
+        // nothing is granted or loaded.
+        if (isAnalyticsBlockedBySignal()) {
+          return
+        }
         // Grant first, so the tags start with consent already given.
         updateGoogleConsent({ analytics_storage: 'granted' })
         loadGoogleTags()
@@ -277,7 +284,9 @@ export function buildCookieControlConfig(
     settingsStyle: 'link',
     notifyDismissButton: true,
     toggleType: 'slider',
-    logConsent: true,
+    // Civic would otherwise send every choice, Reject included, to its server.
+    logConsent: false,
+    consentCookieExpiry: CONSENT_COOKIE_EXPIRY_DAYS,
     // Our own cookie name, so other mozilla.org sites' choices aren't read
     // here (see CONSENT_COOKIE_NAME).
     ccCookie: CONSENT_COOKIE_NAME,
