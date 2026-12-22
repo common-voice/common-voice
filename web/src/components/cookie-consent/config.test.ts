@@ -187,6 +187,23 @@ describe('buildCookieControlConfig', () => {
     expect(mockUnloadGoogleTags).toHaveBeenCalledTimes(1)
   })
 
+  it('grants and loads nothing while a privacy signal is on', () => {
+    document.cookie = 'cv-metrics-optout=1; path=/'
+    try {
+      category('analytics').onAccept()
+      expect(gtag).not.toHaveBeenCalled()
+      expect(mockLoadGoogleTags).not.toHaveBeenCalled()
+    } finally {
+      document.cookie = 'cv-metrics-optout=; max-age=0; path=/'
+    }
+
+    category('analytics').onAccept()
+    expect(gtag).toHaveBeenCalledWith('consent', 'update', {
+      analytics_storage: 'granted',
+    })
+    expect(mockLoadGoogleTags).toHaveBeenCalledTimes(1)
+  })
+
   it('does not throw when gtag is not on the page', () => {
     delete window.gtag
 

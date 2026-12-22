@@ -133,7 +133,6 @@ export const setupAuthRouter = async () => {
       const { email, metricsEnabled } = await client
         .userinfo(tokenSet.access_token)
         .finally(() => void revokeAccessToken(client, tokenSet.access_token))
-      applyMetricsOptOut(response, metricsEnabled)
       request.session.user = { ...request.session.user, email }
 
       const user = request.session.user
@@ -160,11 +159,18 @@ export const setupAuthRouter = async () => {
         COMMON_VOICE_DOMAIN_MAP[ENVIRONMENT]
       )
       const basePath = locale ? `/${locale}/` : '/'
+      // The metrics setting follows the account that stays signed in: on an
+      // email change, only once the change is accepted.
+      if (!old_user) {
+        applyMetricsOptOut(response, metricsEnabled)
+      }
       if (!user) {
         response.redirect(basePath + 'login-failure')
       } else if (old_user) {
         const success = await UserClient.updateSSO(old_email, user.email)
-        if (!success) {
+        if (success) {
+          applyMetricsOptOut(response, metricsEnabled)
+        } else {
           request.session.user = old_user
         }
         response.redirect('/profile/settings?success=' + success.toString())

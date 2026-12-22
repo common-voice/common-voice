@@ -14,6 +14,7 @@
 import {
   ANALYTICS_CATEGORY,
   CONSENT_COOKIE_NAME,
+  isAnalyticsBlockedBySignal,
   METRICS_OPTOUT_COOKIE,
   OTHER_SITES_CONSENT_COOKIE,
 } from '../../services/analytics-consent'
@@ -227,6 +228,11 @@ export function buildOptionalCookies(
       ...strings.analytics,
       cookies: ANALYTICS_COOKIES,
       onAccept: () => {
+        // A privacy signal that turned on after the page loaded still wins:
+        // nothing is granted or loaded.
+        if (isAnalyticsBlockedBySignal()) {
+          return
+        }
         // Grant first, so the tags start with consent already given.
         updateGoogleConsent({ analytics_storage: 'granted' })
         loadGoogleTags()
