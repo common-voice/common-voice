@@ -22,7 +22,7 @@ example = Piemērs
 
 ## Voice collection sidebar content
 
-varying-pronunciations-explanation-1 = Mēs priecājamies par dažādiem akcentiem! Rūpīgi izvērtējiet, pirms noraidāt ierakstu, pamatojoties uz to, ka, jūsuprāt, lasītājs ir nepareizi izrunājis vārdu, ievietojis uzsvaru nepareizā vietā vai ignorējis pieturzīmes. Dažādi cilvēki pasaulē runā dažādi, un dažas no šīm izrunām, iespējams, ikdienā nedzirdat. Lūdzu, novērtējiet tos, kuri runā atšķirīgi no jums.
+varying-pronunciations-explanation-1 = Mēs priecājamies par dažādiem akcentiem. Ieraksta noraidīšana, pamatojoties uz to, ka, Tavuprāt, lasītājs ir nepareizi izrunājis vārdu, ievietojis uzsvaru nepareizā vietā vai nav ņēmis vērā pieturzīmes, ir rūpīgi jāizvērtē. Dažādi cilvēki pasaulē runā dažādi, un dažas no šīm izrunām, vietējā kopienā varētu nebūt dzirdētas. Lūgums pienācīgi novērtēt tos, kuri runā atšķirīgi.
 varying-pronunciations-explanation-2 = No otras puses, ja izruna ir nepareiza vai kļūdaina, noraidiet ierakstu. Ja neesat pārliecināti, izmantojiet izlaišanas pogu.
 varying-pronunciations-example = Man garšo mērce un desa.
 varying-pronunciations-tip-1 = [Dažādās Latvijas malās "mērce" izrunā dažādi, visas izrunas ir pareizas]
