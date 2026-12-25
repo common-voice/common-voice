@@ -159,7 +159,7 @@ code-switching-adding-question-explanation = Ur goulenn a-feson evit ma kemerfe 
 code-switching-adding-question-criteria-1 = Bezañ aes da gompren ha da respont dezhañ
 code-switching-adding-question-criteria-2 = Bezañ dedennus dre vras
 # What to Avoid
-code-switching-avoid-subheader = Petra a zleer diarbenn
+code-switching-avoid-subheader = Petra a ranker diarbenn
 code-switching-dont-header = Arabat
 # Transcribing
 code-switching-transcribe-subheader = Treuzskrivañ
