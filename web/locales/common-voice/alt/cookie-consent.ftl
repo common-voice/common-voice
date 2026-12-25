@@ -10,3 +10,5 @@ cookie-consent-settings = Јӧп эптештирӱлери
 ## Preference panel
 
 cookie-consent-panel-title = Приватность эптештирӱлериниҥ центри
+cookie-consent-allow-all = Ӱзезин јарадар
+cookie-consent-necessary-title = Керектӱ кукилер

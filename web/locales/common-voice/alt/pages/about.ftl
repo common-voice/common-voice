@@ -149,7 +149,7 @@ about-playbook-how-project-governance-content-3 = Конфиденциально
 about-playbook-how-project-governance-content-4 = Ӧмӧлик туружары ла шӱӱлте шӱӱлтеери.
 about-playbook-how-project-governance-content-5 = Баалаары ла тоомјы.
 about-playbook-how-project-governance-content-6 = Текши карууга турары.
-about-playbook-how-project-governance-content-7 = <governanceLink>Башкарубыс керегинде кӧптӧдӧ кычырпр</governanceLink>
+about-playbook-how-project-governance-content-7 = <governanceLink>Башкарубыс керегинде кӧптӧдӧ кычырар</governanceLink>
 
 ## How is Common Voice funded
 
