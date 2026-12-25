@@ -12,3 +12,21 @@ cookie-consent-settings = Јӧп эптештирӱлери
 cookie-consent-panel-title = Приватность эптештирӱлериниҥ центри
 cookie-consent-allow-all = Ӱзезин јарадар
 cookie-consent-necessary-title = Керектӱ кукилер
+cookie-consent-analytics-label = Аналитика кукилери
+# Accessible name of the button that closes the banner or the panel
+cookie-consent-close = Јабар
+# Accessible name of the cookie banner region, read by screen readers
+cookie-consent-landmark = Куки эптештирӱлери
+# Shown together in the preference panel as “{ cookie-consent-statement-description } { cookie-consent-statement-name }”, where the name is a link to the privacy notice. The description always comes first. If that order doesn’t work in your language, use a lead-in such as “More information:” instead.
+cookie-consent-statement-description = Кӧптӧдӧ билип алар учун
+cookie-consent-statement-name = Конфиденциальность керегинде ајару
+
+## California visitors
+
+# Shown to visitors from California only, in place of { cookie-consent-settings } in the banner and { cookie-consent-panel-title } at the top of the preference panel, as California privacy law asks. Use the wording these laws use in your language, if there is an official one.
+cookie-consent-do-not-sell = Информациямды сатпа ла јарлаба
+
+## Footer
+
+# Button in the site footer that reopens the preference panel
+cookie-consent-footer-link = Куки эптештирӱлери
