@@ -47,8 +47,8 @@ help-reach-hours-pluralized =
     }
 help-reach-hours-general-pluralized =
     { $hours ->
-        [one] Hjælp Common Voice med at opnå { $hours } timepå et sprog med et personligt mål
-       *[other] Hjælp Common Voice med at opnå { $hours } timerpå et sprog med et personligt mål
+        [one] Hjælp Common Voice med at opnå { $hours } time på et sprog med et personligt mål
+       *[other] Hjælp Common Voice med at opnå { $hours } timer på et sprog med et personligt mål
     }
 set-a-goal = Sæt et mål
 cant-decide = Kan du ikke beslutte dig?
