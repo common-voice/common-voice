@@ -15,7 +15,7 @@ cookie-consent-allow-all = Tümüne izin ver
 cookie-consent-necessary-title = Zorunlu çerezler
 cookie-consent-necessary-description = Bu çerezler sitenin çalışması için zorunludur ve sistemlerimizde devre dışı bırakılamaz. Genellikle gizlilik tercihlerinizi belirleme, oturum açma ve form doldurma gibi hizmet talebi niteliğindeki işlemleriniz sonucunda yerleştirilirler. Tarayıcınızı bu çerezleri engelleyecek ya da bunlar hakkında sizi uyaracak şekilde ayarlayabilirsiniz ancak bu durumda sitenin bazı bölümleri çalışmaz. Bu çerezler kimliğinizi belirlemeye yarayan hiçbir kişisel bilgi saklamaz.
 cookie-consent-analytics-label = Analitik çerezleri
-cookie-consent-analytics-description = Bu çerezler sitemizin performansını ölçüp iyileştirebilmemiz için ziyaretleri ve trafik kaynaklarını saymamızı sağlar. En çok ve en az ilgi gören sayfaları belirlememize,  ziyaretçilerin sitede nasıl gezindiğini anlamamıza yardımcı olur. Bu çerezlerin topladığı tüm bilgiler birleştirilir ve bu nedenle anonimdir. Bu çerezlere izin vermezseniz sitemizi ne zaman ziyaret ettiğinizi bilemez ve sitemizin performansını izleyemeyiz.
+cookie-consent-analytics-description = Bu çerezler sitemizin performansını ölçüp iyileştirebilmemiz için ziyaretleri ve trafik kaynaklarını saymamızı sağlar. En çok ve en az ilgi gören sayfaları belirlememize, ziyaretçilerin sitede nasıl gezindiğini anlamamıza yardımcı olur. Bu çerezlerin topladığı tüm bilgiler birleştirilir ve bu nedenle anonimdir. Bu çerezlere izin vermezseniz sitemizi ne zaman ziyaret ettiğinizi bilemez ve sitemizin performansını izleyemeyiz.
 # Labels inside the on/off switch for each cookie category
 cookie-consent-toggle-on = Açık
 cookie-consent-toggle-off = Kapalı
