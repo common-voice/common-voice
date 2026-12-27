@@ -23,3 +23,16 @@ cookie-consent-toggle-off = ပိၵ်ႉႁပ်း
 cookie-consent-close = ပိၵ်ႉ
 # Accessible name of the cookie banner region, read by screen readers
 cookie-consent-landmark = ၵၢၼ်တင်ႈၵႃႈၶုၵ်ႉၵီး
+# Shown together in the preference panel as “{ cookie-consent-statement-description } { cookie-consent-statement-name }”, where the name is a link to the privacy notice. The description always comes first. If that order doesn’t work in your language, use a lead-in such as “More information:” instead.
+cookie-consent-statement-description = လူဢၢၼ်ႇထႅင်ႈၼႂ်း
+cookie-consent-statement-name = ၶေႃႈပိုၼ်ၽၢဝ်ႇလွင်ႈသုၼ်ႇတူဝ်
+
+## California visitors
+
+# Shown to visitors from California only, in place of { cookie-consent-settings } in the banner and { cookie-consent-panel-title } at the top of the preference panel, as California privacy law asks. Use the wording these laws use in your language, if there is an official one.
+cookie-consent-do-not-sell = ယႃႇပေၶၢႆ ဢမ်ႇၼၼ် ၽႄႈတိူၼ်း ၶေႃႈမုၼ်းသုၼ်ႇတူဝ်ၶႃႈ။
+
+## Footer
+
+# Button in the site footer that reopens the preference panel
+cookie-consent-footer-link = ၵၢၼ်တင်ႈၵႃႈၶုၵ်ႉၵီး
