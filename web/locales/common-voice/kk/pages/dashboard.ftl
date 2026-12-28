@@ -1,85 +1,93 @@
 ## Dashboard
 
-your-languages = Сіздің тілдеріңіз
+your-languages = Тілдеріңіз
 toward-next-goal = Келесі мақсатқа қарай
-goal-reached = Мақсатқа жетті
-clips-you-recorded = Сіз жазған клиптер
-clips-you-validated = Сіз растаған клиптер
-todays-recorded-progress = Жаздырған клиптернің бүгінгі Common Voice прогресі
-todays-validated-progress = Тексерілген клиптернің бүгінгі Common Voice прогресі
+goal-reached = Мақсат орындалды
+clips-you-recorded = Сіз жазған дауыс жазбалары
+clips-you-validated = Сіз тексерген дауыс жазбалары
+todays-recorded-progress = Common Voice жобасында бүгін жиналған дауыс жазбалары
+todays-validated-progress = Common Voice жобасында бүгін тексерілген дауыс жазбалары
 stats = Статистика
 awards = Марапаттар
 you = Сіз
-everyone = Әркім
-contribution-activity = Көмек ету белсенділігі
-top-contributors = Ең көп қатысқаннар
-recorded-clips = Жазылған клиптер
-validated-clips = Тексерілген клиптер
-total-approved = Жалпы мақұлданды
+everyone = Барлығы
+contribution-activity = Үлес қосу белсенділігі
+top-contributors = Ең көп үлес қосқандар
+recorded-clips = Жиналған дауыс жазбалары
+validated-clips = Тексерілген дауыс жазбалары
+total-approved = Мақұлданған жазбалардың жалпы саны
 overall-accuracy = Жалпы дәлдік
-set-visibility = Менің көрінуімді орнатыңыз
-visibility-explainer = Бұл параметр көшбасшылар кестесінің көрінуін басқарады. Жасырын болса, сіздің жетістіктеріңіз Сізге ғана көрсетіледі. Бұл сіздің суретіңіз, пайдаланушы атыңыз және жетістіктеріңіздің көшбасшылар кестесінде көрінбейтінін білдіреді. Өзгерістерді енгізу мақсатындағы көшбасшылар кестесінің жаңартылуы  ~{ $minutes } минут орындалатынына назар аударыңыз .
-visibility-overlay-note = Ескерту: «Көрінетін» күйіне орнатылған кезде, бұл параметрді <profileLink> Профиль бетінен </profileLink> өзгертуге болады.
-show-ranking = Менің рейтингімді көрсетіңіз
+set-visibility = Рейтингте көрінуін баптау
+visibility-explainer = Бұл баптау көшбасшылар кестесінде көрінетініңізді анықтайды. Көрінуін сөндірсеңіз, үлгеріміңізді өзіңіз ғана көресіз. Кестеде суретіңіз, пайдаланушы атыңыз және үлгеріміңіз көрсетілмейді. Өзгерістер шамамен { $minutes } минуттан кейін көрінеді.
+visibility-overlay-note = Ескерту: «Көріну» қосулы болса, бұл баптауды <profileLink>Профиль</profileLink> бетінен өзгерте аласыз.
+show-ranking = Рейтингімді көрсету
 
 ## Custom Goals
 
-get-started-goals = Мақсаттардан бастаңыз
-create-custom-goal = Өзгеше мақсат құрыңыз
-goal-type = Сіз қандай мақсат құрғыңыз келеді?
+get-started-goals = Мақсат қоюды бастау
+create-custom-goal = Жеке мақсат қою
+goal-type = Қандай мақсат қойғыңыз келеді?
 both-speak-and-listen = Екеуі де
-both-speak-and-listen-long = Екеуі де (сөйле және тыңда)
+both-speak-and-listen-long = Екеуі де (сөйлеу және тыңдау)
 daily-goal = Күнделікті мақсат
 weekly-goal = Апталық мақсат
 easy-difficulty = Оңай
 average-difficulty = Орташа
 difficult-difficulty = Қиын
-pro-difficulty = Pro
-lose-goal-progress-warning = Мақсатыңызды өзгерту арқылы Сіз бар жетістіктеріңізді жоғалтуыңыз мүмкін.
+pro-difficulty = Кәсіби
+lose-goal-progress-warning = Мақсатыңызды өзгертсеңіз, осыған дейінгі үлгеріміңіз сақталмауы мүмкін.
 want-to-continue = Жалғастырғыңыз келе ме?
-finish-editing = Алдымен редакциялауды аяқтайсыз ба?
-lose-changes-warning = Қазір шығып кетсеңіз, Сіздің өзгертулеріңіз сақталынбайды
-build-custom-goal = Жеке мақсатты құр
+finish-editing = Алдымен өңдеуді аяқтау керек пе?
+lose-changes-warning = Қазір шықсаңыз, өзгерістеріңіз сақталмайды
+build-custom-goal = Жеке мақсат қою
 help-reach-hours-pluralized =
     { $hours ->
-       *[other] Жетуге көмектесіңізсағат{ $language } тілінде жеке мақсатпен
+        [one] Жеке мақсат қойып, { $language } тілінде { $hours } сағат аудио жинауға көмектесіңіз
+       *[other] Жеке мақсат қойып, { $language } тілінде { $hours } сағат аудио жинауға көмектесіңіз
     }
 help-reach-hours-general-pluralized =
     { $hours ->
-       *[other] Common Voice - қа жетуге көмектесіңізсағатжеке мақсаты бар тілде
+        [one] Жеке мақсат қойып, Common Voice жобасына бір тілде { $hours } сағат аудио жинауға көмектесіңіз
+       *[other] Жеке мақсат қойып, Common Voice жобасына бір тілде { $hours } сағат аудио жинауға көмектесіңіз
     }
-set-a-goal = Мақсат қойыңыз
+set-a-goal = Мақсат қою
 cant-decide = Шешім қабылдай алмайсыз ба?
-how-many-per-day = Керемет! Күніне қанша клип?
-how-many-a-week = Керемет! Аптасына қанша клип?
-which-goal-type = Сіз сөйлегіңіз келе ме, тыңдайсыз ба әлде екеуі де ме?
-receiving-emails-info = Қазіргі уақытта ескертулерді, жеістігіңіз туралы жаңартуларды және Common Voice туралы жаңалықтарды қамтитын электрондық хаттарды <bold> алу</bold> күйіне келтірілгенсіз
-not-receiving-emails-info = Қазіргі уақытта ескертулерді, жеістігіңіз туралы жаңартуларды және Common Voice туралы жаңалықтарды қамтитын электрондық хаттарды <bold> алмау</bold> күйіне келтірілгенсіз
+activity-needed-calculation-fixed = 100 адам күніне 100 сөйлемнен жазса, 13 сағаттық аудио жиналады. Осы қарқынмен 3 айға жетпей 1000 сағаттық жазба жинауға болады.
+how-many-per-day = Керемет! Күніне қанша жазба?
+how-many-a-week = Керемет! Аптасына қанша жазба?
+which-goal-type = Сөйлеуді, тыңдауды әлде екеуін де таңдағыңыз келе ме?
+receiving-emails-info =
+    Қазір мақсаттарыңыз туралы ескертулерді, үлгеріміңіз туралы хабарларды
+    және Common Voice жаңалықтарын эл. пошта арқылы алып тұрасыз
+not-receiving-emails-info =
+    Қазір мақсаттарыңыз туралы ескертулерді, үлгеріміңіз туралы хабарларды
+    және Common Voice жаңалықтарын эл. пошта арқылы <bold>алмайсыз</bold>
 n-clips-pluralized =
     { $count ->
-       *[other] { $count } клип
+        [one] { $count } жазба
+       *[other] { $count } жазба
     }
-help-share-goal = Бізге көбірек дауыстар табуға көмектесіңіз, мақсатыңызбен бөлісіңіз
-confirm-goal = Мақсатты растаңыз
+help-share-goal = Мақсатыңызбен бөлісіп, жаңа қатысушыларды тартуға көмектесіңіз
+confirm-goal = Мақсатты растау
 goal-interval-weekly = Апта сайын
 # $type is one of share-goal-type-*
-share-n-daily-contribution-goal = { $count } Clip күнделікті мақсатын { $type } үшін бөлісіңіз
+share-n-daily-contribution-goal = { $type } бойынша күніне { $count } жазбаға жету мақсатыңызбен бөлісіңіз
 # $type is one of share-goal-type-*
-share-n-weekly-contribution-goal = { $count } Clip апталық мақсатын { $type } үшін бөлісіңіз
+share-n-weekly-contribution-goal = { $type } бойынша аптасына { $count } жазбаға жету мақсатыңызбен бөлісіңіз
 share-goal-type-speak = Сөйлеу
 share-goal-type-listen = Тыңдау
 share-goal-type-both = Сөйлеу және тыңдау
 # LINK will be replaced with the current URL
-goal-share-text = Мен #CommonVoice жобасына дауыс беру үшін жеке мақсат құрдым - маған қосылыңыз және машиналарға нақты адамдардың сөйлеу мәнерін үйретуге көмектесіңіз { $link }
-weekly-goal-created = Сіздің апталық мақсатыңыз жасалды.
-daily-goal-created = Сіздің күнделікті мақсатыңыз жасалды.
-track-progress = Жетістіктерді осы жерде және статистика парағында қадағалаңыз.
-return-to-edit-goal = Мақсатыңызды өзгерту үшін кез-келген уақытта осы жерге оралыңыз.
+goal-share-text = #CommonVoice жобасына дауыс жазбаларын қосу үшін жеке мақсат қойдым. Маған қосылып, машиналарға адамның табиғи сөйлеуін тануды үйретуге көмектесіңіз { $link }
+weekly-goal-created = Апталық мақсатыңыз қойылды
+daily-goal-created = Күнделікті мақсатыңыз қойылды
+track-progress = Үлгеріміңізді осы жерден және статистика бетінен қадағалаңыз.
+return-to-edit-goal = Мақсатыңызды кез келген уақытта осы бетке оралып өзгерте аласыз.
 share-goal = Мақсатыммен бөлісу
 
 ## Goals
 
-streaks = Күн қатар
+streaks = Қатарынан белсенді болған күндер
 days =
     { $count ->
         [one] Күн

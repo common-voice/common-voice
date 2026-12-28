@@ -5,4 +5,6 @@ contact-form-name =
     .label = Аты
 contact-form-message =
     .label = Хабарлама
-contact-required = *талап етіледі
+contact-required = *міндетті
+contact-form-success = Хабарламаңыз жіберілді. Рақмет!
+contact-form-error = Бірдеңе дұрыс болмады. Қайталап көріңіз.
