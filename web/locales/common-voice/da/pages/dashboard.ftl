@@ -42,13 +42,13 @@ lose-changes-warning = Du mister dine ændringer, hvis du afslutter nu
 build-custom-goal = Opret et brugerdefineret mål
 help-reach-hours-pluralized =
     { $hours ->
-        [one] Brug et personligt mål til at opnå { $hours } timepå { $language }
-       *[other] Brug et personligt mål til at opnå { $hours } timerpå { $language }
+        [one] Brug et personligt mål til at opnå { $hours } time på { $language }
+       *[other] Brug et personligt mål til at opnå { $hours } timer på { $language }
     }
 help-reach-hours-general-pluralized =
     { $hours ->
-        [one] Hjælp Common Voice med at opnå { $hours } timepå et sprog med et personligt mål
-       *[other] Hjælp Common Voice med at opnå { $hours } timerpå et sprog med et personligt mål
+        [one] Hjælp Common Voice med at opnå { $hours } time på et sprog med et personligt mål
+       *[other] Hjælp Common Voice med at opnå { $hours } timer på et sprog med et personligt mål
     }
 set-a-goal = Sæt et mål
 cant-decide = Kan du ikke beslutte dig?

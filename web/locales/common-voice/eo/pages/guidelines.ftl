@@ -80,3 +80,13 @@ offensive-content-sensitive-information-explanation-explanation-1 = Demandoj, ki
 offensive-content-sensitive-information-explanation-explanation-2 = Demandoj, kiuj povus instigi abomenigan paroladon aŭ aliajn antaŭjuĝajn aŭ ofendajn sentojn
 example-questions-subheader = Ekzemplaj demandoj
 example-questions-explanation-1 = Vi povas trovi <examplePromptsLink>120 ekzemplajn demandojn en ĉi tiu ligilo.</examplePromptsLink>
+
+## Spontaneous Speech sidebar content
+
+# Answer Questions
+answer-questions = Respondi demandojn
+tags-table-header-1 = Etikedo
+tags-table-header-2 = Signifo
+tags-laugh = Rido
+tags-unclear = Neklara
+tags-laugh-explanation = Rido

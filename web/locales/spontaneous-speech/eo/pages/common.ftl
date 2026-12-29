@@ -48,3 +48,26 @@ language-search-placeholder = Serĉi lingvon...
 language-search-aria-label = Serĉi lingvon
 language-search-label = Tio nur ŝanĝas la kontribuan lingvon por la datumaro
 language-search-no-results = Neniu lingvo trovita
+
+## Transcription Player - Mode Buttons
+
+# Transcription Player - Automatic Mode
+transcription-mode-auto = Aŭtomata
+# Player - slower
+player-speed-slow = Malrapida
+# Player - normal speed
+player-speed-normal = Normala
+# Player - faster
+player-speed-fast = Rapida
+
+## Transcription Player Controls - Keyboard Shortcuts
+
+# Player control shortcut for play/pause: pressed with Ctrl/Cmd
+player-play-pause-shortcut = p
+player-play-pause-shortcut-name = Ludi / Paŭzigi
+# Player control shortcut to go back 5 seconds: pressed with Ctrl/Cmd
+player-skip-backward-shortcut = 8
+player-skip-backward-shortcut-name = Malantaŭen
+# Player control shortcut to go forwards 5 seconds: pressed with Ctrl/Cmd
+player-skip-forward-shortcut = 9
+player-skip-forward-shortcut-name = Antaŭen

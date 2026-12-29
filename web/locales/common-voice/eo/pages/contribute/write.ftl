@@ -87,6 +87,8 @@ add-sentences = Aldoni frazojn
 
 ## MENU ITEM TOOLTIPS
 
+add-sentences-menu-item-tooltip = Aldoni frazojn
+review-sentences-menu-item-tooltip = Kontroli frazojn
 add-questions-menu-item-tooltip = Aldoni demandojn
 review-questions-menu-item-tooltip = Revizii demandojn
 transcribe-audio-menu-item-tooltip = Transskribi sonregistraĵojn

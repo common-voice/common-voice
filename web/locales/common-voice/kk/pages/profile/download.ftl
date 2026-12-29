@@ -1,0 +1,30 @@
+## Profile Download
+
+download-q = Деректеріңізді жүктеп алу керек пе?
+download-info = Нені жүктеп алғыңыз келетінін көрсетіңіз:
+download-profile-title = Профиль
+download-profile-info = Эл. пошта адресі, пайдаланушы аты мен демографиялық мәліметтер бар. Бірден жүктеп алуға болады
+download-profile-size = Бірнеше байт
+download-recordings-title = Жазбалар
+download-recordings-info = MP3 файлдары мен оларға сәйкес сөйлемдер бар. Дайындауға біраз уақыт кетуі мүмкін
+download-recordings-size = Әдетте бірнеше мегабайт
+download-recordings-unavailable = Алдыңғы сұрау орындалып жатқанда, жазбаларды қайта сұрату мүмкін емес.
+download-recently-requested = Жазбаларыңыздың жаңа көшірмесін { $days } күнде бір рет сұрата аласыз.
+download-size = Өлшемі
+download-selected = Таңдалған
+download-start = Профиль деректерін жүктеп алу
+download-request = Жазбаларды сұрату
+download-requests = Жазбаларды жүктеп алу туралы бұрынғы сұраулар
+download-requests-info = Жазбаларыңызды сұратқанда, оларды бір немесе бірнеше ZIP файлына жинаймыз. Бұрынғы сұрауларыңыз:
+download-request-button = Жүктеп алу
+download-request-title = { $created }
+download-request-description = { $clipCount } дауыс жазбасы. Мұрағаттың жалпы өлшемі: { $size }. Мерзімі { $expires } күні аяқталады.
+download-request-archive-single = Бір ZIP файлының ішіндегілер
+download-request-archive-multiple = { $archiveCount } ZIP файлына бөлінген мазмұн
+download-request-assembling-description = Файлдарыңыз дайындалып жатыр. Кейінірек тексеріңіз.
+download-request-refresh-button = Жаңарту
+download-request-modal-title = Жүктеп алу сілтемелері
+download-request-modal-description = ZIP файлдарыңызды мына сілтемелерден жүктеп алыңыз.
+download-request-link-text = ZIP файлы { $offset } / { $total }
+download-request-metadata-link = Сөйлем мәтіні
+download-request-link-single = Тікелей URL адрестерін көшіріп алып, өзіңіз қолданатын жүктеп алу бағдарламасына қоя аласыз. Олар 12 сағаттан кейін жарамсыз болады. Бұл бетке кез келген уақытта қайта кіріп, жаңа сілтемелер жасай аласыз.

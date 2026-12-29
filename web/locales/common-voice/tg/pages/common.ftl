@@ -398,6 +398,8 @@ indicates-required = * ин аломат майдони ҳатмиро нишо�
 not-available-abbreviation = Дастнорас
 # Text shown on a button that can be clicked to copy text to the clipboard
 copy = Нусха бардоштан
+# Text shown on a button that can be clicked to close a modal or panel
+close = Пӯшидан
 # Text shown on a button that can be clicked to cancel an action
 cancel = Бекор кардан
 # Text shown on a button that can be clicked to delete an item
@@ -427,6 +429,7 @@ announcement-mdc-button-aria-text = Дар варақаи нав кушода м
 
 searchbox-default-placeholder = Ҷустуҷӯ...
 searchbox-default-aria-label = Ҷустуҷӯ
+dropdown-no-results = Ягон мутобиқат ёфт нашуд
 dataset-searchbox-placeholder = Ҷустуҷӯи забон...
 dataset-searchbox-aria-label = Ҷустуҷӯи забон
 dataset-search-no-results = Ягон забони мувофиқ ёфт нашуд
