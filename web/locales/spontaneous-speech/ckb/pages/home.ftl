@@ -1,5 +1,8 @@
 ## Home page
 
+welcome-to-spontaneous-speech = بەخێربێن بۆ ئاخاوتنی خۆرسک
+# <br></br> represents a newline break
+wall-of-text = کۆمن فۆیس پلاتفۆرمێکی دووەم دەستپێدەکات کە سەرنج دەخاتە سەر کۆکردنەوەی ئاخاوتنی سروشتی، خۆرسک و بێ دەق. ئەمە یارمەتی زۆرێک لە کۆمەڵگەکان دەدات بۆ ئەوەی خێراتر داتا کۆبکەنەوە، هەروەها بۆ زانایانی داتا و گەشەپێدەرانیش بەسوود دەبێت.
 # text wrapped in <mark></mark> will have a blue background
 data-bubble-title = <mark>داتا</mark>
 data-bubble-subtitle = بە شێوەیەکی دەوری کۆمەڵە داتاکە بڵاودەکەینەوە

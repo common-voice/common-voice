@@ -1,5 +1,22 @@
 ## General
 
+# Toast message that is displayed when an error occurs
+error = هەڵە
+action-click = کرتە بکە
+action-tap = پەنجە بنێ
+# Label for language switcher
+platform-language = زمانی پلاتفۆرم
+platform-language-tooltip-text = تەنها دەقی ماڵپەڕەکە دەگۆڕێت
+# Label for contribution switcher on contribution pages, $language represents the current language the user is contributing to
+# Text wrapped in <strong></strong> will be shown in bold
+contribution-picker-label = بەشداریکردن لە کۆمەڵەدراوەی <bold>{ $language }</bold>
+contribution-picker-tooltip-text = داتاسێتی ئەو زمانە دەگۆڕێت کە بەشداری تێدا دەکەیت
+coming-soon = زمانی زیاتر بەم زووانە بەردەست دەبێت
+media-recorder-api-not-supported = وێبگەڕەکەت پاڵپشتی لە API-ی MediaRecorder ناکات.
+# Toast message that is displayed when an item is skipped
+skipped = تێپەڕێندرا
+audioplayer-header = گوێ بگرە
+guidelines = ڕێنماییەکان
 # For the button to report an item
 report-button = ڕاپۆرت بکە
 # For the button to skip an item

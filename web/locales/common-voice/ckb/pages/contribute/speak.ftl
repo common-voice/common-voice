@@ -1,3 +1,5 @@
+speak = قسە بکە
+speak-now = ئێستا قسە بکە
 speak-subtitle = دەنگت ببەخشە
 record-cta = دەست پێ کردنی تۆمارکردن
 record-platform-not-supported = ببوورە بەڵام پلاتفۆڕمی تۆ ئێستا پشتیوانی ناکرێت.
@@ -8,6 +10,14 @@ record-no-mic-found = میکڕۆفۆن پەیدا نەبوو
 record-error-too-short = تۆمارەکە زۆر کوورت بوو
 record-error-too-long = تۆمارەکە زۆر درێژ بوو
 record-error-too-quiet = تۆمارەکە زۆر کەم دەنگ بوو
+record-error-empty-recording = هیچ دەنگێک تۆمار نەکرا. تکایە پشکنین بۆ مایکرۆفۆنەکەت بکە و دووبارە هەوڵ بدەرەوە.
+record-error-unknown-format = نەتوانرا جۆری دەنگەکە دیاری بکرێت. تکایە وێبگەڕێکی جیاواز تاقی بکەرەوە.
+record-error-uploaded-clip-corrupted =
+    وا دیارە تۆمارە دەنگییەکەت تێکچووە. ئەمە دەکرێت بەهۆی یەکێک لەمانەوە بێت:
+    • کێشەی گونجانی وێبگەڕ (وێبگەڕێکی تر تاقی بکەرەوە)
+    • کێشەی مایکرۆفۆن یان درایڤەری دەنگ
+    • پچڕانی هێڵی ئینتەرنێت لە کاتی تۆمارکردندا
+    تکایە دووبارە هەوڵ بدەرەوە بۆ تۆمارکردن.
 record-cancel = دووبارە-تۆمارکردنەوە هەڵبوەشێنەوە
 record-instruction = { $actionType }<recordIcon></recordIcon> ئەمجار ڕستەکە بە دەنگی بەرز بخوێنەوە
 record-stop-instruction = { $actionType }<stopIcon></stopIcon> کاتێک تەواو بووی

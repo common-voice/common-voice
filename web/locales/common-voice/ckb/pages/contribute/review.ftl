@@ -44,3 +44,15 @@ sc-criteria-item-2 = دەبێت ڕستەکە بەشێوەیەکی ڕێزمانی
 sc-criteria-item-3 = دەبێت ڕستەکە بوترێت.
 sc-criteria-item-4 = ئەگەر ڕستەکە لەگەڵ پێوەرەکاندا گونجا، کرتە بکە لە دوگمەی &quot; پەسەندکردن&quot; لە لای ڕاستەوە.
 sc-criteria-item-6 = ئەگەر ڕستەت لێ بڕا بۆ پێداچوونەوە، تکایە یارمەتیمان بدە ڕستەی زیاتر کۆبکەینەوە!
+sc-review-empty-state = لەم کاتەدا هیچ ڕستەیەک نییە بۆ پێداچوونەوە بەم زمانە.
+report-sc-different-language = زمانێکی جیاواز
+report-sc-different-language-detail = بە زمانێکی جیاواز لەو زمانە نووسراوە کە پێداچوونەوەی بۆ دەکەم.
+sentences-fetch-error = هەڵەیەک ڕوویدا لە کاتی هێنانی ڕستەکاندا
+review-error = هەڵەیەک ڕوویدا لە کاتی پێداچوونەوەی ئەم ڕستەیەدا
+review-error-rate-limit-exceeded = زۆر خێرا دەڕۆیت. تکایە کاتێک تەرخان بکە بۆ پێداچوونەوەی ڕستەکە تا دڵنیا بیت کە دروستە.
+# SENTENCE-COLLECTOR-REDIRECT PAGE
+sc-redirect-page-title = خەریکی ئەنجامدانی چەند گۆڕانکارییەکی گەورەین
+sc-redirect-page-subtitle-1 = کۆکەرەوەی ڕستەکان (Sentence Collector) دەگوازرێتەوە بۆ سەکۆی سەرەکیی Common Voice. ئێستا دەتوانیت لە ناو Common Voice ڕستەیەک <writeURL>بنووسیت</writeURL> یان <reviewURL>پێداچوونەوە</reviewURL> بۆ ئەو ڕستە تاکانە بکەیت کە نێردراون.
+sc-redirect-page-subtitle-2 = پرسیارەکانت لە <matrixLink>Matrix</matrixLink>، <discourseLink>Discourse</discourseLink> یان لە ڕێگەی <emailLink>ئیمەیڵەوە</emailLink> لێمان بپرسە.
+# menu item
+review-sentences = پێداچوونەوەی ڕستەکان

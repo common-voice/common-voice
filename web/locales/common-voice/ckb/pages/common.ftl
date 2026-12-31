@@ -192,7 +192,10 @@ koo = کۆنزۆ
 kpv = کۆمی زۆریا
 krc = قەرەچای-بالکار
 ks = کەشمیری
-kw = کۆڕنی
+ksf = بافیا
+kvx = پارکاری کۆلی
+kw = کۆرنی
+kxp = وادیارا کۆلی
 ky = قیرغستانی
 laj = لانگۆ
 lb = لوکسەمبورگی
@@ -411,8 +414,42 @@ email-opt-in-info-sub-with-challenge = ئیمەلەکانی سەبارەت بە 
 email-opt-in-privacy-v2 = ئەگەر خۆت تۆمار بکەی بۆ وەرگرتنی پۆستی ئەلیکترۆنی ئەوە رەزامەندی خۆت دەردەبڕی لەوەی کە مۆزیلا ئەم زانییاریانە وەک لە <privacyLink>سیاسەتی پاراستنی نهێنی</privacyLink> مۆزیلا هاتوە بەکار بێنێت.
 indicates-required = * مانای وایە کە پێویستە بینووست
 not-available-abbreviation = نییە
+# Text shown on a button that can be clicked to copy text to the clipboard
+copy = لەبەرگرتنەوە
+# Text shown on a button that can be clicked to cancel an action
+cancel = هەڵوەشاندنەوە
+# Text shown on a button that can be clicked to delete an item
+delete = سڕینەوە
 
 ## Donate banner
 
+# Text wrapped in <mark></mark> will have a white background.
+donate-banner-cta = <mark>پێویستمان بە</mark><br/><mark>هاوکاریی تۆیە!</mark>
+# Text wrapped in <strong></strong> will be rendered on bold font
+donate-banner-cta-explanation = بۆ میوانداریکردنی کۆمەڵە داتاکان و پەرەپێدانی پلاتفۆرمەکە، ساڵانە نزیکەی ملیۆنێک دۆلار تێدەچێت؛ ئەمەش بۆ خزمەتی زیاتر لە ١٠٠ کۆمەڵەی زمانەوانییە کە پشت بە کارەکانمان دەبەستن. <strong>ئەگەر داتای ئازاد و گشتگیرت بەلاوە گرنگە - هەر ئەمڕۆ بەشداری بکە بە بەخشینەکانت!</strong>
+# Text wrapped in <mark></mark> will have a white background.
+languages-donate-banner-cta = <mark>CV بۆ</mark><br/><mark>توێژینەوەکەت بەکاردێنیت؟</mark>
+languages-donate-banner-cta-explanation = کۆمۆن ڤۆیس (Common Voice) لە ڕێگەی بەخشین و یارمەتییە دارایییەکانەوە (Grants) بودجەکەی دابین دەکرێت! ئێمە حەز بە هاوکاری لەگەڵ ئەکادیمییەکان، کۆمەڵگەی مەدەنی و توێژەرانی پیشەسازی دەکەین. بەکارهێنانی کۆمۆن ڤۆیس بێبەرامبەرە، بەڵام بەشداریکردن لە دابینکردنی تێچووی پلاتفۆرم و میوانداریکردن (Hosting) لە ڕێگەی پێشنیارەکانی بودجەوە، یارمەتییەکی زۆرە.
 localization-select =
     .label = زمان/ناوچەکردن هەڵبژێرە
+
+## MDC Announcement
+
+# Button text for MDC announcement
+announcement-mdc-button-text = ببە بە ئەندام لە کۆمەڵەی داتاکانی مۆزیلا
+# Aria text for button which opens MDC on a new page
+announcement-mdc-button-aria-text = لە پەڕەیەکی نوێدا دەکرێتەوە
+
+## Common Language/Dataset Selector & SearchBox Related
+
+# Generic search box defaults
+searchbox-default-label = دەست بکە بە نووسین بۆ گەڕان
+searchbox-default-placeholder = گەڕان...
+searchbox-default-aria-label = گەڕان
+dropdown-no-results = هیچ ئەنجامێک نەدۆزرایەوە
+# Common Voice Dataset=Language search box
+dataset-searchbox-label = هەردوو زمانی نیشاندان و زمانی داتاسێت دەگۆڕێت
+dataset-searchbox-placeholder = بگەڕێ بۆ زمانێک...
+dataset-searchbox-aria-label = بگەڕێ بۆ زمانێک
+dataset-search-no-results = هیچ زمانێکی گونجاو نەدۆزرایەوە
+request-new-language = داواکردنی زمانێکی نوێ

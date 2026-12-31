@@ -13,6 +13,25 @@ citation =
 sc-write-submit-confirm = پشتڕاستی دەکەمەوە کە ئەم ڕستەیە <wikipediaLink>گشتییە</wikipediaLink> و ڕێپێدانم هەیە بۆ بارکردنی.
 sc-review-write-title = چ جۆرە ڕستەیەک دەتوانم زیاد بکەم؟
 sc-review-small-batch-title = چۆنیەتی زیادکردنی چەند ڕستەیەک پێکەوە
+new-sentence-rule-2 = کەمتر لە ١٥ وشە بۆ هەر ڕستەیەک
+new-sentence-rule-3 = ڕێزمانی دروست بەکاربهێنە
+new-sentence-rule-4 = ڕێنووس و خاڵبەندیی دروست بەکاربهێنە
+new-sentence-rule-5 = بێ ژمارە و هێمای تایبەت
+new-sentence-rule-6 = بێ پیتی بێگانە
+new-sentence-rule-7 = سەرچاوەی گونجاو بنووسە
+new-sentence-rule-8 = باشتر وایە ڕەوان و وەک قسەی ڕۆژانە بێت (تا خوێندنەوەی ڕستەکە ئاسان بێت)
+login-instruction-multiple-sentences = <loginLink>بچۆ ژوورەوە</loginLink> یان <loginLink>ناونووسین بکە</loginLink> بۆ زیادکردنی چەند ڕستەیەک پێکەوە
+how-to-cite = چۆن سەرچاوە بنووسم؟
+how-to-cite-explanation-bold = سەرچاوەکە بە بەستەر (لینک) یان ناوی تەواوی بەرهەمەکە بنووسە
+how-to-cite-explanation = ئەگەر ڕستەکان قسەی خۆتن، تەنها بنووسە <italicizedText>«سەرچاوەی خۆیی»</italicizedText>. پێویستە بزانین ئەم ناوەرۆکەت لە کوێ دەستکەوتووە بۆ ئەوەی دڵنیا بینەوە کە گشتییە و هیچ کۆت و بەندی مافی لەبەرگرتنەوەی لەسەر نییە. بۆ زانیاریی زیاتر دەربارەی سەرچاوە، سەیری <guidelinesLink>پەڕەی ڕێنمایییەکان</guidelinesLink> بکە.
+guidelines = ڕێنمایییەکان
+contact-us = پەیوەندیمان پێوە بکەن
+add-sentence-success = ١ ڕستە کۆکرایەوە
+add-sentence-error = هەڵە لە کاتی زیادکردنی ڕستەدا
+required-field = تکایە ئەم خانەیە پڕ بکەرەوە
+single-sentence-submission = ناردنی تاکە ڕستە
+small-batch-sentence-submission = ناردنی کۆمەڵە ڕستەی بچووک
+bulk-sentence-submission = ناردنی کۆمەڵە ڕستەی زۆر
 sentence-domain-select-placeholder = تا سێ بوار هەڵبژێرە (ئارەزوومەندانە)
 # Sentence Domain dropdown option
 agriculture_food = کشتوکاڵ و خۆراک
@@ -115,3 +134,11 @@ small-batch-response-message =
         [one] { $uploadedSentences } لە کۆی ١ ڕستە کۆکراوەتەوە. <downloadLink>لێرە کرتە بکە</downloadLink> بۆ داگرتنی ڕستە ڕەتکراوەکان.
        *[other] { $uploadedSentences } لە کۆی { $totalSentences } ڕستە کۆکراونەتەوە. <downloadLink>لێرە کرتە بکە</downloadLink> بۆ داگرتنی ڕستە ڕەتکراوەکان.
     }
+
+## MENU ITEM ARIA LABELS
+
+add-sentences-menu-item-aria-label = زیادکردنی ڕستەی نوێ بۆ ئەوەی کۆمەڵگە بیخوێننەوە
+review-sentences-menu-item-aria-label = پێداچوونەوەی ئەو ڕستە بەردەستانەی لەلایەن کۆمەڵگەوە نێردراون
+add-questions-menu-item-aria-label = ناردنی پرسیاری نوێ بۆ ئەوەی کۆمەڵگە بیخوێننەوە و وەڵامی بدەنەوە
+review-questions-menu-item-aria-label = پێداچوونەوە و دەنگدان بەو پرسیارە نوێیانەی لەلایەن کۆمەڵگەوە نێردراون
+transcribe-audio-menu-item-aria-label = تۆمارە دەنگییەکان بنووسەرەوە بۆ دەق
