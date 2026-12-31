@@ -116,25 +116,26 @@ about-playbook-how-grow-language-content-8-v2 =
 
 about-playbook-how-validate = چۆن بزانم پارچەدەنگێک پەسەند بکەم یان نا؟
 about-playbook-how-validate-content-1 = ئەگەر دەتوانیت <strong>دەنگیان ببیستیت</strong> و <strong>لێیان تێبگەیت</strong>، ئەوا بەگشتی <strong>باشترە پەسەندی بکەیت</strong>.
-about-playbook-how-validate-content-2 = <strong> ئەو بڕگانە ڕەتمەکەرەوە کە تیایدا قسەکەر بە شێوەزارێک قسەدەکات کە جیاوازە لەوەی تۆ </strong> - ئەمە گرنگە بۆ ناسەرەوەی دەنگ تاکو باشتر کاربکات بۆ هەموان.
+about-playbook-how-validate-content-2 = <strong> ئەو بڕگانە ڕەتمەکەرەوە کە تیایدا قسەکەر بە شێوەزارێک قسەدەکات کە جیاوازە لەوەی تۆ </strong> - ئەمە گرنگە بۆ ناسەرەوەی دەنگ تاکوو باشتر کاربکات بۆ هەمووان.
 about-playbook-how-validate-content-3 = ئەگەر پێت وایە شێوازی دەربڕینەکە وا دەکات تێگەیشتن لێی ئەستەم بێت، یان دەنگەدەنگێکی زۆری پاشبنەما هەیە، یان کەسانی تریش قسە دەکەن، ئەوا دەبێت پارچەدەنگەکە ڕەت بکەیتەوە. <accuracyLink>بۆ زانیاریی زیاتر، سەیری پێوەرەکانی وردی بکە</accuracyLink>.
-about-playbook-how-validate-content-4 = ئەگەر بڕگەیەک لەلایەن ٢ کەسەوە ڕەتبکرێتەوە، ئەوا لە ژێرکۆمەڵەیەکی جیاوازی بنکەدراوەکەدا بڵاو دەکرێتەوە.
+about-playbook-how-validate-content-4 = ئەگەر پارچە دەنگێک لەلایەن ٢ کەسەوە ڕەت بکرێتەوە، ئەوا لە بەشێکی جیاوازی داتاسێتەکەدا بڵاو دەکرێتەوە.
 
 ## How to access dataset
 
-about-playbook-how-access-dataset = چۆن دەستم بگات بە داتا سێتەکە و بەکاری بهێنم؟
+about-playbook-how-access-dataset = چۆن دەستم بگات بە داتاسێتەکە و بەکاری بهێنم؟
 about-playbook-how-access-dataset-content-1 = دەتوانیت بچیتە <datasetsPage>لاپەڕەی داتاسێتەکان</datasetsPage>، ئەو وەشان و زمانانەی کە دەتەوێت دیاری بکەیت و دایان بگریت! پەڕگەکان <metadataLink>زانیاریی پەیوەندیداریان (metadata)</metadataLink> لەگەڵە، وەک زانیارییە دیمۆگرافییەکان و داتاکانی پەسەندکردن. پێویستە ناونیشانی ئیمەیڵەکەت دابین بکەیت بۆ داگرتنی داتاسێتەکە.
 about-playbook-how-access-dataset-content-2 = ئەگەر بەدوای ئامرازەکاندا دەگەڕێیت بۆ دروستکردنی مۆدێلەکانی ASR، دەتوانیت لە ڕێگەی <discourseLink>Discourse</discourseLink>ـەوە پەیوەندی بە کەسانی تری ناو کۆمەڵگەکە بکەیت.
 
 ## How are decisions made
 
-about-playbook-how-project-governance = بڕیارەکانی پرۆژەکە چۆن دەرکراون؟
+about-playbook-how-project-governance = بڕیارەکانی پڕۆژەکە چۆن دەدرێن؟
 about-playbook-how-project-governance-content-1 = Mozilla Common Voice لەلایەن کۆمەڵگەیەکی هەمەچەشن لە چالاکوانان، زمانناسان، زانایانی داتا، ئەکادیمییەکان و ئەندازیارانی نەرمەکاڵا لە سەرانسەری جیهانەوە بەدی هێنراوە. پڕۆژەکە لەلایەن دامەزراوەی Mozillaـوە سەرپەرشتی دەکرێت.
-about-playbook-how-project-governance-content-2 = حکومەتەکەمان دامەزراوە لەسەر بنەمای:
-about-playbook-how-project-governance-content-3 = تایبەتێتی، پارێزەری و ڕوونی
+about-playbook-how-project-governance-content-2 = سیستەمی بەڕێوەبردنمان لەسەر ئەم کۆڵەکانە دامزراوە:
+about-playbook-how-project-governance-content-3 = تایبەتمەندی، ئاسایش و ڕوونی.
 about-playbook-how-project-governance-content-4 = بەشداریی کۆمەڵگە و بڕیاردان.
 about-playbook-how-project-governance-content-5 = بەها و دانپێدانان.
-about-playbook-how-project-governance-content-6 = لێپرسینەوەی یەکتر.
+about-playbook-how-project-governance-content-6 = بەرپرسیارێتیی هاوبەش.
+about-playbook-how-project-governance-content-7 = <governanceLink>بۆ زانیاریی زیاتر، بخوێنەرەوە دەربارەی ئەوەی چۆن بەڕێوە دەبرێین</governanceLink>
 
 ## How is Common Voice funded
 
