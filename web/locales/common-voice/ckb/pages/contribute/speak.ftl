@@ -70,3 +70,5 @@ answer-questions-menu-item-tooltip = بە زمانی خۆت وەڵامی پرس�
 ## MENU ITEM ARIA LABELS
 
 speak-contribute-menu-aria-label = پێڕستی بژاردەکانی قسەکردن
+read-sentences-menu-item-aria-label = ئەو ڕستانە بخوێنەوە کە کۆمەڵگە بە زمانە جیاوازەکان ناردوویانە
+answer-questions-menu-item-aria-label = پرسیارێکی نوێ بنێرە بۆ ئەوەی کۆمەڵگە بیخوێننەوە و وەڵامی بدەنەوە
