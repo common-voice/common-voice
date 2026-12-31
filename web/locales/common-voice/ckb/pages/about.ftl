@@ -114,8 +114,8 @@ about-playbook-how-grow-language-content-8-v2 =
 
 ## How to validate
 
-about-playbook-how-validate = چۆن بزانم کلیپی دەنگی پەسەند بکەم یان نا؟
-about-playbook-how-validate-content-1 = ئەگەر توانیت <strong> گوێت لێیان بێت </strong> و <strong> لێیان تێبگەیت </strong>، ئەوا  <strong> باشترە قبووڵیان بکەیت </strong>.
+about-playbook-how-validate = چۆن بزانم پارچەدەنگێک پەسەند بکەم یان نا؟
+about-playbook-how-validate-content-1 = ئەگەر دەتوانیت <strong>دەنگیان ببیستیت</strong> و <strong>لێیان تێبگەیت</strong>، ئەوا بەگشتی <strong>باشترە پەسەندی بکەیت</strong>.
 about-playbook-how-validate-content-2 = <strong> ئەو بڕگانە ڕەتمەکەرەوە کە تیایدا قسەکەر بە شێوەزارێک قسەدەکات کە جیاوازە لەوەی تۆ </strong> - ئەمە گرنگە بۆ ناسەرەوەی دەنگ تاکو باشتر کاربکات بۆ هەموان.
 about-playbook-how-validate-content-3 = ئەگەر پێت وایە شێوازی دەربڕینەکە وا دەکات تێگەیشتن لێی ئەستەم بێت، یان دەنگەدەنگێکی زۆری پاشبنەما هەیە، یان کەسانی تریش قسە دەکەن، ئەوا دەبێت پارچەدەنگەکە ڕەت بکەیتەوە. <accuracyLink>بۆ زانیاریی زیاتر، سەیری پێوەرەکانی وردی بکە</accuracyLink>.
 about-playbook-how-validate-content-4 = ئەگەر بڕگەیەک لەلایەن ٢ کەسەوە ڕەتبکرێتەوە، ئەوا لە ژێرکۆمەڵەیەکی جیاوازی بنکەدراوەکەدا بڵاو دەکرێتەوە.
