@@ -37,5 +37,36 @@ review-delete-recordings = دەنگەکانی من بسڕەوە
 review-terms = بە بەکارهێنانی دەنگی گشتی، تۆ ڕەزامەندی بە <termsLink>یاساکان</termsLink> و <privacyLink>نهێنی پارێزی</privacyLink> ئێمە.
 terms-agree = ڕازیم
 terms-disagree = ڕازی نیم
+# FIRST POST SUBMISSION CTA
+first-cta-header-text = دەستخۆش بۆ بەخشینی تۆمارە دەنگییەکانت!
+first-cta-subtitle-text = بەوەی دەربارەی خۆتمان پێ دەڵێیت، یارمەتی گەشەپێدەران دەدەیت تەکنەلۆژیایەکی گشتگیرتر دروست بکەن
 why-donate = بۆچی دەپرسیت؟
+add-information-button = زانیاری زیاد بکە
+continue-speaking-button = نا، دەستت خۆش، بەردەوام دەبم لە قسەکردن
+create-profile-text = دەتەوێت زانیارییەکانت پاشکەوت بکەیت؟ <createProfile>پڕۆفایلێک دروست بکە</createProfile>
+thanks-for-voice-toast = دەستخۆش بۆ زانیارییە دەنگییەکانت
+thanks-for-voice-toast-error = کێشەیەک دروست بوو لە ناردنی زانیارییە دەنگییەکانتدا
+first-cta-gender-select-default-option = بژاردەیەک هەڵبژێرە
+first-cta-gender-select-help-text =
+    .label = چۆن گوزارشت لە ڕەگەز یان جێندەری خۆت دەکەیت؟
+# SECOND POST SUBMISSION CTA
+second-cta-header-text = دەستخۆش بۆ بەخشینی دەنگت!
+second-cta-subtitle-text = بە هەبوونی پڕۆفایلێک، دەتوانیت چاودێری چالاکییەکانت بکەیت و تێکەڵ بە کۆمەڵگەی بەخشەرانی داتای دەنگی بیت.
+already-have-an-account = پێشتر هەژمارت هەیە؟ <login>بچۆ ژوورەوە</login>
 create-profile-button = پرۆفایلێک دروست بکە
+# IMAGE TAGS
+img-alt-success-checkmark = سەرکەوتوو بوو
+# menu item
+read-sentences = ڕستەکان بخوێنەوە
+# text wrapped in <small></small> will be shown in a smaller font size
+read-sentences-coming-soon = ڕستەکان بخوێنەوە <small>(بەمنزیکانە)</small>
+
+## MENU ITEM TOOLTIPS
+
+speak-contribute-menu-tooltip = ڕستەکان بخوێنەوە، وەڵامی پرسیارەکان بدەرەوە
+read-sentences-menu-item-tooltip = بە زمانی خۆت ڕستەکان بخوێنەوە و دەنگت تۆمار بکە
+answer-questions-menu-item-tooltip = بە زمانی خۆت وەڵامی پرسیار و ئاراستەکان بدەرەوە و دەنگت تۆمار بکە
+
+## MENU ITEM ARIA LABELS
+
+speak-contribute-menu-aria-label = پێڕستی بژاردەکانی قسەکردن

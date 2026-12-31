@@ -1,16 +1,17 @@
 ## REVIEW
 
-sc-review-lang-not-selected = تۆ هیچ زمانێكت دەستنیشان نەکردووە. تکایە بڕۆ بۆ <profileLink>پڕۆفایلکەکەت </profileLink> بۆ دەستنیشانکردنی زمانەکان.
-sc-review-title = پێداچوونەوەی ڕستە
+sc-review-lang-not-selected = هیچ زمانێکت هەڵنەبژاردووە. تکایە بڕۆ بۆ <profileLink>پڕۆفایلەکەت</profileLink> بۆ هەڵبژاردنی زمانەکان.
+sc-review-title = پێداچوونەوەی ڕستەکان
 sc-review-loading = بارکردنی ڕستەکان...
 sc-review-select-language = تکایە زمانێک هەڵبژێرە بۆ پێداچوونەوەی ڕستەکان.
-sc-review-no-sentences = ڕستە نیە بۆ پێداچوونەوە. <addLink>ڕستەی تر زیاد بکە</addLink>
+sc-review-no-sentences = هیچ ڕستەیەک بۆ پێداچوونەوە نییە. <addLink>هەر ئێستا ڕستەی زیاتر زیاد بکە!</addLink>
 sc-review-form-prompt =
-    .message = ئەو ڕستانەی پێداچوونەوەت بۆ کردووە نە نێردراوە، تۆ دڵنیایت؟
+    .message = ئەو ڕستانەی پێداچوونەوەت بۆ کردوون نەنێردراون، دڵنیایت؟
+sc-review-form-usage = بۆ لای ڕاست ڕایبکێشە بۆ پەسەندکردنی ڕستەکە. بۆ لای چەپ ڕایبکێشە بۆ ڕەتکردنەوەی. بۆ سەرەوە ڕایبکێشە بۆ تێپەڕاندنی. <strong>لەبیرت نەچێت پێداچوونەوەکەت بنێریت!</strong>
 # Variables:
 #   $sentenceSource (Number) - Associated source the user filled out when uploading the sentence
-sc-review-form-source = سەرچاوە:{ $sentenceSource }
-sc-review-form-button-reject = پەسەندنەکردن
+sc-review-form-source = سەرچاوە: { $sentenceSource }
+sc-review-form-button-reject = ڕەتکردنەوە
 sc-review-form-button-skip = تێپەڕاندن
 sc-review-form-button-approve = پەسەندکردن
 # Keyboard shortcut to use to approve a sentence (sc-review-form-button-approve)
@@ -19,6 +20,7 @@ sc-review-form-button-approve-shortcut = Y
 sc-review-form-button-reject-shortcut = N
 # Keyboard shortcut to use to skip a sentence (sc-review-form-button-skip)
 sc-review-form-button-skip-shortcut = S
+sc-review-form-keyboard-usage-custom = هەروەها دەتوانیت کلیلە خێراکان بەکاربهێنیت: { sc-review-form-button-approve-shortcut } بۆ پەسەندکردن، { sc-review-form-button-reject-shortcut } بۆ ڕەتکردنەوە، { sc-review-form-button-skip-shortcut } بۆ تێپەڕاندن
 sc-review-form-button-submit =
     .submitText = پێداچوونەوە تەواو بکە
 # Variables:
