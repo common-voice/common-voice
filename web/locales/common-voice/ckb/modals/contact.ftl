@@ -6,3 +6,5 @@ contact-form-name =
 contact-form-message =
     .label = پەیام
 contact-required = *پێویستە
+contact-form-success = پەیامەکەت نێردراوە. سوپاس!
+contact-form-error = شتێک بە هەڵەدا چووە. تکایە دووبارە هەوڵبدەرەوە.
