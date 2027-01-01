@@ -22,6 +22,16 @@ visibility-explainer = This setting controls your leaderboard visibility. When h
 visibility-overlay-note = Note: When set to 'Visible', this setting can be changed from the <profileLink>Profile page</profileLink>
 show-ranking = Show my ranking
 
+## Awards
+
+no-awards-title = Earn your first award, create a goal
+no-awards-description = When you complete a personal goal, your awards will show up here.
+award-clips-count =
+    { NUMBER($count) ->
+        [one] { $count } Clip
+       *[other] { $count } Clips
+    }
+
 ## Custom Goals
 
 get-started-goals = Get started with goals
@@ -69,6 +79,7 @@ n-clips-pluralized =
     }
 help-share-goal = Help us find more voices, share your goal
 confirm-goal = Confirm Goal
+goal-interval-daily = Daily
 goal-interval-weekly = Weekly
 # $type is one of share-goal-type-*
 share-n-daily-contribution-goal = Share your { $count } Clip Daily Goal for { $type }
