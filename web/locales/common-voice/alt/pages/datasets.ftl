@@ -80,9 +80,14 @@ dataset-donate-modal-heading = Слер билгенер бе...
 donate-modal-explanation-1 = Берилтелердиҥ тизӱзин тургузары ла 100теҥ кӧп тил ӧмӧликтер учун платформаны артыктаары 1 миллион доллар келижет деп билгенер бе?
 # Text in <bold></bold> will shown in bold
 donate-modal-explanation-2 = <bold>Ачык, инклюзивный берилтелерди баалап турган болзор - акчагарды сыйлагар!</bold>
+data-download-singleword-title = Бир сӧстӧҥ турган кӧстӱлӱ сегментти јӱктеп алар
+data-download-singleword-callout-v2 = Бу сегмент ӱнделген тоолор ло "эйе" эмезе "јок" карууларды таныырга амадулу берилтелер бар.
+data-download-button = Common Voice берилтелерди јӱктеп алар
 data-download-yes = Эйе
 data-download-deny = Јок
 data-download-license = Лицензия: <licenseLink>CC-0</licenseLink>
+data-download-modal = <size>{ $size } ГБ</size> јӱктеп алып браадырыгар, улалтар ба?
+data-subtitle = Эрмек-куучын танып турган приложениелерди ӱредер учун ӱзеге ачык берилтелердиҥ тизӱзин тӧзӧп јадыс.
 data-other-title = Ӧскӧ ӱн берилтелердиҥ тизӱлери...
 data-other-download = Белиртени јӱктеп алар
 data-bundle-description = Common Voice белиртелери ле ӧрӧги ончо ӧскӧ ӱн берилтелердиҥ тизӱлери.
