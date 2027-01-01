@@ -1,6 +1,6 @@
 action-click = Senned
 action-tap = Sit ɣef
-contribute = Ttekki
+contribute = Tteki
 review = Acegger
 skip = Suref
 shortcuts = Inegzumen
