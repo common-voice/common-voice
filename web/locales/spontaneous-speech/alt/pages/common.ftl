@@ -27,6 +27,9 @@ question = Сурак
 validate = Ширтеер
 respond-to-prompt = Каруу берер
 respond-to-prompt-mobile = Каруу берер
+check-transcriptions = Ширтеер
+check-transcriptions-mobile = Ширтеер
+tag = Тег
 
 ## Transcription Player - Aria Labels
 

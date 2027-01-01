@@ -10,3 +10,18 @@ todays-progress = Бӱгӱнги прогресс
 read-terms-q = Ээжилеристи кычырганар ба?
 all-locales = Ончо
 today = Бӱгӱн
+
+## Action items section
+
+answer = Каруу берер
+
+## Community section
+
+# label for button
+find-us-on-element-action-1 = Элемент
+
+## Get involved section
+
+read-sentences-link = Эрмектерди кычырар
+validate-readings-link = Кычырыштарды ширтеер
+answer-questions-link = Сурактарга каруу берери

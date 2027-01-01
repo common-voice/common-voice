@@ -80,6 +80,7 @@ citing-sentences-subheader-websites-explanation = Веб-сайтты кӧргӱ
 citing-sentences-subheader-academic-reference = Академиялык справочник
 citation =
     .label = Цитата
+adding-sentences-subheader-length = Узуны
 adding-sentences-subheader-punctuation = Пунктуация
 adding-sentences-subheader-special-characters = Аҥылу темдектер ле таныктар
 adding-sentences-subheader-offensive-content = Ачынчылу толынты
@@ -90,6 +91,7 @@ adding-questions = Сурактар кожоры
 
 ## Question collection sidebar content
 
+what-makes-a-good-question-subheader = Јакшы сурак недеҥ турат?
 easy-to-understand = Аайлаарга јеҥил
 spelling-and-pronunciation = Орфография ла пунктуация
 length = Узуны

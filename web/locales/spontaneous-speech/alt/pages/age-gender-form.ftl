@@ -1,3 +1,4 @@
+age-gender-form-subtile = Бойыгар керегинде јартап береле, јазаачыларга оноҥ инклюзивная технологияны јазаарга болужып јадыгар
 add-information-button = Информация кожор
 continue-speaking-button = Куучындаарга улалтыгар
 age-select-label = Слерге канча јаш?
