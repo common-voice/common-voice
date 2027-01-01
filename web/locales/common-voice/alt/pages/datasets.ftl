@@ -88,16 +88,23 @@ data-download-deny = Јок
 data-download-license = Лицензия: <licenseLink>CC-0</licenseLink>
 data-download-modal = <size>{ $size } ГБ</size> јӱктеп алып браадырыгар, улалтар ба?
 data-subtitle = Эрмек-куучын танып турган приложениелерди ӱредер учун ӱзеге ачык берилтелердиҥ тизӱзин тӧзӧп јадыс.
+data-explanatory-text = Јаан, ӱзеге ачык ӱн берилтелердиҥ тизӱлери куучын-эрмек танып турган технология аайынча инновацияга ла су-кадык конкуренцияга болужат. Бу дезе телекейлик баштаҥкай, текши телекейде кажы ла кижи туружып болор. Бистиҥ амадубыс - эрмек-куучын танып турган технологиязына оноҥ инклюзивный болорго болужары, онойдо ок текши телекейде јӱзӱн-башка ӱндерди танып ийери.
+data-get-started = <speechBlogLink>Эрмек-куучын таныырыла ишти баштаар</speechBlogLink>
 data-other-title = Ӧскӧ ӱн берилтелердиҥ тизӱлери...
+data-other-goto = { $name } ӧдӧр
 data-other-download = Белиртени јӱктеп алар
+data-bundle-button = Берилтелердиҥ тизӱлериниҥ пакетин јӱктеп алар
 data-bundle-description = Common Voice белиртелери ле ӧрӧги ончо ӧскӧ ӱн берилтелердиҥ тизӱлери.
 release-version = Версия
 dataset-date = Кӱн
 license = Лицензия: <licenseLink>{ $license }</licenseLink>
+license-mixed = Колынты
 # Support old genders in older datasets
 male = Эркек
 female = Ӱй кижи
 # MENU ITEM TOOLTIPS
 download-contribute-menu-tooltip = Ӱн берилтелердиҥ тизӱлеристи јӱктеп алар
+# MENU ITEM ARIA LABELS
+download-contribute-menu-aria-label = Common Voice берилтелерди јӱктеп аларыныҥ эптештирӱлери
 datasets-show-more = Ончо берилтелердиҥ тизӱлерин кӧргӱзер
 datasets-show-less = Калганчы берилтелердиҥ тизӱлерин кӧргӱзер
