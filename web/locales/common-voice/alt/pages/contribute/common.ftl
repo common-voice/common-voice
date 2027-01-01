@@ -85,7 +85,7 @@ request-language-button = Тилди кожорго сураар
 # Must be one letter that appears in the translated play-string inside of { shortcut-play-toggle-label }.
 # Must be different from { shortcut-skip }, { shortcut-vote-yes } and { shortcut-vote-no }
 shortcut-play-toggle = о
-shortcut-play-toggle-label = Ойноор/Токтодор
+shortcut-play-toggle-label = Ойнодор/Токтодор
 # Must be one letter that appears in the { vote-yes } string.
 # Must be different from { shortcut-skip }, { shortcut-vote-no } and { shortcut-play-toggle }
 shortcut-vote-yes = э

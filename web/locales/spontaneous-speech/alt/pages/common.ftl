@@ -34,6 +34,6 @@ tag = Тег
 ## Transcription Player - Aria Labels
 
 # Play button accessibility/aria label
-player-play-button-aria-label = Аудионы ойноор
+player-play-button-aria-label = Аудионы ойнодор
 # Pause button accessibility/aria label
 player-pause-button-aria-label = Аудионы токтодор
