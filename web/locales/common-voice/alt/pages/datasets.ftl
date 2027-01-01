@@ -45,6 +45,11 @@ feedback-q = Шӱӱлтегер бар ба?
 # This indicates that there is no data to display
 no-information = Информация јок
 data-other-ted-name = TED-LIUM корпузы
+# dataset metadata - age of contributor
+dataset-metadata-age = Јаш
+data-download-yes = Эйе
+data-download-deny = Јок
+data-download-license = Лицензия: <licenseLink>CC-0</licenseLink>
 data-other-title = Ӧскӧ ӱн берилтелердиҥ тизӱлери...
 data-other-download = Белиртени јӱктеп алар
 data-bundle-description = Common Voice белиртелери ле ӧрӧги ончо ӧскӧ ӱн берилтелердиҥ тизӱлери.
