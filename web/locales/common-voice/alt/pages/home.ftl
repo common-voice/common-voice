@@ -13,9 +13,18 @@ todays-progress = Бӱгӱнги прогресс
 read-terms-q = Ээжилеристи кычырганар ба?
 all-locales = Ончо
 today = Бӱгӱн
+x-years-short =
+    { $count ->
+        [one] ј.
+       *[other] { $count } ј.
+    }
 
 ## NAV ITEMS
 
+answer-questions = Сурактарга каруу берери
+review-transcriptions = Транскрипцияларды ширтеер
+add-questions = Сурактар кожор
+review-questions = Сурактар ширтеер
 about-us = Бис керегинде
 
 ## Action items section
