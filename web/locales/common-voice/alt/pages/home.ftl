@@ -26,9 +26,13 @@ review-transcriptions = Транскрипцияларды ширтеер
 add-questions = Сурактар кожор
 review-questions = Сурактар ширтеер
 about-us = Бис керегинде
+scripted-speech = СЦЕНАРНИЙ КУУЧЫН
+spontaneous-speech = САНААГА КЕЛГЕН КУУЧЫН
 
 ## Action items section
 
+scripted-card-header = Сценарний куучын
+spontaneous-card-header = Санаага келген куучын
 answer = Каруу берер
 
 ## Community section
@@ -41,3 +45,4 @@ find-us-on-element-action-1 = Элемент
 read-sentences-link = Эрмектерди кычырар
 validate-readings-link = Кычырыштарды ширтеер
 answer-questions-link = Сурактарга каруу берери
+review-transcriptions-link = Транскрипцияларды ширтеер

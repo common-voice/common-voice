@@ -26,6 +26,7 @@ profile-close = Јабар
 accept-privacy-title = Конфиденциальность керегинде ајару
 login = Кирер
 edit = Солыыр
+api-credentials = API
 off = Јаратпаган
 on = Јараткан
 help-accent = Акцентле болуш керек пе?
