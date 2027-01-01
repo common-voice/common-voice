@@ -70,8 +70,16 @@ download = Јӱктеп алар
 dataset-version = Версия
 sha256-checksum-copied = SHA256 суммазы копия эдилген!
 sha256-checksum-copied-error = SHA256 суммазын копия эдип кӧрӧлӧ јастыра болды
+clipboard-not-supported = Обмен-буфери јарадылбайт
+no-information-available = Информация јок
+dataset-metadata-sex = Пол
 # dataset metadata - age of contributor
 dataset-metadata-age = Јаш
+donate-modal-message = Слердиҥ берилтелердиҥ тизӱзи јӱктелип јат!
+dataset-donate-modal-heading = Слер билгенер бе...
+donate-modal-explanation-1 = Берилтелердиҥ тизӱзин тургузары ла 100теҥ кӧп тил ӧмӧликтер учун платформаны артыктаары 1 миллион доллар келижет деп билгенер бе?
+# Text in <bold></bold> will shown in bold
+donate-modal-explanation-2 = <bold>Ачык, инклюзивный берилтелерди баалап турган болзор - акчагарды сыйлагар!</bold>
 data-download-yes = Эйе
 data-download-deny = Јок
 data-download-license = Лицензия: <licenseLink>CC-0</licenseLink>
