@@ -39,11 +39,18 @@ download-language = { $language } тилди јӱктеп алар
 validated-hours = Јараткан частар
 recorded-hours = Бичилген частар
 whats-inside = Common Voice берилтелердиҥ тизӱзинде не бар?
+dataset-description-hours =
+    Берилтелердиҥ тизӱзинде кажы ла бичиш аҥылу MP3-аудио ло керектӱ текст файлдардаҥ турат. Берилтелердиҥ тизӱзиндеги <b>{ $total }</b> частардыҥ кӧбинде база демографические мета-берилтелер бар, темдектезе јаш, пол ло акцент, ол берилтелер куучын-эрмек танып турган механизмдердиҥ чындыгын ширтеерге болужат.
+    
+    Берилтелердиҥ тизӱзи эм тургуза <b>{ $languages }</b> тилде <b>{ $valid }</b> ширтелген частардаҥ турат, је бис јаантайын јаҥы ӱндер ле тилдер кожуп турганыс. Тилди сураар учун эмезе туружа берер учун <languagesLink>тил бӱкти</languagesLink> кӧригер.
+want-dataset-update = Common Voice берилтелердиҥ тизӱзиниҥ јаҥы версиязын чыгарыларда јетирӱ аларга туругар ба? Таркадарыска бичидип алыгар.
 subscribe = Бичидип алар
+get-started-speech = Бойыгардыҥ программаларыгарда Common Voiceты канайып тузаланар
 other-datasets = Ӧскӧ ӱн берилтелердиҥ тизӱлери
 feedback-q = Шӱӱлтегер бар ба?
 # This indicates that there is no data to display
 no-information = Информация јок
+resource-nemo-info = <githubLink>NVIDIA NeMo</githubLink>™ - јаҥы эрмек-куучын танып турган модельдерди јазап турган шиҥжӱчилер учун <docsLink>ӱзеге ачык јепселдер</docsLink>.
 data-other-ted-name = TED-LIUM корпузы
 # dataset metadata - age of contributor
 dataset-metadata-age = Јаш
