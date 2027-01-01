@@ -51,7 +51,13 @@ feedback-q = Шӱӱлтегер бар ба?
 # This indicates that there is no data to display
 no-information = Информация јок
 resource-nemo-info = <githubLink>NVIDIA NeMo</githubLink>™ - јаҥы эрмек-куучын танып турган модельдерди јазап турган шиҥжӱчилер учун <docsLink>ӱзеге ачык јепселдер</docsLink>.
+resource-deepspeech-info = Mozillaныҥ ӱзеге ачык ӱн танып турган механизми, Deep Speech, эрмек-куучын танып турган приложениелерди јазаарга тузаланылып болор. Бистиҥ <githubLink>GitHub обзорды</githubLink> кычырыгар, эмезе канайып баштаарды билип алар учун <discourseLink>DeepSpeech Discourse</discourseLink> ӧмӧликке киригер.
+resource-coqui-info = <coquiLink>Coqui</coquiLink> ачык ӱн технологиязына учурлалат. Олордыҥ проекттериниҥ аразында тереҥ ӱредӱнеҥ турган STT ла TTS механизмдер бар.
+community-playbook = Ӧмӧлик бичиги
+resource-playbook-info = Common Voice функциялары керегинде <playbookLink>тузалу рекомендацияларды табыгар</playbookLink>, локализациянаҥ берилтелердиҥ тизӱзин тузаланарына јетире, онойдо ок бистиҥ ӧмӧлигисле канайып колбожоры.
+data-other-librispeech-description = LibriSpeech - 1000 кире частаҥ турган 16кГц Английский тилинде кычырылган LibriVox проектиниҥ аудиобичиктердиҥ корпузы.
 data-other-ted-name = TED-LIUM корпузы
+data-other-ted-description = TED-LIUM корпузы - TED сайтында табылган аудио куучын-эрмектеҥ ле транскрипцияларынаҥ турат.
 # dataset metadata - age of contributor
 dataset-metadata-age = Јаш
 data-download-yes = Эйе
