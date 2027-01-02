@@ -18,3 +18,5 @@ error-title-429-with-time =
     }
 error-title-500 = Јаманысты таштагар, јастыра болды эмтир
 error-content-500 = Сакыбаган јастыра болды, оноҥ эдип кӧригер. Болуш учун, <matrixLink>Matrix ӧмӧлик чатка</matrixLink> киригер, сайттыҥ јастыралары бар болзо <githubLink>GitHub</githubLink> ажыра кӧрӱп болорор, эмезе <discourseLink>Discourse форумысты</discourseLink> кӧригер.
+error-title-502 = Колбу ӱзӱлди
+error-content-502 = Сервериске эм тургуза стабильный колбу тургузып болбой јадыгар. Оноҥ эдип кӧригер. Болуш учун, <matrixLink>Matrix ӧмӧлик чатка</matrixLink> киригер, сайттыҥ јастыралары бар болзо <githubLink>GitHub</githubLink> ажыра кӧрӱп болорор, эмезе <discourseLink>Discourse форумысты</discourseLink> кӧригер.
